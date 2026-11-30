@@ -132,7 +132,7 @@ applied at the port the flow leaves by, with the upstream port's density and vis
 
 ## 7. Verification & Benchmarks
 
-- **Test file:** `backend/tests/test_physics_orifice.py` (11 tests).
+- **Test file:** `backend/tests/unit/equipment/test_orifice.py` (12 tests).
 - RG coefficient matches an independent reimplementation of ISO 5167-2:2022 Formula (4) to relative $10^{-9}$ across a matrix of $(\beta, \mathrm{Re}_D, D)$ including $D < 71.12$ mm.
 - High-$\mathrm{Re}$ limit: $D \ge 71.12$ mm: $C \to 0.5961 + 0.0261\beta^2 - 0.216\beta^8$ within $10^{-4}$.
 - Tap differential pressure satisfies $q_m = C A_o \sqrt{2\rho\Delta p}$ within $10^{-4}$.

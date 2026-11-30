@@ -94,7 +94,7 @@ The mix ratio (`self.mix_ratio`) is a result. It is reported as `mix_ratio`, as 
 | `backend/tests/unit/equipment/test_three_way_tcv.py` | ISO VG 46, 80 °C / 20 °C → 40 °C within 0.5 K; hot saturated (cold source too warm) ends at 45 °C; cold saturated at 35 °C; hot port 1; hot at 10 bar vs cold at 1.2 bar; inversion; tiny Cv; downstream network reaches 45 °C within 0.5 K |
 | `test_three_way_tcv.py::test_tcv_laminar_oil_settles_on_the_setpoint` | ISO VG 46 with laminar paths (TCV Cv 1 and 0.5), 60 °C / 30 °C → 45 °C within 0.01 K, controls converged (the loop cycled before) |
 | `test_three_way_tcv.py::test_tcv_iteration_limit_is_reported_not_hidden` | Stopped after one control iteration, `controls_converged` is `False` |
-| `backend/tests/unit/equipment/test_three_way_tcv_viscosity.py::test_f1_05_tcv_paths_consistent_with_viscous_dp` | VG 46 at 60 °C / 15 °C: each inlet pressure minus the outlet pressure equals its path $\Delta P$ within 0.1 % |
+| `backend/tests/unit/equipment/test_three_way_tcv_viscosity.py::test_tcv_paths_consistent_with_viscous_dp` | VG 46 at 60 °C / 15 °C: each inlet pressure minus the outlet pressure equals its path $\Delta P$ within 0.1 % |
 | `backend/tests/unit/equipment/test_three_way_tcv_mixing.py` | Water, 50 % glycol and VG 46, equal mass flows at 80 °C / 20 °C: outlet matches an independent enthalpy balance (trapezoidal $\int c_p\,dT$) within 0.05 K; VG 46 mix 0.87 K above 50 °C within 0.1 K; with several kW of throttling heat still within 0.05 K |
 
 ## Data Fields

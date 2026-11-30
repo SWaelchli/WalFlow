@@ -82,7 +82,12 @@ def test_tiny_forward_flow_with_zero_cracking_does_not_raise(q):
     assert 0.0 <= dp <= cvo._calculate_orifice_dp(q, 998.2, 1e-3)
 
 
-if __name__ == "__main__":
-    test_check_valve_orifice_physics()
-    test_graph_parser_check_valve_orifice()
-    print("All Check Valve w/ Orifice tests passed successfully!")
+@pytest.mark.parametrize("q_lmin, bounds_pa", [
+    pytest.param(6.0, (1.0, float("inf")), id="forward_leak_flow_drops_pressure"),
+    pytest.param(-6.0, (-float("inf"), -1.0), id="reverse_flow_through_the_orifice_raises_pressure"),
+    pytest.param(60.0, (0.05e5, float("inf")), id="open_seat_drop_is_at_least_the_cracking_pressure"),
+])
+def test_check_valve_orifice_drop_sign_and_cracking_floor(q_lmin, bounds_pa):
+    cvo = CheckValveOrifice("CVO", cv=10.0, cracking_pressure_bar=0.05, pipe_diameter=0.1, orifice_diameter=0.01)
+    dp = cvo.calculate_delta_p(q_lmin / 60000.0, *WATER)
+    assert bounds_pa[0] <= dp <= bounds_pa[1]

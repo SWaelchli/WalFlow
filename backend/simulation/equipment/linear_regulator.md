@@ -118,12 +118,12 @@ The opening (`self.opening_pct`) is a result, not an input.
 | `backend/tests/unit/equipment/test_regulator.py::test_prv_holds_reachable_setpoint` | 61 m supply tank, Cv 5, orifice load: PRV holds 2 bar(g) + atm within 0.05 bar |
 | `test_regulator.py::test_prv_into_open_tank_saturates_open`, `test_bpr_holds_upstream_pressure` | PRV into an open tank saturates wide open; BPR behind a pump holds 8 bar(g) + atm within 0.05 bar |
 | `backend/tests/scenarios/test_regulator_lockup.py::test_tight_shut_consumer_locks_the_prv_up` | Consumer shut tight: outlet 5.0 bar within 1 mbar, flow 0 within $10^{-4}$ L/min, opening 0 %, reported as `lock_up` |
-| `test_regulator_lockup.py::test_closed_consumer_keeps_the_prv_at_its_setpoint` | Closed consumer valve: 5.0 bar within 1 mbar, only the closed valve's leakage (< 0.05 L/min), opening < 0.1 % |
+| `test_regulator_lockup.py::test_prv_holds_its_setpoint_with_a_closed_or_small_consumer[closed-consumer]` | Closed consumer valve: 5.0 bar within 1 mbar, only the closed valve's leakage (< 0.05 L/min), opening < 0.1 % |
 | `test_regulator_lockup.py::test_prv_in_a_dead_end_is_locked_up_not_wide_open` | Dead end: inlet 10 bar, outlet 5.0 bar within 1 mbar |
-| `test_regulator_lockup.py::test_small_demand_opens_the_prv_and_holds_the_setpoint` | Small demand: 5.0 bar within 1 mbar, opening between 0 and 100 % |
+| `test_regulator_lockup.py::test_prv_holds_its_setpoint_with_a_closed_or_small_consumer[small-demand]` | Small demand: 5.0 bar within 1 mbar, opening between 0 and 100 % |
 | `test_regulator_lockup.py::test_demand_flow_through_the_locked_regulator_matches_the_valve_equation` | Demand flow through the consumer valve matches its Cv equation within 0.1 % |
 | `test_regulator_lockup.py::test_supply_below_setpoint_leaves_the_prv_wide_open` | Supply below setpoint: opening 100 %, `wide_open`, outlet below 4 bar |
-| `test_regulator_lockup.py::test_parallel_prvs_the_higher_setpoint_regulates_the_lower_stays_closed` | PRVs at 5.2 and a lower setpoint in parallel: 5.2 bar within 1 mbar, the other closed (< 0.1 L/min), at most 25 outer iterations |
+| `test_regulator_shared_sensing.py::test_prv_with_the_higher_setpoint_regulates_the_other_closes` | PRVs at 5.0 and 5.1 bar in parallel (either order): 5.1 bar within 1 mbar, the other closed (< 0.1 L/min), at most 25 outer iterations |
 | `backend/tests/scenarios/test_controls.py::test_api_682_prv_and_bpr_hold_both_setpoints` | API 682 seal-supply example: PRV 10.0 bar and BPR 8.0 bar, both within 2 mbar |
 | `test_controls.py::test_result_does_not_depend_on_iteration_limit_or_warm_start`, `test_first_and_second_run_agree` | Openings agree within 0.1 % regardless of iteration limit and warm start |
 | `test_controls.py::test_iteration_limit_is_reported_not_hidden` | At a limit of 2 outer iterations: `controls_converged` is `False` |

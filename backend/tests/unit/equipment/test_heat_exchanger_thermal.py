@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from simulation.fluid_utils import FluidProperties
@@ -148,3 +150,49 @@ def test_cooler_sizing_modes():
     
     t_out_ua = hx_ua.outlets[0].temperature - 273.15
     assert 10.0 < t_out_ua < 65.0
+
+
+def _operate(hx, fluid, ratio, t_in_c):
+    hx.global_settings = GlobalSettings(fluid_type=fluid, ambient_temperature=293.15)
+    q = ratio * hx.rated_flow_lmin / 60000.0
+    hx.inlets[0].flow_rate = q
+    hx.outlets[0].flow_rate = q
+    hx.inlets[0].temperature = t_in_c + 273.15
+    hx.inlets[0].density = FluidProperties.get_density(fluid, t_in_c + 273.15)
+    hx.calculate_temperature()
+    return hx
+
+
+@pytest.mark.parametrize("cooler_type, share_pct, ratio", [
+    pytest.param("air_cooled", 20.0, 0.5, id="air_share_20_half_rated_flow"),
+    pytest.param("air_cooled", 20.0, 1.5, id="air_share_20_one_and_half_rated_flow"),
+    pytest.param("water_cooled", 80.0, 0.5, id="water_share_80_half_rated_flow"),
+])
+def test_ua_follows_flow_through_the_tube_side_share_only(cooler_type, share_pct, ratio):
+    # Series resistances: 1/UA = (1/UA_r) (x (Q_r/Q)^0.8 + 1 - x), written out here
+    fluid, t_d, tm_c, q_kw, rated_lmin = "water", 50.0, 20.0, 100.0, 400.0
+    hx = HeatExchanger("hx", rated_cooling_kw=q_kw, rated_flow_lmin=rated_lmin, design_inlet_temp_c=t_d,
+                       medium_temp_c=tm_c, cooler_type=cooler_type, design_air_temp_c=tm_c,
+                       tube_side_share_pct=share_pct)
+    _operate(hx, fluid, ratio, t_d)
+
+    td = t_d + 273.15
+    cp = FluidProperties.get_specific_heat(fluid, td)
+    m_r = rated_lmin / 60000.0 * FluidProperties.get_density(fluid, td)
+    eps_r = q_kw * 1e3 / (m_r * cp * (t_d - tm_c))
+    ua_r = -math.log(1.0 - eps_r) * m_r * cp
+    x = share_pct / 100.0
+    ua = 1.0 / ((1.0 / ua_r) * (x * (1.0 / ratio) ** 0.8 + 1.0 - x))
+    eps = 1.0 - math.exp(-ua / (m_r * ratio * cp))
+    expected = td - eps * (t_d - tm_c)
+    assert hx.outlets[0].temperature == pytest.approx(expected, abs=0.01)
+
+
+@pytest.mark.parametrize("cooler_type", ["air_cooled", "water_cooled"])
+@pytest.mark.parametrize("share_pct", [0.0, 25.0, 100.0])
+def test_rated_duty_is_reproduced_for_any_tube_side_share(cooler_type, share_pct):
+    hx = HeatExchanger("hx", rated_cooling_kw=100.0, rated_flow_lmin=400.0, design_inlet_temp_c=50.0,
+                       medium_temp_c=20.0, cooler_type=cooler_type, design_air_temp_c=20.0,
+                       tube_side_share_pct=share_pct)
+    _operate(hx, "water", 1.0, 50.0)
+    assert hx.actual_duty_kw == pytest.approx(100.0, rel=1e-3)

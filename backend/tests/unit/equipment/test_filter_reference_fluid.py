@@ -37,6 +37,7 @@ def test_cold_oil_has_higher_dp_but_not_by_480_percent():
     f = _filter("iso_vg_46")
     ratio = _dp(f, 283.15, "iso_vg_46") / 0.15e5
     assert 1.5 < ratio < 6.0          # viscosity-driven rise (audit: 4.8x with the water-referenced K)
+    assert _dp(f, 293.15, "iso_vg_46") > _dp(f, 333.15, "iso_vg_46")   # 20 C above 60 C
 
 
 def test_explicit_reference_viscosity():

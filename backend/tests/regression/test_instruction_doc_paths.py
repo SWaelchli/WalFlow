@@ -105,3 +105,75 @@ def test_instruction_docs_name_only_existing_paths():
         rel_doc = os.path.relpath(doc, REPO_ROOT).replace(os.sep, "/")
         problems += [f"{rel_doc}:{no} -> {p}" for no, p in missing_paths(text, os.path.dirname(doc))]
     assert not problems, "Instruction docs name paths that do not exist:\n" + "\n".join(problems)
+
+
+# --- Equipment docs: every test named in "Verification & Benchmarks" must exist ---
+
+_SPAN_TEST_RE = re.compile(r"^(?:(?P<path>[\w./\-]*\.py)?::)?(?P<name>test_\w+)(?:\[.*\])?$")
+
+
+def _test_sources():
+    """basename -> source text of every test module under backend/tests."""
+    tests_dir = os.path.join(REPO_ROOT, "backend", "tests")
+    out = {}
+    for root, _, names in os.walk(tests_dir):
+        for n in names:
+            if n.startswith("test_") and n.endswith(".py"):
+                with open(os.path.join(root, n), encoding="utf-8") as fh:
+                    out[n] = fh.read()
+    return out
+
+
+def missing_documented_tests(text, sources):
+    """Names in section 7 of an equipment doc without a module or `def test_...`. A bare name refers to the
+    module named earlier in the same table cell, otherwise to any test module."""
+    problems = []
+    in_section = False
+    for no, line in enumerate(text.splitlines(), 1):
+        if line.startswith("## "):
+            in_section = line.startswith("## 7.")
+            continue
+        if not in_section:
+            continue
+        for cell in line.split("|"):
+            module = None
+            for span in _CODE_RE.findall(cell):
+                path = span.split("::")[0]
+                if path and (span.endswith(".py") or "::" in span):
+                    module = os.path.basename(path.replace("\\", "/"))
+                    if module not in sources:
+                        problems.append((no, span))
+                        module = None
+                        continue
+                m = _SPAN_TEST_RE.match(span)
+                if not m:
+                    continue
+                pool = [sources[module]] if module else list(sources.values())
+                if not any(re.search(rf"^\s*def {m['name']}\(", src, re.M) for src in pool):
+                    problems.append((no, span))
+    return problems
+
+
+def test_documented_test_check_flags_missing_module_and_function():
+    sources = {"test_a.py": "def test_real():\n    pass\n"}
+    text = (
+        "## 7. Verification & Benchmarks\n"
+        "| `test_a.py::test_real` | ok |\n"
+        "| `test_a.py::test_gone` | bad function |\n"
+        "| `test_nope.py::test_real` | bad module |\n"
+        "| `backend/tests/x/test_a.py::test_real[id-1]` and `test_gone_too` | bare name after module |\n"
+        "## 8. Other\n| `test_ignored_outside_section` |\n"
+    )
+    assert missing_documented_tests(text, sources) == [
+        (3, "test_a.py::test_gone"), (4, "test_nope.py::test_real"), (5, "test_gone_too")]
+
+
+def test_equipment_docs_name_only_existing_tests():
+    sources = _test_sources()
+    problems = []
+    for doc in sorted(glob.glob(os.path.join(REPO_ROOT, "backend", "simulation", "equipment", "*.md"))):
+        with open(doc, encoding="utf-8") as fh:
+            text = fh.read()
+        rel = os.path.relpath(doc, REPO_ROOT).replace(os.sep, "/")
+        problems += [f"{rel}:{no} -> {name}" for no, name in missing_documented_tests(text, sources)]
+    assert not problems, "Equipment docs name tests that do not exist:\n" + "\n".join(problems)

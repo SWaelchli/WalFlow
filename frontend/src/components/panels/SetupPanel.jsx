@@ -140,6 +140,16 @@ export default function SetupPanel({
         setLocalDrafts({}); 
         return;
       }
+      // Empty means "use the cooler type's default": store null
+      if (field === 'tube_side_share_pct') {
+        setLocalDrafts(prev => {
+          const next = { ...prev };
+          delete next[field];
+          return next;
+        });
+        if (isNode) onUpdate(id, { [field]: null });
+        return;
+      }
       // A cleared temperature is not 0 (0 °F would become -17.8 °C): keep the stored value
       if (/temp/.test(field)) {
         setLocalDrafts({});
@@ -215,6 +225,12 @@ export default function SetupPanel({
         setLocalDrafts({});
         return;
       }
+    }
+
+    if (field === 'tube_side_share_pct' && (!Number.isFinite(numericValue) || numericValue < 0 || numericValue > 100)) {
+      notify('Tube-side resistance share must be a number between 0 and 100 %.', 'warning');
+      setLocalDrafts({});
+      return;
     }
 
     // Blowdown is a percentage of the opening threshold; the solver clamps it to 0..100
@@ -1524,6 +1540,20 @@ export default function SetupPanel({
                   <option value="water_cooled">Water Cooled</option>
                   <option value="air_cooled">Air Cooled</option>
                 </select>
+              </div>
+              <div>
+                {renderLabel('Tube-side Resistance Share [%]', 'tube_side_share_pct')}
+                <input
+                  type="number" min="0" max="100" step="1"
+                  placeholder={(effectiveData.cooler_type || "water_cooled") === "air_cooled" ? '25 (default)' : '50 (default)'}
+                  className="form-input" style={{ width: '100%' }}
+                  value={localDrafts.tube_side_share_pct !== undefined ? localDrafts.tube_side_share_pct : (effectiveData.tube_side_share_pct ?? '')}
+                  onChange={(e) => handleDraftChange('tube_side_share_pct', e.target.value)}
+                  onBlur={(e) => validateAndCommit('tube_side_share_pct', e.target.value)}
+                />
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>
+                  Share of the process-side film in the total resistance at the rating point (data sheet: service U / tube-side film coefficient). Empty: 25 % air-cooled, 50 % water-cooled.
+                </div>
               </div>
               {(effectiveData.cooler_type || "water_cooled") === "water_cooled" && (
                 <div>

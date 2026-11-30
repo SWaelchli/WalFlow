@@ -143,11 +143,10 @@ The parser rejects a diameter $\le 0$ and a negative length or roughness (`Model
 
 | Test | Benchmark |
 | :--- | :--- |
-| `backend/tests/unit/fluids/test_pipe_friction.py::test_f1_21_laminar_limit` | $f = 64/\mathrm{Re}$ within 0.1 % at Re 1, 100, 1000 |
-| `test_pipe_friction.py::test_f1_21_turbulent_matches_colebrook` | Colebrook-White within 2 % at Re $10^4$ to $10^7$ ($D$ = 50 mm, $\varepsilon$ = 0.045 mm) |
-| `test_pipe_friction.py::test_f1_21_transition_is_continuous_and_between_limits` | Re 1500-5450 in steps of 50: no step above 5 %; at Re 3000 within 10 % of Colebrook |
-| `test_pipe_friction.py::test_f1_21_derivative_matches_numerical` | Derivative within 0.01 % of a central difference ($\rho$ = 870, $\mu$ = 0.04 Pa·s, $Q$ = $10^{-6}$ to 0.02 m³/s) |
-| `test_pipe_friction.py::test_f1_21_zero_flow_derivative_is_laminar_limit` | Slope at $Q = 0$ equals $32 \mu L / (D^2 A)$ |
+| `backend/tests/unit/fluids/test_pipe_friction.py::test_laminar_limit` | $f = 64/\mathrm{Re}$ within 0.1 % at Re 1, 100, 1000 |
+| `test_pipe_friction.py::test_turbulent_matches_colebrook` | Colebrook-White within 2 % at Re $10^4$ to $10^7$ ($D$ = 50 mm, $\varepsilon$ = 0.045 mm) |
+| `test_pipe_friction.py::test_transition_is_continuous_and_between_limits` | Re 1500-5450 in steps of 50: no step above 5 %; at Re 3000 within 10 % of Colebrook |
+| `test_pipe_friction.py::test_zero_flow_derivative_is_laminar_limit` | Slope at $Q = 0$ equals $32 \mu L / (D^2 A)$ |
 | `test_pipe_friction.py::test_zero_roughness_is_a_smooth_pipe`, `test_missing_roughness_takes_the_default`, `test_missing_roughness_is_stored_as_the_default` | Roughness 0 at Re $10^5$: smooth Colebrook within 2 % and more than 5 % below 0.045 mm; missing roughness = 0.045 mm, stored as such |
 | `test_pipe_friction.py::test_friction_slope_is_the_exact_derivative`, `test_friction_slope_laminar_limit_is_minus_f` | $df/d\ln\mathrm{Re}$ within $10^{-5}$ of a central difference at Re 0.5 to $10^7$ (including both sides of Re 10 and the transition band), $\varepsilon/D$ = 0, 0.0009, 0.01; $-f$ at Re 0, $10^{-9}$, 1 |
 | `test_pipe_friction.py::test_pipe_has_no_friction_factor_argument` | `Pipe(..., friction_factor=0.02)` raises `TypeError` |

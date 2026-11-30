@@ -111,7 +111,7 @@ applied to the outlet for $Q \ge 0$ and to the inlet for $Q < 0$. A closed valve
 | `test_check_valve_mcp.py::test_dynamic_topology_reduction` | A valve in a dead end is pruned; zero flow on its pipe |
 | `backend/tests/unit/equipment/test_check_valve.py::test_smoothed_curve_without_pressures` | Smoothed curve: forward drop at 60 L/min above the cracking pressure; reverse drop negative |
 | `backend/tests/unit/solver/test_stagnant_branches.py::test_dead_leg_behind_a_check_valve_takes_the_header_pressure` | A dead leg behind a closed check valve takes the header pressure |
-| `backend/tests/unit/fluids/test_throttling_heat.py::test_f1_16_throttling_heat_magnitude` | Open valve: outlet temperature rise $= \Delta P/(\rho c_p)$ within 2 % |
+| `backend/tests/unit/fluids/test_throttling_heat.py::test_throttling_heat_magnitude` | Open valve: outlet temperature rise $= \Delta P/(\rho c_p)$ within 2 % |
 
 ## Data Fields
 

@@ -112,8 +112,8 @@ Only a missing value takes the default; 0 °C is a valid calibration temperature
 | Test | Benchmark |
 | :--- | :--- |
 | `backend/tests/unit/equipment/test_calibrated_restriction.py::test_calibrated_restriction_calibration` | 10 L/min, 3.5 → 1.0 bar at 45 °C (water): every model reproduces 2.5 bar within 0.01 % |
-| `test_calibrated_restriction.py::test_laminar_scaling` | Laminar: twice the flow or twice the viscosity gives twice the drop ($10^{-5}$) |
-| `test_calibrated_restriction.py::test_quadratic_scaling` | Quadratic: twice the flow gives four times the drop ($10^{-5}$) |
+| `test_calibrated_restriction.py::test_calibrated_restriction_scaling[laminar]` | Laminar: twice the flow or twice the viscosity gives twice the drop ($10^{-5}$) |
+| `test_calibrated_restriction.py::test_calibrated_restriction_scaling[quadratic]` | Quadratic: twice the flow gives four times the drop ($10^{-5}$) |
 | `test_calibrated_restriction.py::test_graph_parser_calibrated_restriction` | Parser reads 15 L/min, 4.0 / 1.5 bar(a), 50 °C, laminar, ISO VG 46 |
 | `test_calibrated_restriction.py::test_parsed_restriction_reproduces_calibration_at_first_call` | Parsed node, system fluid ISO VG 46, DN25 line: 2.5 bar at 10 L/min on the first call, all three models ($10^{-4}$) |
 | `test_calibrated_restriction.py::test_calibration_runs_once_and_again_only_after_a_change` | Repeated calls calibrate once; a new pipe bore triggers one recalibration |

@@ -457,6 +457,9 @@ class GraphParser:
         name = (node_data.data or {}).get('label') or f"{node_data.type}_{node_data.id}"
         if node_data.type == 'heat_exchanger' and node.rated_flow_lmin <= 0.0:
             raise ModelInputError(f"'{name}': rated flow must be above 0 L/min.")
+        if (node_data.type == 'heat_exchanger' and node.tube_side_share_pct is not None
+                and not 0.0 <= node.tube_side_share_pct <= 100.0):
+            raise ModelInputError(f"'{name}': tube-side resistance share must be between 0 and 100 %.")
         if node_data.type in IEC_VALVE_TYPES:
             # IEC 60534-2-1 style factors divide and take roots in F_R
             if not 0.0 < node.fl <= 1.0:
@@ -623,7 +626,10 @@ class GraphParser:
                 cooler_type=str(d.get('cooler_type', 'water_cooled')),
                 rating_method=str(d.get('rating_method', 'rated_duty')),
                 design_outlet_temp_c=float(d.get('design_outlet_temp_c', 40.0)),
-                ua_direct_w_k=float(d.get('ua_direct_w_k', 1000.0))
+                ua_direct_w_k=float(d.get('ua_direct_w_k', 1000.0)),
+                # Missing or empty: the cooler type's default share
+                tube_side_share_pct=(float(d['tube_side_share_pct'])
+                                     if d.get('tube_side_share_pct') not in (None, '') else None)
             )
         elif t == 'filter':
             node = Filter(

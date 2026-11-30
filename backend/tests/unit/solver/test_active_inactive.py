@@ -8,6 +8,7 @@ from simulation.equipment.tank import Tank
 from simulation.equipment.pipe import Pipe
 from simulation.equipment.centrifugal_pump import CentrifugalPump
 from simulation.equipment.heat_exchanger import HeatExchanger
+from simulation.equipment.volumetric_pump import VolumetricPump
 from simulation.schemas import HydraulicNetwork, GlobalSettings
 from simulation.solver import NetworkSolver
 
@@ -102,3 +103,21 @@ def test_inactive_heat_exchanger():
     
     assert abs(t_in - t_out) < 1e-6
     assert hx.actual_duty_kw == 0.0
+
+
+def test_inactive_volumetric_pump():
+    """A stopped positive-displacement pump blocks flow even against a 4 m level difference."""
+    gs = GlobalSettings(fluid_type="water")
+    t1 = Tank("Source", fluid_level=5.0, temperature=293.15, fluid_type="water")
+    pump = VolumetricPump("Pump", flow_rated=100.0 / 60000.0, motor_power=5000.0, efficiency=0.8)
+    pump.active = False
+    t2 = Tank("Sink", fluid_level=1.0, temperature=293.15, fluid_type="water")
+    nodes = {"t1": t1, "p1": pump, "t2": t2}
+    edges = [
+        {"source": "t1", "target": "p1", "pipe": Pipe("a", 1.0, 0.05)},
+        {"source": "p1", "target": "t2", "pipe": Pipe("b", 1.0, 0.05)},
+    ]
+    for n in nodes.values(): n.global_settings = gs
+    for e in edges: e['pipe'].global_settings = gs
+    NetworkSolver(build_network(nodes=nodes, edges=edges)).solve()
+    assert abs(pump.inlets[0].flow_rate) < 1e-6  # m3/s

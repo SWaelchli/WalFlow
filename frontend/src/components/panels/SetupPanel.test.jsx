@@ -220,6 +220,47 @@ describe('the heat exchanger inspector shows what the solver uses', () => {
   });
 });
 
+describe('the heat exchanger tube-side resistance share field', () => {
+  const hx = (data) => ({ id: 'hx1', type: 'heat_exchanger', data });
+  const commit = (onUpdate) => onUpdate.mock.calls.map(([, updates]) => updates.tube_side_share_pct)
+    .filter((v) => v !== undefined);
+
+  it.each([
+    ['air cooled', 'air_cooled', '25 (default)'],
+    ['water cooled', 'water_cooled', '50 (default)'],
+  ])('is shown with the cooler type default as placeholder: %s', (_name, cooler_type, placeholder) => {
+    renderNodePanel(hx({ cooler_type }));
+    expect(screen.getByPlaceholderText(placeholder)).toBeTruthy();
+    expect(screen.getByText('Tube-side Resistance Share [%]')).toBeTruthy();
+  });
+
+  it('commits null, not 0, when the field is emptied (use the default)', () => {
+    const onUpdate = renderNodePanel(hx({ cooler_type: 'air_cooled', tube_side_share_pct: 40 }));
+    const input = screen.getByDisplayValue('40');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(commit(onUpdate)).toEqual([null]);
+  });
+
+  it.each([['0', 0], ['100', 100], ['37.5', 37.5]])('commits %s as a number', (typed, expected) => {
+    const onUpdate = renderNodePanel(hx({ cooler_type: 'air_cooled' }));
+    const input = screen.getByPlaceholderText('25 (default)');
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(commit(onUpdate)).toEqual([expected]);
+  });
+
+  it.each(['-1', '101'])('rejects %s without updating the node', (typed) => {
+    vi.mocked(notify).mockClear();
+    const onUpdate = renderNodePanel(hx({ cooler_type: 'water_cooled' }));
+    const input = screen.getByPlaceholderText('50 (default)');
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(commit(onUpdate)).toEqual([]);
+    expect(notify).toHaveBeenCalled();
+  });
+});
+
 describe('control valve style picker in the inspector', () => {
   const IEC = 'IEC_60534_2_1_TABLE_D2';
   const catalogue = {

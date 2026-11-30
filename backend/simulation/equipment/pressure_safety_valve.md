@@ -149,12 +149,12 @@ An unknown action mode is read as `pop_action` and an unknown valve type as `con
 | `test_pressure_safety_valve.py::test_example_pop_and_modulating_differ` | Shipped example: PSV-101 pop `open` at full lift, modulating below 99 % lift with the inlet more than 3 bar higher |
 | `test_pressure_safety_valve.py::test_cycling_reports_reseat_to_set_range_and_average_load` | 3 bar(g), Cv 15, balanced: `cycling`, range $3 \cdot 0.93$-3.0 bar(g), lift none, inlet 3.0-3.03 bar(g), flow above $10^{-4}$ m³/s |
 | `test_pressure_safety_valve.py::test_pop_latching_stays_open_below_reseat` | Same valve latching: `open`, lift 100 %, inlet below reseat |
-| `backend/tests/unit/equipment/test_relief_devices.py::test_f1_04_undersized_pop_valve_stays_open_at_full_lift` | 3 bar(g), Cv 0.5: `open`, lift 100 %, inlet at or above reseat, flow = Cv flow within 1 % |
-| `test_relief_devices.py::test_f1_04_oversized_pop_valve_cycles_near_set_pressure` | 3 bar(g), Cv 15: `cycling`, inlet 3.0-3.3 bar(g), flow above $10^{-4}$ m³/s (6 L/min); reseat $3.0 \cdot 0.93$ bar(g) + outlet gauge pressure, equal to `cycle_low_barg` (and opening to `cycle_high_barg`) within 5 mbar |
-| `test_relief_devices.py::test_f1_04_result_does_not_depend_on_the_previous_run` | Two consecutive runs give the same state, flow ($10^{-6}$) and pressure ($10^{-5}$) |
-| `test_relief_devices.py::test_f1_09_pop_opening_snapshot_in_gauge` | 3 bar(g) pop PSV: opening snapshot inlet at 4.01325 bar(a) within 10 mbar |
-| `test_relief_devices.py::test_d1_old_bar_a_key_is_not_converted`, `test_d1_barg_key_is_read` | An old absolute key is rejected; `set_pressure_barg` 12.5 and `forced_state` are read |
-| `backend/tests/unit/fluids/test_throttling_heat.py::test_f1_16_throttling_heat_magnitude` | Open PSV: outlet temperature rise $= \Delta P/(\rho c_p)$ within 2 % |
+| `backend/tests/unit/equipment/test_relief_devices.py::test_undersized_pop_valve_stays_open_at_full_lift` | 3 bar(g), Cv 0.5: `open`, lift 100 %, inlet at or above reseat, flow = Cv flow within 1 % |
+| `test_relief_devices.py::test_oversized_pop_valve_cycles_near_set_pressure` | 3 bar(g), Cv 15: `cycling`, inlet 3.0-3.3 bar(g), flow above $10^{-4}$ m³/s (6 L/min); reseat $3.0 \cdot 0.93$ bar(g) + outlet gauge pressure, equal to `cycle_low_barg` (and opening to `cycle_high_barg`) within 5 mbar |
+| `test_relief_devices.py::test_result_does_not_depend_on_the_previous_run` | Two consecutive runs give the same state, flow ($10^{-6}$) and pressure ($10^{-5}$) |
+| `test_relief_devices.py::test_pop_opening_snapshot_in_gauge` | 3 bar(g) pop PSV: opening snapshot inlet at 4.01325 bar(a) within 10 mbar |
+| `test_relief_devices.py::test_old_bar_a_key_is_not_converted`, `test_barg_key_is_read` | An old absolute key is rejected; `set_pressure_barg` 12.5 and `forced_state` are read |
+| `backend/tests/unit/fluids/test_throttling_heat.py::test_throttling_heat_magnitude` | Open PSV: outlet temperature rise $= \Delta P/(\rho c_p)$ within 2 % |
 
 Shared relief benchmarks (capacity, forced states, relief analysis) are in [relief_device.md](relief_device.md#7-verification--benchmarks).
 

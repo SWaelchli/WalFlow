@@ -183,7 +183,7 @@ Each equipment document has a **Data Fields** section listing what the parser re
 | Test | What it checks |
 | :--- | :--- |
 | `backend/tests/unit/solver/test_node_fields_documented.py` | Every field the parser reads is in a **Data Fields** table and vice versa; dimensional fields carry their unit suffix |
-| `backend/tests/unit/fluids/test_mixing.py::test_f1_42_mixing_conserves_enthalpy_with_variable_cp` | Junction outlet temperature from 80 °C and 20 °C ISO VG 46 streams matches an independent enthalpy balance with $c_p(T)$ within 0.1 K; mass flow balanced within 0.5 % |
+| `backend/tests/unit/fluids/test_mixing.py::test_mixing_conserves_mass_and_enthalpy[variable-cp-enthalpy]` | Junction outlet temperature from 80 °C and 20 °C ISO VG 46 streams matches an independent enthalpy balance with $c_p(T)$ within 0.1 K; mass flow balanced within 0.5 % |
 | `backend/tests/scenarios/test_network_invariants.py::test_mass_is_conserved` | Every solved generated network balances mass flow $\sum \rho q$ at every node (rel. $10^{-6}$); pinned: 0 °C / 55 °C seawater junction, water heater 10 → 80 °C; reported port flows equal their edge flows |
 | `backend/tests/unit/solver/test_islands.py` | A closed loop without a tank is reported; the same loop with a tank solves |
 | `backend/tests/unit/solver/test_active_inactive.py` | Inactive pumps and heat exchanger behave as defined in their documents |

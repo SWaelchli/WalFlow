@@ -3,7 +3,7 @@ from networks import neutral_graph
 import pytest
 
 
-from simulation.graph_parser import GraphParser
+from simulation.graph_parser import GraphParser, ModelInputError
 
 
 def _hx(data):
@@ -78,3 +78,27 @@ def test_rated_ua_uses_the_design_inlet_state_not_the_operating_temperature():
     ntu = ua / (q * rho_op * cp_op)
     expected = t_op - (1.0 - math.exp(-ntu)) * (t_op - tm)
     assert hx.outlets[0].temperature == pytest.approx(expected, abs=0.01)
+
+
+@pytest.mark.parametrize("data, expected", [
+    pytest.param({"cooler_type": "air_cooled"}, 25.0, id="air_cooled_default_is_25_pct"),
+    pytest.param({"cooler_type": "water_cooled"}, 50.0, id="water_cooled_default_is_50_pct"),
+    pytest.param({"cooler_type": "air_cooled", "tube_side_share_pct": 60}, 60.0, id="stored_value_is_read"),
+    pytest.param({"cooler_type": "air_cooled", "tube_side_share_pct": 0}, 0.0, id="stored_zero_is_kept"),
+    pytest.param({"cooler_type": "air_cooled", "tube_side_share_pct": None}, 25.0, id="null_uses_the_default"),
+    pytest.param({"cooler_type": "water_cooled", "tube_side_share_pct": ""}, 50.0, id="empty_uses_the_default"),
+])
+def test_tube_side_share_is_read_from_node_data_and_defaults_by_cooler_type(data, expected):
+    assert _hx(data).tube_side_share() * 100.0 == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("value", [-1, 101])
+def test_tube_side_share_outside_0_to_100_is_rejected(value):
+    with pytest.raises(ModelInputError):
+        _hx({"tube_side_share_pct": value})
+
+
+def test_all_tube_side_resistance_gives_ua_proportional_to_flow_to_the_0_8():
+    hx = _hx({"tube_side_share_pct": 100})
+    assert hx.ua_flow_factor(2.0) == pytest.approx(2.0 ** 0.8, rel=1e-12)
+    assert hx.ua_flow_factor(0.5) == pytest.approx(0.5 ** 0.8, rel=1e-12)

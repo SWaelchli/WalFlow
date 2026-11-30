@@ -3,6 +3,14 @@ from simulation.fluid_utils import FluidProperties
 import math
 from typing import Optional
 
+# Default tube-side share of the resistance at the rating point [%]. Air coolers: the air side dominates, the
+# tube-side film of water or light hydrocarbons is typically 10-30 % of the resistance; shell-and-tube water coolers:
+# liquid on both sides, about half. Literature values (Kroeger; Heat Exchanger Design Handbook), not yet verified.
+TUBE_SIDE_SHARE_DEFAULT_PCT = {"air_cooled": 25.0, "water_cooled": 50.0}
+# Turbulent tube-side film coefficient h ~ Re^0.8 (Dittus-Boelter); laminar tube-side flow is not modelled
+TUBE_SIDE_FLOW_EXPONENT = 0.8
+
+
 class HeatExchanger(HydraulicNode):
     """
     Improved Heat Exchanger using a Design Duty Point.
@@ -10,7 +18,8 @@ class HeatExchanger(HydraulicNode):
 
     Physics:
     - Q = UA * (T_fluid_avg - T_medium)
-    - UA scales with flow rate: UA = UA_rated * (Q_actual / Q_rated)^0.8
+    - UA follows the process flow through the tube-side film only:
+      1/UA = (1/UA_rated) * (x * (Q_rated/Q)^0.8 + 1 - x), x = tube-side share of the resistance at the rating point
     """
     def __init__(self, name: str,
                  rated_cooling_kw: float = 300.0,
@@ -24,7 +33,8 @@ class HeatExchanger(HydraulicNode):
                  rating_method: str = "rated_duty",
                  design_outlet_temp_c: float = 40.0,
                  ua_direct_w_k: float = 1000.0,
-                 design_air_temp_c: float = 20.0):
+                 design_air_temp_c: float = 20.0,
+                 tube_side_share_pct: Optional[float] = None):
 
         super().__init__(name, node_type="heat_exchanger")
 
@@ -44,6 +54,9 @@ class HeatExchanger(HydraulicNode):
         self.ua_direct_w_k = ua_direct_w_k
         # Air coolers: site design dry-bulb air temperature the rating refers to (API Std 661 data sheet, A.3.9)
         self.design_air_temp_c = design_air_temp_c
+        # Tube-side (process film) share of the total heat transfer resistance at the rating point [%];
+        # None = the default of the cooler type (TUBE_SIDE_SHARE_DEFAULT_PCT)
+        self.tube_side_share_pct = tube_side_share_pct
 
         # Explicit resistance override [Pa/(m3/s)^2 at 1000 kg/m3]; None = calibrate from the rated dP
         self.pressure_drop_factor = pressure_drop_factor
@@ -161,6 +174,21 @@ class HeatExchanger(HydraulicNode):
             t_out = t_in - (q_rated_si / (m_dot_rated * cp))
             return self._calculate_ua_from_temps(t_in, t_out, tm_rated, m_dot_rated, cp)
 
+    def tube_side_share(self) -> float:
+        """Tube-side share x of the total resistance at the rating point, 0..1 (entered or the cooler type's default)."""
+        pct = self.tube_side_share_pct
+        if pct is None:
+            pct = TUBE_SIDE_SHARE_DEFAULT_PCT.get(getattr(self, 'cooler_type', 'water_cooled'),
+                                                  TUBE_SIDE_SHARE_DEFAULT_PCT['water_cooled'])
+        return min(1.0, max(0.0, pct / 100.0))
+
+    def ua_flow_factor(self, flow_ratio: float) -> float:
+        """UA / UA_rated at Q / Q_rated: the resistances in series, 1/UA = (1/UA_r) (x (Q_r/Q)^0.8 + 1 - x)."""
+        if flow_ratio <= 0.0:
+            return 0.0
+        x = self.tube_side_share()
+        return 1.0 / (x * flow_ratio ** (-TUBE_SIDE_FLOW_EXPONENT) + (1.0 - x))
+
     def calculate_delta_p(self, flow: float, density: float, viscosity: float) -> float:
         # Scale friction for heat exchanger tubes/channels at low Re
         visc_factor = FluidProperties.get_filter_viscosity_factor(self._reynolds(flow, density, viscosity))
@@ -188,19 +216,18 @@ class HeatExchanger(HydraulicNode):
         # 1. Get Base UA from design point
         ua_rated = self._ua_rated()
 
-        # 2. Scale UA with flow (Reynolds dependency)
+        # 2. Scale UA with flow: only the tube-side film resistance follows the process flow
         flow_ratio = abs(inlet.flow_rate) / (self.rated_flow_lmin / 60000.0)
+        ua_actual = ua_rated * self.ua_flow_factor(flow_ratio)
 
         cooler_type = getattr(self, 'cooler_type', 'water_cooled')
         if cooler_type == 'air_cooled':
-            ua_actual = ua_rated * (flow_ratio ** 0.6)
             # Use global settings ambient temperature for air-cooled
             if self.global_settings:
                 tm = getattr(self.global_settings, 'ambient_temperature', 293.15)
             else:
                 tm = 293.15
         else:
-            ua_actual = ua_rated * (flow_ratio ** 0.8)
             tm = self.medium_temp_c + 273.15
 
         ti = entering.temperature

@@ -19,7 +19,8 @@ Each claim is tracked in [docs/STANDARDS_REGISTER.md](../../../docs/STANDARDS_RE
 | Claim | Type | Source (edition) | Used for | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | HX-01 | Literature / Principle | Kays & London, *Compact Heat Exchangers*, 3rd ed. (1984); Bergman, Lavine, Incropera & DeWitt, *Fundamentals of Heat and Mass Transfer*, 8th ed. (2017); Effectiveness-NTU method | Effectiveness-NTU method, limit $C_{\min}/C_{\max} \to 0$ | ⚪ Unverified |
-| HX-02 | Literature | Dittus & Boelter (1930), *Univ. Calif. Publ. Eng.* 2(13), 443–461 | Flow scaling of UA ($\mathrm{Nu} \propto \mathrm{Re}^{0.8}$) for liquid-cooled exchangers | ⚪ Unverified 🚩 |
+| HX-02 | Literature | Dittus & Boelter (1930), *Univ. Calif. Publ. Eng.* 2(13), 443–461 | Flow scaling of the tube-side film coefficient ($\mathrm{Nu} \propto \mathrm{Re}^{0.8}$, turbulent) | ⚪ Unverified 🚩 |
+| HX-04 | Literature | Kröger, *Air-cooled Heat Exchangers and Cooling Towers*, PennWell (2004); Hewitt (ed.), *Heat Exchanger Design Handbook*, Begell House | Overall resistance as film resistances in series; typical tube-side share (air coolers with water or light hydrocarbons about 10–30 %, liquid–liquid shell-and-tube about half) | ⚪ Unverified 🚩 cited from memory |
 | HX-03 | Standard | API Std 661, 7th ed. (2013, R2018; R2024 same text, not read); TEMA Standards, 11th ed. (2024) | Background for the rated duty, design temperatures and allowable pressure drop | ✅ API 661 7th ed. (R2018) Annex B data sheet (heat exchanged, process flow and temperatures, allowable pressure drop, air inlet design dry bulb), A.3.9 (site design air temperature); API 661 prescribes no rating method. TEMA unverified 🚩 |
 
 ## 3. Physical & Mathematical Implementation
@@ -44,7 +45,11 @@ $c_p$ and $\rho$ are evaluated in the system fluid at the design inlet temperatu
 
 ### 3.2 UA at the operating flow
 
-$$UA = UA_r \left(\frac{|Q|}{Q_r}\right)^{n}, \qquad n = \begin{cases} 0.8 & \text{water-cooled} \\ 0.6 & \text{air-cooled} \end{cases}$$
+The overall resistance is the tube-side (process) film resistance in series with the rest (medium-side film, wall, fouling). Only the tube-side film follows the process flow, with the turbulent film coefficient $h \propto \mathrm{Re}^{0.8}$ (HX-02); the medium flow is fixed, so the rest is constant (HX-04):
+
+$$\frac{1}{UA} = \frac{1}{UA_r}\left[x \left(\frac{Q_r}{|Q|}\right)^{0.8} + (1 - x)\right]$$
+
+$x$ is the tube-side share of the total resistance at the rating point (`tube_side_share_pct` / 100; from the data sheet: service U divided by the tube-side film coefficient, both on the same area). An empty field takes the cooler type's default: 25 % air-cooled (the air side dominates; typically 10–30 % for water or light hydrocarbons, more for viscous oils), 50 % water-cooled (liquid on both sides). $x = 1$ gives $UA \propto Q^{0.8}$, $x = 0$ a constant UA. The rating point is reproduced exactly for any $x$.
 
 ### 3.3 Outlet temperature (`calculate_temperature`)
 
@@ -76,15 +81,15 @@ A `pressure_drop_factor` passed to the constructor (tests only, not a data field
 
 ### 3.5 Worked example
 
-Default rating: 300 kW at 500 L/min, design inlet 50 °C, water-cooled at 10 °C. Inlet at 50 °C:
+Default rating: 300 kW at 500 L/min, design inlet 50 °C, water-cooled at 10 °C, default tube-side share 50 %. Inlet at 50 °C:
 
-| Fluid | Flow | $\varepsilon_d$ | Outlet | Duty |
-| :--- | :--- | :--- | :--- | :--- |
-| Water | 250 L/min | 0.218 | 40.2 °C | 169 kW |
-| Water | 500 L/min (rated) | 0.218 | 41.3 °C | 300 kW |
-| Water | 750 L/min | 0.218 | 41.9 °C | 419 kW |
-| ISO VG 46 | 250 L/min | 0.512 | 27.6 °C | 165 kW |
-| ISO VG 46 | 500 L/min (rated) | 0.512 | 29.5 °C | 300 kW |
+| Fluid | Flow | $UA/UA_r$ | $\varepsilon_d$ (design) | Outlet | Duty |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Water | 250 L/min | 0.730 | 0.218 | 37.9 °C | 207 kW |
+| Water | 500 L/min (rated) | 1 | 0.218 | 41.3 °C | 300 kW |
+| Water | 750 L/min | 1.161 | 0.218 | 43.1 °C | 358 kW |
+| ISO VG 46 | 250 L/min | 0.730 | 0.512 | 24.0 °C | 190 kW |
+| ISO VG 46 | 500 L/min (rated) | 1 | 0.512 | 29.5 °C | 300 kW |
 
 ### 3.6 Derivative
 
@@ -105,12 +110,13 @@ Section 3.3 is the energy balance: the duty $\dot Q$ leaves the process fluid to
 | Design Inlet Temp | °C (°F) | `self.design_inlet_temp_c` | °C | 50 | fluid validity range | Process inlet at the rating point |
 | Design Outlet Temp | °C (°F) | `self.design_outlet_temp_c` | °C | 40 | between inlet and medium | Process outlet at the rating point (`design_temps`) |
 | Heat Transfer Coeff (UA) | W/K | `self.ua_direct_w_k` | W/K | 1000 | $\ge 0$ | UA at rated flow (`ua_direct`) |
-| Cooler Type | text | `self.cooler_type` | - | water_cooled | water_cooled, air_cooled | UA exponent and medium temperature |
+| Cooler Type | text | `self.cooler_type` | - | water_cooled | water_cooled, air_cooled | Medium temperature and default tube-side share |
+| Tube-side Resistance Share | % | `self.tube_side_share_pct` | % | empty (25 air-cooled, 50 water-cooled) | 0 to 100 | Share of the process film in the total resistance at the rating point (3.2) |
 | Cooling Medium Temp | °C (°F) | `self.medium_temp_c` | °C | 10 | any | Medium temperature (water-cooled) |
 | Design Air Inlet Temp | °C (°F) | `self.design_air_temp_c` | °C | 20 | any | Site design dry-bulb air temperature the rating refers to (air-cooled, API 661 A.3.9) |
 | Rated ΔP | bar (psi) | `self.rated_dp_bar` | bar | 0.5 | $\ge 0$ | Process-side drop at rated flow |
 
-A missing rated drop is 0.5 bar, not zero. The parser rejects a rated flow $\le 0$.
+A missing rated drop is 0.5 bar, not zero. The parser rejects a rated flow $\le 0$ and a tube-side share outside 0 to 100 %. A missing or empty share (also in older files) takes the cooler type's default.
 
 ## 6. Operating Modes & Model Boundaries
 
@@ -125,7 +131,8 @@ A missing rated drop is 0.5 bar, not zero. The parser rejects a rated flow $\le 
   - hot-air recirculation between bays (A.3.10.2) and altitude are not modelled: include them in the design air temperature and the drawing's ambient;
   - the rated duty is taken as the service (fouled) rating; clean performance, fouling resistances and tube velocity limits of the data sheet are not modelled;
   - single pass against a uniform air temperature: no air temperature rise along the bundle and no cross-flow or pass-arrangement correction (the data sheet's effective MTD); exact at the rating point, where UA is calibrated;
-  - the UA exponent 0.6 on the process flow is an uncited default (API 661 gives no air-side or tube-side correlation). Where the air side dominates the resistance, the true exponent is often about 0.1-0.3, so below rated flow the model cools somewhat less than a real air cooler (conservative) and above rated flow somewhat more. The water-cooled 0.8 rests on HX-02 (unverified).
+  - API 661 gives no air-side or tube-side correlation; the flow dependence of UA (3.2) uses the tube-side share from the data sheet, or a literature default (HX-04, unverified).
+- **Tube-side flow regime:** the tube-side film follows the turbulent law $h \propto \mathrm{Re}^{0.8}$ at every flow. Laminar tube-side flow (Nu nearly independent of flow) is not modelled: there UA falls faster with the flow than in reality, so below rated flow the model cools less (conservative). No tube geometry is entered, so the regime is not checked.
 - **Operating cases:** status, rating and medium temperature can be overridden per case (e.g. summer and winter cooling water).
 - **Not modelled:** the utility side (its flow, temperature rise and pressure drop), fouling, phase change, throttling heat of the pressure drop.
 
@@ -136,6 +143,9 @@ A missing rated drop is 0.5 bar, not zero. The parser rejects a rated flow $\le 
 | `backend/tests/unit/equipment/test_heat_exchanger_thermal.py::test_cooler_sizing_modes` | `design_temps`, ISO VG 46, 387 L/min, 65 → 40 °C, medium 10 °C: at rated flow the outlet is 40 °C within $10^{-5}$ K; `ua_direct` 2000 W/K gives an outlet between 10 and 65 °C |
 | `test_heat_exchanger_thermal.py::test_rating_is_reproduced_at_rated_flow_and_design_air_temperature` | Air cooler rated 300 kW (or 50 → 40 °C) at design air 35 °C, ambient 35 °C: duty within 0.1 % (outlet within $10^{-5}$ K); default 20 °C at 20 °C ambient; a water cooler ignores the field |
 | `test_heat_exchanger_default.py::test_design_air_temperature_is_read_from_node_data_and_defaults_to_20c` | Parser reads `design_air_temp_c`; missing key gives 20 °C |
+| `test_heat_exchanger_thermal.py::test_ua_follows_flow_through_the_tube_side_share_only` | Air cooler, share 20 %, at 50 % and 150 % of rated flow; water cooler, share 80 %, at 50 %: outlet equals an independent series-resistance calculation within 0.01 K |
+| `test_heat_exchanger_thermal.py::test_rated_duty_is_reproduced_for_any_tube_side_share` | Shares 0, 25 and 100 %, both cooler types: rated duty within 0.1 % |
+| `test_heat_exchanger_default.py::test_tube_side_share_is_read_from_node_data_and_defaults_by_cooler_type`, `test_tube_side_share_outside_0_to_100_is_rejected`, `test_all_tube_side_resistance_gives_ua_proportional_to_flow_to_the_0_8` | Parser reads the share, keeps 0; missing, null or empty gives 25 % air-cooled and 50 % water-cooled; −1 and 101 rejected; share 100 % gives $UA \propto Q^{0.8}$ |
 | `test_heat_exchanger_thermal.py::test_water_and_air_coolers` | Water- and air-cooled, cooling and heating: outlet between inlet and medium |
 | `backend/tests/unit/equipment/test_heat_exchanger_rating.py::test_infeasible_rating_is_reported` | 300 kW from 100 L/min of oil with 40 K available: `infeasible`, $\varepsilon_d > 1$ |
 | `test_heat_exchanger_rating.py::test_rating_with_medium_on_wrong_side_of_inlet` | Design inlet 40 °C: air at 45 °C or water at 45 °C with 300 kW `infeasible` ($\varepsilon_d < 0$); air at 40 °C `infeasible`, `design_effectiveness` empty; zero duty with air above the inlet `ok` |
@@ -163,3 +173,4 @@ Node type: `heat_exchanger`. Field names follow the naming rule in [base_node.md
 | `cooler_type` | text (`water_cooled` / `air_cooled`) | water_cooled |
 | `rating_method` | text (`rated_duty` / `design_temps` / `ua_direct`) | rated_duty |
 | `ua_direct_w_k` | W/K | 1000 |
+| `tube_side_share_pct` | % | empty (cooler type's default) |
