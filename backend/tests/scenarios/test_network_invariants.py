@@ -99,9 +99,9 @@ def _edge(edge_id, source, target, diameter_m):
             "data": {"length_m": 1.0, "diameter_m": diameter_m, "roughness_mm": 0.045}}
 
 
-def _pipe_edge(edge_id, source, target, diameter_m, source_port="outlet-0", target_port="inlet-0"):
+def _pipe_edge(edge_id, source, target, diameter_m, source_port="outlet-0", target_port="inlet-0", length_m=1.0):
     return {"id": edge_id, "source": source, "target": target, "sourceHandle": source_port, "targetHandle": target_port,
-            "data": {"length_m": 1.0, "diameter_m": diameter_m, "roughness_mm": 0.0}}
+            "data": {"length_m": length_m, "diameter_m": diameter_m, "roughness_mm": 0.0}}
 
 
 def _reducer_node(node_id, diameter_in_m, diameter_out_m):
@@ -176,6 +176,26 @@ def _closed_check_valve_into_junction_graph():
                       _pipe_edge("e2", "n3", "n0", pipe, target_port="port-1"),
                       _pipe_edge("e3", "n0", "n4", pipe, source_port="port-2")],
             "globalSettings": {"fluid_type": "crude_heavy"}}
+
+
+def _trickle_between_check_valves_graph():
+    """Hydraulic oil (ISO VG 100) from a 2 bara boundary splits at a junction: a plain DN135 pipe, and a branch of
+    two open check valves (cracking 0) joined by a DN18 pipe, rejoin and run on to a 1 m tank through a DN18 pipe. The forward
+    pressure across the branch is only ~30 Pa, so the branch carries a trickle (~1e-7 m3/s) and the pipe between
+    the valves must still show its laminar friction drop."""
+    wide, thin = math.exp(-2), math.exp(-4)
+    return {"nodes": [_node("n0", "pressure_boundary", num_ports=1, set_pressure_bara=2.0, temperature_k=273.15),
+                      _node("n1", "tank", num_ports=1, level_m=1.0, temperature_k=273.15),
+                      _node("n2", "junction", num_ports=3), _node("n3", "junction", num_ports=3),
+                      _node("n4", "check_valve", cv=1.0, cracking_pressure_bar=0.0),
+                      _node("n5", "check_valve", cv=1.0, cracking_pressure_bar=0.0)],
+            "edges": [_pipe_edge("e0", "n0", "n2", wide, source_port="port-0", target_port="port-0"),
+                      _pipe_edge("e1", "n2", "n5", wide, source_port="port-1"),
+                      _pipe_edge("e2", "n5", "n4", thin),
+                      _pipe_edge("e3", "n4", "n3", wide, target_port="port-0"),
+                      _pipe_edge("e4", "n2", "n3", wide, source_port="port-2", target_port="port-1"),
+                      _pipe_edge("e5", "n3", "n1", thin, source_port="port-2", target_port="port-0")],
+            "globalSettings": {"fluid_type": "iso_vg_100"}}
 
 
 @on_neutral_ports
@@ -419,6 +439,51 @@ def test_mass_is_conserved(graph):
     assert supplied == pytest.approx(received, rel=1e-6, abs=mass_floor)
 
 
+@on_neutral_ports
+def _still_branch_to_boundary_graph():
+    """Heavy crude from two 1.25 bara boundaries meets in a junction (one source through a heat exchanger) and leaves
+    through a long thin pipe to a 5 m tank. The thin pipe throttles so hard that the boundary pipe n1 -> heat
+    exchanger carries no flow; its two ends must still report one static pressure, but the end on the boundary keeps
+    the reservoir pressure while the other end took the junction's drop."""
+    d = math.exp(-2)
+    return {"nodes": [_node("n0", "junction"),
+                      _node("n1", "pressure_boundary", set_pressure_bara=1.25, temperature_k=311.15),
+                      _node("n2", "heat_exchanger", rated_flow_lmin=math.exp(3.0), rated_dp_bar=1.0, medium_temp_c=5.0),
+                      _node("n3", "pressure_boundary", set_pressure_bara=1.25, temperature_k=283.15),
+                      _node("n4", "tank", level_m=5.0, temperature_k=311.15)],
+            "edges": [_pipe_edge("e0", "n1", "n2", math.exp(-4)),
+                      _pipe_edge("e1", "n2", "n0", d, target_port="port-0"),
+                      _pipe_edge("e2", "n3", "n0", d, source_port="port-0", target_port="port-1"),
+                      _pipe_edge("e3", "n0", "n4", math.exp(-4.125), source_port="port-2", target_port="port-0",
+                                 length_m=math.exp(3.0))],
+            "globalSettings": {"fluid_type": "crude_heavy"}}
+
+
+@on_neutral_ports
+def _still_pipe_between_junctions_graph(branch_diameter_m):
+    """A pump drives heavy crude through two junctions into a tank: three parallel pipes join junctions n5 and n6,
+    one of them long and thin (DN ~18 mm, 55 m) so it carries no flow, and the run on to the tank is narrower
+    (branch_diameter_m) so the junctions' velocity heads differ. The still pipe is a still section between two
+    flowing junctions: both ends must report one static pressure."""
+    d = math.exp(-2)
+    return {"nodes": [_node("n0", "tank", level_m=1.0, temperature_k=283.15),
+                      _node("n1", "centrifugal_pump", flow_rated_lmin=math.exp(3.0), head_rated_m=math.exp(3.0)),
+                      _node("n2", "tank", level_m=1.0, temperature_k=283.15),
+                      _node("n3", "junction"), _node("n4", "junction"),
+                      _node("n5", "junction", num_ports=4), _node("n6", "junction", num_ports=4)],
+            "edges": [_pipe_edge("e0", "n0", "n1", d),
+                      _pipe_edge("e1", "n1", "n3", d, target_port="port-0"),
+                      _pipe_edge("e2", "n3", "n5", d, source_port="port-1", target_port="port-0"),
+                      _pipe_edge("e3", "n5", "n6", d, source_port="port-1", target_port="port-0"),
+                      _pipe_edge("e4", "n5", "n6", d, source_port="port-2", target_port="port-1"),
+                      _pipe_edge("e5", "n5", "n6", math.exp(-4), source_port="port-3", target_port="port-2",
+                                 length_m=math.exp(4.0)),
+                      _pipe_edge("e6", "n6", "n4", branch_diameter_m, source_port="port-3", target_port="port-0"),
+                      _pipe_edge("e7", "n3", "n4", branch_diameter_m, source_port="port-2", target_port="port-1"),
+                      _pipe_edge("e8", "n4", "n2", branch_diameter_m, source_port="port-2", target_port="port-0")],
+            "globalSettings": {"fluid_type": "crude_heavy"}}
+
+
 @example(_reducer_backflow_graph(2.0))
 @example(_reducer_backflow_graph(1.7))
 @example(_reducer_backflow_graph(1.3))
@@ -426,6 +491,10 @@ def test_mass_is_conserved(graph):
 @example(_heavy_crude_viscous_drop_graph())
 @example(_closed_check_valve_into_junction_graph())
 @example(_stiff_valve_after_pump_graph())
+@example(_still_branch_to_boundary_graph())
+@example(_still_pipe_between_junctions_graph(math.exp(-2)))
+@example(_still_pipe_between_junctions_graph(math.exp(-4)))
+@example(_trickle_between_check_valves_graph())
 @given(networks())
 def test_pressure_is_continuous_and_falls_along_the_flow(graph):
     """A pipe end sits at its node's total pressure less its own velocity head (the node holds one total pressure
@@ -433,7 +502,8 @@ def test_pressure_is_continuous_and_falls_along_the_flow(graph):
     pressure falls across every pipe, and total pressure across every passive component, in the flow direction
     (all generated networks are driven from one side), the pipe by exactly its own drop at the properties of its
     upstream end, so the reported pressures belong to the reported densities and viscosities. A pipe without
-    flow instead keeps the reported static pressure of the node port it sits on, equal at both ends."""
+    flow keeps the reported static pressure of the node port it sits on (a node without flow, not a reservoir), and
+    its ends differ by exactly the total-pressure difference between its two node ports, its own friction drop."""
     network = solved(graph)
     types = node_types(graph)
     for edge in network.edges:
@@ -445,10 +515,12 @@ def test_pressure_is_continuous_and_falls_along_the_flow(graph):
         first, first_end = pipe, pipe.inlets[0]
         last, last_end = pipe, pipe.outlets[0]
         if abs(pipe.inlets[0].flow_rate) <= MIXING_FLOW_TOL:
-            # A still pipe has no velocity head: a no-flow port reads the junction's lowest flowing static pressure
-            # and the whole still section behind it drops by the same amount, so compare static pressures along
-            # the section instead of against the node total (pressure boundaries keep their reservoir pressure)
-            assert pipe.inlets[0].pressure == pytest.approx(pipe.outlets[0].pressure, abs=PRESSURE_TOL), edge["id"]
+            # A still pipe has no velocity head: a still section takes one drop (the largest that reaches it), so
+            # compare static pressures instead of the node total. Its ends differ by the pipe's own friction drop,
+            # which equals the total-pressure difference between the two node ports it joins (pressure boundaries
+            # and tanks keep their reservoir pressure, so the step lies between their port and the pipe end).
+            assert first_end.pressure - last_end.pressure == pytest.approx(
+                total_of(src) - total_of(tgt), abs=PRESSURE_TOL), edge["id"]
             for end, port, node_id in ((first_end, src, edge["source"]), (last_end, tgt, edge["target"])):
                 if types[node_id] not in BOUNDARY_TYPES:
                     assert end.pressure == pytest.approx(port.pressure, abs=PRESSURE_TOL), edge["id"]
@@ -543,6 +615,57 @@ def _stagnant_junction_graph():
             "globalSettings": {"fluid_type": "water"}}
 
 
+def _trickle_through_near_cracking_check_valve_graph():
+    """A trickle through a check valve near its cracking pressure must not depend on drawing order."""
+    def node(node_id, node_type, **data):
+        return {"id": node_id, "type": node_type, "position": {"x": 0, "y": 0}, "data": {"label": node_id, **data}}
+
+    def pipe(edge_id, source, target, source_handle, target_handle, diameter_m, length_m=1.0, roughness_mm=0.0):
+        return {"id": edge_id, "source": source, "target": target, "sourceHandle": source_handle,
+                "targetHandle": target_handle,
+                "data": {"length_m": length_m, "roughness_mm": roughness_mm, "diameter_m": diameter_m}}
+
+    return {
+        "nodes": [
+            node("n0", "tank", num_ports=1, level_m=1.0, temperature_k=287.15),
+            node("n1", "centrifugal_pump", flow_rated_lmin=math.exp(4.0), head_rated_m=math.exp(3.0)),
+            node("n2", "tank", num_ports=1, level_m=2.5322923100088364, temperature_k=287.15),
+            node("n3", "junction", num_ports=4),
+            node("n4", "junction", num_ports=5),
+            node("n5", "orifice", pipe_diameter_m=math.exp(-3.5), orifice_diameter_m=0.01509869171115925,
+                 standard="iso_5167"),
+            node("n6", "check_valve", cv=19.489292406188632, cracking_pressure_bar=0.0),
+            node("n7", "check_valve", cv=math.exp(0.5), cracking_pressure_bar=0.23372676780597845),
+            node("n8", "measure_point"),
+            node("n9", "junction", num_ports=5),
+            node("n10", "junction", num_ports=5),
+            node("n11", "orifice", pipe_diameter_m=math.exp(-3.0), orifice_diameter_m=0.024893534183931972,
+                 standard="iso_5167"),
+            node("n12", "heat_exchanger", rated_flow_lmin=math.exp(3.0), rated_dp_bar=1.0, medium_temp_c=5.0),
+        ],
+        "edges": [
+            pipe("e0", "n0", "n1", "port-0", "inlet-0", math.exp(-2.0)),
+            pipe("e1", "n1", "n3", "outlet-0", "port-0", 0.17315409642451896),
+            pipe("e2", "n3", "n5", "port-1", "port-1", math.exp(-2.0)),
+            pipe("e3", "n5", "n4", "port-0", "port-0", math.exp(-2.0)),
+            pipe("e4", "n3", "n7", "port-2", "inlet-0", 0.19912192972450324),
+            pipe("e5", "n7", "n6", "outlet-0", "inlet-0", 0.06957211167683136),
+            pipe("e6", "n6", "n8", "outlet-0", "port-1", 0.07357588823428846),
+            pipe("e7", "n8", "n4", "port-0", "port-1", 0.05149435248708283),
+            pipe("e8", "n3", "n9", "port-3", "port-0", 0.020502941427873234),
+            pipe("e9", "n9", "n11", "port-1", "port-1", math.exp(-2.0)),
+            pipe("e10", "n11", "n10", "port-0", "port-0", 0.022458989595605584),
+            pipe("e11", "n9", "n10", "port-2", "port-1", 0.029047841003662644, length_m=150.0345340611242,
+                 roughness_mm=0.5),
+            pipe("e12", "n9", "n12", "port-3", "inlet-0", math.exp(-2.0)),
+            pipe("e13", "n12", "n10", "outlet-0", "port-2", math.exp(-2.0)),
+            pipe("e14", "n10", "n4", "port-3", "port-2", math.exp(-4.125)),
+            pipe("e15", "n4", "n2", "port-3", "port-0", math.exp(-4.1875)),
+        ],
+        "globalSettings": {"fluid_type": "iso_vg_46"},
+    }
+
+
 def _reversed(edge):
     """The same pipe drawn from the other end."""
     return {**edge, "source": edge["target"], "target": edge["source"],
@@ -559,6 +682,7 @@ def _swap_component_ports(graph, node_ids):
 
 
 @example(_stagnant_junction_graph(), random.Random(7))
+@example(_trickle_through_near_cracking_check_valve_graph(), random.Random(1))
 @given(networks(max_depth=2), st.randoms(use_true_random=False))
 def test_result_does_not_depend_on_ids_order_or_drawn_direction(graph, rnd):
     """Renaming every node and edge, shuffling both lists, drawing pipes from the other end and exchanging the

@@ -275,7 +275,13 @@ def valve_flow_at_dp(node, dp_pa: float, rho: float, mu: float, opening_pct: flo
         if not math.isfinite(m):
             raise ValueError("valve pressure drop is not finite")
         if m >= 0.0:
-            return float(brentq(mismatch, 0.0, hi, xtol=1e-15, rtol=1e-12))
+            # Relative tolerance only: viscous roots reach 1e-16 m³/s (laminar Δp ∝ Q), where any absolute flow
+            # tolerance would be a large share of the root. The iteration limit covers bisection from hi down
+            # to such a root; a miss is a ValueError, so a chart problem never fails the run
+            try:
+                return float(brentq(mismatch, 0.0, hi, xtol=1e-300, rtol=1e-12, maxiter=200))
+            except RuntimeError as exc:
+                raise ValueError(f"valve flow at Δp did not converge: {exc}") from exc
         hi *= 2.0
     raise ValueError("no flow reaches the pressure drop")
 

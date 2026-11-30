@@ -105,6 +105,8 @@ def test_curve_flow_grid_keeps_every_exact_flow(exact, q_end):
 
 
 @pytest.mark.parametrize("node_type", CURVE_TYPES)
+@example(state=("iso_vg_68", 255.14999999999998, 895.2124999999999, 6.166519900108374), dp=100.0, opening=0.5,
+         cv=0.01)  # a viscous root far below any absolute flow tolerance
 @given(state=fluid_states(), dp=log_uniform(1e2, 1e7), opening=st.floats(0.5, 100.0), cv=log_uniform(0.01, 50.0))
 def test_flow_at_dp_is_the_inverse_of_the_valves_delta_p(node_type, state, dp, opening, cv):
     """Viscous fluids and low openings put the root deep in the F_R region, where a bracket that is too

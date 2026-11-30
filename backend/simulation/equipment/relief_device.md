@@ -37,7 +37,7 @@ For this base class the driver is the inlet gauge pressure $P_{\text{in}} - P_{\
 
 ### 3.2 Held state
 
-Whether a device is open is decided **between** hydraulic solves (`update_relief_state`, from the solved pressures) and held fixed **during** each Newton solve, so its branch never flips mid-iteration. Every run starts with every device closed or intact (`reset_run_state`). When a device changes state, the solver re-solves; branches left at exactly zero flow restart from the initial flow guess so the Newton step is not singular.
+Whether a device is open is decided **between** hydraulic solves (`update_relief_state`, from the solved pressures) and held fixed **during** each Newton solve, so its branch never flips mid-iteration. Every run starts with every device closed or intact (`reset_run_state`). Seated check valves are held closed in the same step ([check_valve.md](check_valve.md#33-fischer-burmeister-formulation-calculate_delta_p-with-p_in_pa-p_out_pa)). When a device or check valve changes state, the solver re-solves; branches left at exactly zero flow restart from the initial flow guess so the Newton step is not singular.
 
 ### 3.3 Flow equation (`model_flow`, `calculate_delta_p`)
 

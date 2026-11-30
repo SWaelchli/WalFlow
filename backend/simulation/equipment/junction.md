@@ -22,7 +22,7 @@ The junction is one node with one total-pressure unknown $p_0$:
 
 $$P_{0,k} = p_0 \quad \text{for every port } k \text{ with a pipe}$$
 
-Each port reports the static pressure $p_0 - \rho v^2/2$ of the pipe on it, so the ports differ where the pipe velocities differ (see [base_node.md](base_node.md#36-total-pressure-at-nodes-static-pressure-at-ports)). A port with a pipe but no flow reports the lowest static pressure of the flowing ports, as a gauge on a dead branch reads the run's static pressure. All ports of a junction count as one side for this rule (`single_side`), so the reading does not depend on how the pipes are drawn.
+Each port reports the static pressure $p_0 - \rho v^2/2$ of the pipe on it, so the ports differ where the pipe velocities differ (see [base_node.md](base_node.md#36-total-pressure-at-nodes-static-pressure-at-ports)). A port with a pipe but no flow reports the lowest static pressure of the flowing ports, as a gauge on a dead branch reads the run's static pressure; when its zero-flow branch also reaches a junction whose run has a larger velocity head, the whole branch, this port and the junction's other dead ports included, takes that larger drop (one drop per zero-flow section, see base_node.md). All ports of a junction count as one side for this rule (`single_side`), so the reading does not depend on how the pipes are drawn.
 
 The junction has no `calculate_delta_p`, so in the edge pressure balance its outlet pressure equals its inlet pressure (see [base_node.md](base_node.md#32-how-a-component-enters-the-equations)).
 

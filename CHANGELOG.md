@@ -16,6 +16,8 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Air cooler rating**: new "Design Air Inlet Temp" input (API 661 site design dry bulb, default 20 °C); the rated duty refers to it instead of a fixed 20 °C. Older files keep 20 °C.
 - **Relief opening order**: devices breached together open in the order of the inlet pressure at which they actually open (outlet + set for discs and conventional valves), not of their set pressure.
 - **Shut-in sections around a closed relief device**: sections that only connect through a closed disc or conventional valve keep their leak-path pressure instead of being set to the device's opening pressure.
-- **Results charts**: the operating point is always a vertex of the valve and pump curves (it could be dropped when two chart flows coincided).
+- **Static pressure in pipes without flow**: a dead branch reports one static pressure along its whole length (a laminar trickle keeps only its own friction drop); it no longer shows a step of a few Pa where it ends at a boundary, tank or second junction.
+- **Check valves near cracking**: a seated check valve passes no flow at all (a small false flow could circulate in a ring, or shift a pipe's friction drop onto the valve); a valve passing a real trickle keeps the pipe losses of its branch.
+- **Results charts**: the operating point is always a vertex of the valve and pump curves (it could be dropped when two chart flows coincided); the valve's flow-over-Cv curve is exact for viscous fluids at small openings (it could miss the operating pressure drop at very small flows).
 
 ---

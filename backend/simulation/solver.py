@@ -25,6 +25,7 @@ from simulation.equipment.remote_control_valve import RemoteControlValve
 from simulation.equipment.orifice import Orifice
 from simulation.equipment.heat_exchanger import HeatExchanger
 from simulation.equipment.filter import Filter
+from simulation.equipment.check_valve import CheckValve, FB_EPSILON, FB_P_SCALE, FB_Q_SCALE
 from simulation.equipment.three_way_tcv import ThreeWayTCV
 from simulation.fluid_utils import FluidProperties
 from simulation.limits import check_deadline
@@ -821,12 +822,21 @@ class NetworkSolver:
         relief_nodes = [n for n in self.nodes_list if getattr(n, 'node_type', '') in RELIEF_NODE_TYPES]
         for n in relief_nodes:
             n.reset_run_state()
+        # Check valves start on the smoothed complementarity; a seated one that still passes its smoothing flow is
+        # held closed between solves (exact Q = 0), like the relief states. Pruned ones are reset too: step 7b
+        # evaluates them, and the relief passes reuse the network
+        for n in self.all_nodes_list:
+            if isinstance(n, CheckValve):
+                n.reset_run_state()
+        check_valves = [n for n in self.nodes_list if isinstance(n, CheckValve)]
 
         def update_relief_states() -> bool:
             # Held fixed inside each Newton solve; changed only here from the solved inlet pressures
             changed = False
             for n in relief_nodes:
                 changed = n.update_relief_state() or changed
+            for n in check_valves:
+                changed = n.update_hold() or changed
             if changed and state["sol"] is not None:
                 # A device that opens leaves branches at exactly zero flow, where pump curves and pipe losses
                 # have zero slope (singular Newton step); restart those flows from the initial flow guess
@@ -942,7 +952,7 @@ class NetworkSolver:
             if dirty:
                 run_hydraulics()    # finite-difference solves overwrote the stored state
             # A relief device that changed state after the last solve (iteration limit): solve again with it
-            for _ in range(2 * len(relief_nodes) + 1):
+            for _ in range(2 * (len(relief_nodes) + len(check_valves)) + 1):
                 if state["error"] is not None or not relief_changed:
                     break
                 run_hydraulics()
@@ -1283,6 +1293,9 @@ class NetworkSolver:
 
                 p_src0, p_tgt0, q0 = p_in_all[src_idx], p_in_all[tgt_idx], q_edges[j]
                 h_p, h_q = 1.0, 1e-9
+                if isinstance(src_node, CheckValve):
+                    # Steps well inside the smoothed seat corner (width FB_EPSILON in the scaled flow and margin)
+                    h_p, h_q = 0.1 * FB_EPSILON * FB_P_SCALE, 0.1 * FB_EPSILON * FB_Q_SCALE
                 pilot = self._pilot_point(src_node)
                 if pilot is not None:
                     # A pilot sensing a remote point: the row also depends on that point's pressure (and, at an
@@ -1948,11 +1961,13 @@ class NetworkSolver:
 
         A port without flow on a side with flowing ports of the same total reports the lowest static pressure among
         them, as a gauge on a dead tee branch reads the run's static pressure (a junction's ports are all one side). The zero-flow section behind it, or
-        behind a flowing port (still, from step 8), drops with it: its pipes and the nodes without flow, up to a
-        reservoir and only between ports of the same total (within STILL_TOTAL_TOL), so not across a device holding
-        a pressure difference (a closed check or relief valve, a stopped positive-displacement pump); a centrifugal
-        pump passes it with its shutoff head. A section reached from several ports takes the largest drop, the
-        lowest static pressure."""
+        behind a flowing port (still, from step 8), drops with it: its pipes (also a trickle pipe below the dead-leg
+        flow, whose ends keep its own friction drop), the nodes without flow and the branch ports of a flowing node
+        on the arrival side (not its flowing ports), up to a reservoir, and inside a node only between ports of the same total (within
+        STILL_TOTAL_TOL), so not across a device holding a pressure difference (a closed check or relief valve, a
+        stopped positive-displacement pump); a centrifugal pump passes it with its shutoff head. A section reached
+        from several ports takes the largest drop, the lowest static pressure, and each still pipe one drop at both
+        ends; at a pressure boundary or tank the step lies between its port (reservoir pressure) and the pipe end."""
         nodes = self.network.nodes.values()
         for node in nodes:
             for port in node.inlets + node.outlets:
@@ -1992,14 +2007,28 @@ class NetworkSolver:
             if id(port) not in heads:   # a flowing port already reports its static pressure
                 port.pressure += neg_drop
             for node, far in reach.get(id(port), ()):
-                if id(far) in drops or id(node) in flowing or getattr(node, 'is_pressure_boundary', False):
+                if id(far) in drops or getattr(node, 'is_pressure_boundary', False):
                     continue
+                if id(node) in flowing:
+                    # On a flowing node only the branch ports of the arrival side with its total take the section's
+                    # drop: its flowing ports keep their own static pressures
+                    if getattr(node, 'single_side', False):
+                        side = node.inlets + node.outlets
+                    else:
+                        side = node.inlets if any(p is far for p in node.inlets) else node.outlets
+                    for p in side:
+                        if id(p) not in heads and (p is far or same_total(p, far)):
+                            heapq.heappush(todo, (neg_drop, next(order), p))
+                    continue
+                # Compared with the far port: a trickle pipe's own friction drop does not stop the section
                 for p in node.inlets + node.outlets:
-                    if same_total(p, port) or isinstance(node, CentrifugalPump):
+                    if p is far or same_total(p, far) or isinstance(node, CentrifugalPump):
                         heapq.heappush(todo, (neg_drop, next(order), p))
         for *_, ends in still:
-            for end, port in ends:
-                end.pressure -= drops.get(id(port), 0.0)
+            # One drop per pipe, the larger of its ends: the ends then differ by the pipe's own friction drop only
+            drop = max(drops.get(id(port), 0.0) for _, port in ends)
+            for end, _ in ends:
+                end.pressure -= drop
 
     def _side_ports(self, nid, side):
         node = self.network.nodes[nid]
@@ -2065,7 +2094,7 @@ class NetworkSolver:
         """Pressure of sections shut in by blocking devices (ROADMAP "Undefined Pressure in Stagnant Branches").
 
         Each node has an inlet side and an outlet side. Pipes and open devices tie sides together; a blocking
-        device (stopped PD pump, check valve without flow, closed relief device) does not. A group of sides
+        device (stopped PD pump, seated check valve as `is_seated` gives it, closed relief device) does not. A group of sides
         without a pressure boundary carries no flow and the equations leave its pressure free: it takes the
         pressure behind its strongest leak path (LEAK_*, the highest one on a tie), carried through the group
         at zero flow (an open device keeps its zero-flow rise or drop), and shifted where a check valve on its
@@ -2097,7 +2126,11 @@ class NetworkSolver:
                 leak_rank[nid] = LEAK_STOPPED_PUMP
             elif is_closed_relief(node):
                 leak_rank[nid] = LEAK_RELIEF_SEAT
-            elif node.node_type in CHECK_VALVE_TYPES and abs(node.inlets[0].flow_rate) <= Q_STAGNANT:
+            elif node.node_type in CHECK_VALVE_TYPES and node.is_seated(
+                    node.inlets[0].pressure, node.outlets[0].pressure, node.inlets[0].flow_rate,
+                    *node.upstream_fluid()):
+                # Seated by its solved state (held, or Δp at or below cracking unless released from the hold), not
+                # by a flow threshold: an open valve passing a trickle keeps its section in the solve
                 leak_rank[nid] = LEAK_CHECK_VALVE
             else:
                 parent[find((nid, 'in'))] = find((nid, 'out'))

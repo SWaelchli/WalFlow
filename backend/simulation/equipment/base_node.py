@@ -9,8 +9,9 @@ from simulation.fluid_utils import FluidProperties
 # m³/s: below this the flow sign is solver noise (mass rows converge to ~2e-10, Newton step_tol >= 1e-9) and carries
 # no temperature (dead leg); real trickles, e.g. ~3e-8 through a Cv 0.001 valve, stay above it
 Q_DEAD_LEG = 1e-9
-# m³/s (6 mL/min): a check valve below this flow is closed, and an edge below it anchors no pressure group (stagnant
-# pressures); a port between the two thresholds is flagged stagnant but still carries its flow's temperature
+# m³/s (6 mL/min): an edge below this flow anchors no pressure group (stagnant pressures; a check valve is closed by
+# its solved state, CheckValve.is_seated); a port between the two thresholds is flagged stagnant but still carries
+# its flow's temperature
 Q_STAGNANT = 1e-7
 
 

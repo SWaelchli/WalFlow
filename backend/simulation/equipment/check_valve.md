@@ -41,11 +41,15 @@ With $a = Q / 10^{-3}$ and $b = (P_{\text{crack}} + \Delta P_{\text{fric}}(Q) - 
 
 ### 3.3 Fischer-Burmeister formulation (`calculate_delta_p` with `p_in_pa`, `p_out_pa`)
 
-$$\phi(a, b) = \sqrt{a^2 + b^2 + \varepsilon^2} - (a + b) = 0, \qquad \varepsilon = 10^{-4}$$
+$$\phi(a, b) = \sqrt{a^2 + b^2 + \varepsilon^2} - (a + b) = 0, \qquad \varepsilon = 10^{-6}$$
 
-$\phi = 0$ holds exactly when the complementarity condition holds (for $\varepsilon \to 0$). $\phi$ is smooth, so Newton can cross between closed and open without switching equations. $\varepsilon$ smooths the corner: a closed valve with 1 bar across it leaks about $5 \times 10^{-12}$ m³/s.
+$\phi = 0$ holds exactly when the complementarity condition holds (for $\varepsilon \to 0$). $\phi$ is smooth, so Newton can cross between closed and open without switching equations. $\varepsilon$ smooths the corner: at the solution $a\,b = \varepsilon^2/2$, so a closed valve with 1 bar across it leaks about $5 \times 10^{-16}$ m³/s, and an open valve's $\Delta p$ misses cracking + seat friction by $\varepsilon^2/2 \cdot 10^5 \cdot 10^{-3} / Q = 5 \times 10^{-11}/Q$ Pa (0.05 Pa at $Q = 10^{-9}$ m³/s). With the earlier $\varepsilon = 10^{-4}$ that error was $5 \times 10^{-7}/Q$ Pa: a false pressure rise of several Pa for a trickle below 0.1 mL/s.
 
-The solver gives the valve's edge this row (`use_mcp_formulation = True`, see [base_node.md](base_node.md#34-complementarity-mcp-components)): the method returns $\Delta p - 10^5 \phi$, so the edge pressure balance reads $\phi = 0$. $P_{\text{out}}$ is estimated as the downstream node pressure plus the outlet pipe loss. The Jacobian of the row is a numerical central difference of the whole row.
+The solver gives the valve's edge this row (`use_mcp_formulation = True`, see [base_node.md](base_node.md#34-complementarity-mcp-components)): the method returns $\Delta p - 10^5 \phi$, so the edge pressure balance reads $\phi = 0$. $P_{\text{out}}$ is estimated as the downstream node pressure plus the outlet pipe loss. The Jacobian of the row is a numerical central difference of the whole row, with steps inside the smoothed corner ($0.1\,\varepsilon$ scaled: 0.01 Pa and $10^{-10}$ m³/s).
+
+**Held seated between solves** (`update_hold`, like the held states of the relief devices): the smoothing always lets a seated valve pass a small forward flow ($a\,b = \varepsilon^2/2$), and in a ring without drive this becomes a circulation (of order $10^{-8}$ to $10^{-7}$ m³/s at $\varepsilon = 10^{-6}$, depending on Cv and cracking pressure). After each hydraulic solve a valve that is seated but passes more than `Q_DEAD_LEG` is held closed: its row becomes $Q = 0$ exactly, and the network is solved again. A held valve whose $\Delta p$ exceeds the cracking pressure by more than 0.1 Pa (`HOLD_RELEASE_MARGIN_PA`, the Newton residual tolerance at its default of $10^{-6}$ scaled by $10^5$ Pa) is released and solved again. The release is final for the run: the held solve has shown a drive above cracking, so the valve's trickle is real, although its smoothed state alone looks like a smoothing circulation. Each valve therefore changes state at most twice per run. Every run starts with no valve held or released.
+
+**Seated or open after the solve** (`is_seated`): the valve is seated when it is held, no flow passes ($|Q| \le$ `Q_DEAD_LEG`), its $\Delta p$ does not exceed the cracking pressure (not for a released valve), or the solved pressure margin exceeds the scaled flow ($b > a$, also any reverse flow). Only a seated valve shuts in a section (stagnant pressures, see base_node.md); an open valve passing a trickle keeps its section in the solve, however small the flow.
 
 ### 3.4 Smoothed fallback (`calculate_delta_p` without pressures)
 
@@ -90,10 +94,13 @@ applied to the outlet for $Q \ge 0$ and to the inlet for $Q < 0$. A closed valve
   - `is_pressure_boundary = False`, `blocks_flow_on_shutdown = False`
 - **Inactive:** `active` has no effect.
 - **Reverse flow:** blocked (leakage below $10^{-11}$ m³/s at normal pressures).
-- **Shut-in sections:** a check valve with $|Q| \le 10^{-7}$ m³/s counts as closed for sections without a pressure boundary. Such a section takes its pressure through the check valve as a leak path, ranked after a stopped pump and before a relief seat (see [base_node.md](base_node.md#6-operating-modes--model-boundaries)).
+- **Shut-in sections:** a seated check valve (`is_seated`, see 3.3: held, $|Q| \le$ `Q_DEAD_LEG`, $\Delta p$ not above cracking unless released from the hold, or pressure margin above the scaled flow) counts as closed for sections without a pressure boundary; an open valve passing a trickle does not. Such a section takes its pressure through the check valve as a leak path, ranked after a stopped pump and before a relief seat (see [base_node.md](base_node.md#6-operating-modes--model-boundaries)).
 - **Temperatures of a closed valve:** each side of a closed check valve takes the temperature of its own nearest live neighbour or boundary (dead-leg rule in [base_node.md](base_node.md#6-operating-modes--model-boundaries)), so the inlet and outlet can differ.
 - **Operating cases:** Cv and cracking pressure can be overridden per case.
 - **Not modelled:** partial lift between cracking and full open, reverse flow needed to close the disc, water hammer at closing, the cracking pressure falling off at high flow.
+- **Limits of the hold (3.3):**
+  - A drive of at most 0.1 Pa above cracking across a held valve is not resolved: the valve stays closed. It is held in the first place when its smoothing error ($5 \times 10^{-11}/Q$ Pa, 3.3) exceeds its seat friction, e.g. Cv 1000 and cracking 0 at $Q = 10^{-6}$ m³/s; a branch that would carry such a trickle on a 0.05 Pa drive is then reported without flow. 0.1 Pa is the Newton residual tolerance of the solve at its default, so a smaller drive is below its resolution anyway; a tighter user tolerance does not move the margin.
+  - The release is final for the run. If a later controller or property step removes the drive across a released valve in a ring, the smoothing circulation (see 3.3) can come back for that valve. Holding it again would let the valve switch back and forth between solves.
 
 ## 7. Verification & Benchmarks
 

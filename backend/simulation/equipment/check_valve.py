@@ -1,6 +1,16 @@
-from simulation.equipment.base_node import HydraulicNode
+from simulation.equipment.base_node import HydraulicNode, Q_DEAD_LEG, total_of
 from simulation.fluid_utils import FluidProperties
 import math
+
+# Smoothed Fischer-Burmeister complementarity of the seat: phi(a, b) = 0 gives a·b = FB_EPSILON²/2, so the valve's
+# Δp misses cracking + seat friction by FB_EPSILON²/2 · FB_P_SCALE · FB_Q_SCALE / Q (Pa) at a flow Q, and a seated
+# valve leaks FB_EPSILON²/2 · FB_Q_SCALE / b
+FB_EPSILON = 1e-6
+FB_P_SCALE = 100000.0
+FB_Q_SCALE = 0.001
+# A held valve is released once its Δp exceeds cracking by more than the Newton residual tolerance of the solve
+# at its default (1e-6 scaled by FB_P_SCALE): a smaller excess is not resolved
+HOLD_RELEASE_MARGIN_PA = 0.1
 
 def open_seat_dp(cv: float, flow_rate: float, density: float, viscosity: float = 0.001) -> float:
     """Open seat friction drop: Cv with the IEC 60534 viscosity factor F_R over the nominal seat bore.
@@ -23,7 +33,13 @@ class CheckValve(HydraulicNode):
         self.use_mcp_formulation = True
         self.cv = max(0.001, cv)
         self.cracking_pressure_bar = max(0.0, cracking_pressure_bar)
-        
+        # Held seated between hydraulic solves (update_hold): the smoothed complementarity always passes a small
+        # forward flow, which a seated valve must not (e.g. a circulation in a ring without drive)
+        self.held_closed = False
+        # Released from the hold in this run: the held solve showed a drive above cracking, so its trickle is real
+        # (the smoothed state alone cannot tell it from a smoothing circulation); never held again in the run
+        self.released = False
+
         self.add_inlet()
         self.add_outlet()
 
@@ -34,19 +50,12 @@ class CheckValve(HydraulicNode):
         Otherwise, falls back to hyperbolic tangent smoothing.
         """
         if p_in_pa is not None and p_out_pa is not None:
-            p_scale = 100000.0
-            q_scale = 0.001
-            epsilon = 1e-4
-            
-            cracking_pa = self.cracking_pressure_bar * 100000.0
-            dp_valve = p_in_pa - p_out_pa
-            dp_friction = open_seat_dp(self.cv, flow_rate, density, viscosity)
-            
-            a = flow_rate / q_scale
-            b = (cracking_pa + dp_friction - dp_valve) / p_scale
-            
-            phi = math.sqrt(a**2 + b**2 + epsilon**2) - (a + b)
-            return dp_valve - p_scale * phi
+            if self.held_closed:
+                # Seated, held between solves: the row reads Q = 0 exactly (no smoothing leak)
+                return (p_in_pa - p_out_pa) - FB_P_SCALE * (flow_rate / FB_Q_SCALE)
+            a, b = self._complementarity_pair(flow_rate, density, viscosity, p_in_pa, p_out_pa)
+            phi = math.sqrt(a**2 + b**2 + FB_EPSILON**2) - (a + b)
+            return (p_in_pa - p_out_pa) - FB_P_SCALE * phi
 
         K_CV_SI = 1.732e9
         cracking_pa = self.cracking_pressure_bar * 100000.0
@@ -72,6 +81,55 @@ class CheckValve(HydraulicNode):
 
         dp_friction = (K_CV_SI * density * flow_rate * abs(flow_rate)) / (cv_blended ** 2)
         return cracking_term + dp_friction
+
+    def _complementarity_pair(self, flow_rate, density, viscosity, p_in_pa, p_out_pa):
+        """(a, b) of the complementarity 0 <= a ⊥ b >= 0: the scaled flow and the scaled pressure margin
+        cracking + seat friction − Δp (zero while the valve is open, positive while it is seated)."""
+        dp_friction = open_seat_dp(self.cv, flow_rate, density, viscosity)
+        a = flow_rate / FB_Q_SCALE
+        b = (self.cracking_pressure_bar * 100000.0 + dp_friction - (p_in_pa - p_out_pa)) / FB_P_SCALE
+        return a, b
+
+    def is_seated(self, p_in_pa: float, p_out_pa: float, flow_rate: float, density: float,
+                  viscosity: float = 0.001) -> bool:
+        """True when the solved state is the seated valve: held closed, no flow passes, the state lies on the
+        closed branch of the complementarity (pressure margin above the scaled flow, also any reverse flow), or
+        Δp does not exceed the cracking pressure. The smoothing always lets a seated valve pass a small forward
+        flow (a·b = ε²/2) at a Δp just below cracking, e.g. a circulation in a ring without drive. A driven trickle
+        looks the same, so the Δp test does not apply to a valve released from the hold: its held solve showed
+        the drive, and it is open however small the flow."""
+        if self.held_closed or abs(flow_rate) <= Q_DEAD_LEG:
+            return True
+        if not self.released and (p_in_pa - p_out_pa) <= self.cracking_pressure_bar * 100000.0:
+            return True
+        a, b = self._complementarity_pair(flow_rate, density, viscosity, p_in_pa, p_out_pa)
+        return b > a
+
+    def reset_run_state(self):
+        """Every run starts with the smoothed complementarity (no valve held or released)."""
+        self.held_closed = False
+        self.released = False
+
+    def update_hold(self) -> bool:
+        """Between hydraulic solves, from the solved port pressures: hold a seated valve that still passes a
+        smoothing flow (|Q| > Q_DEAD_LEG) closed, and release a held valve whose Δp exceeds cracking by more than
+        HOLD_RELEASE_MARGIN_PA. A release is final for the run, so each valve changes at most twice. True if
+        changed; the solve is then repeated."""
+        inlet, outlet = self.inlets[0], self.outlets[0]
+        p_in, p_out = total_of(inlet), total_of(outlet)
+        if self.held_closed:
+            if p_in - p_out > self.cracking_pressure_bar * 100000.0 + HOLD_RELEASE_MARGIN_PA:
+                self.held_closed = False
+                self.released = True
+                return True
+            return False
+        if self.released:
+            return False
+        q = inlet.flow_rate
+        if abs(q) > Q_DEAD_LEG and self.is_seated(p_in, p_out, q, *self.upstream_fluid()):
+            self.held_closed = True
+            return True
+        return False
 
     def calculate(self):
 
