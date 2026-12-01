@@ -208,6 +208,237 @@ function ReliefDeviceResult({ result, hasResults, formatPressure, unit, formatPr
 
 // A case has results once the solver has returned KPIs or telemetry for it
 
+const ROW_ENTRY_KEYS = ['type', 'id', 'originalIndex', 'label', 'displayType', 'flow', 'dp', 'pStart', 'pEnd', 'temp', 'velocity', 'length'];
+// An entry is rebuilt on every list change; a row only needs to render again when what it shows has changed
+function sameRowProps(prev, next) {
+  const keys = Object.keys(next);
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (k === 'entry') continue;
+    if (prev[k] !== next[k]) return false;
+  }
+  const a = prev.entry;
+  const b = next.entry;
+  if (a === b) return true;
+  return ROW_ENTRY_KEYS.every((k) => a[k] === b[k])
+    && a.item.data === b.item.data && a.item.selected === b.item.selected && a.item.id === b.item.id;
+}
+const NO_CLASSES = [];
+
+// One row of the pipes / components table. It re-renders only when its own entry or one of the shared inputs changes
+// (see sameRowProps); the callbacks it receives are stable.
+const DataListRow = React.memo(function DataListRow({
+  entry, idx, activeTab, isDragged, isDragOver, sortActive, isEditing, scheduleOptions, classList, catalogPipeClasses,
+  projectRulesLoaded, allowCustomPipes, isImperial, rowOptions, rowRefs, setIsEditing, onDragStart, onDragOver, onDrop,
+  handleRowClick, onUpdateEdge, onUpdateNode, formatFlowM3s, formatVelocity, formatDiffPressure, formatPressure, formatTemperatureK
+}) {
+        const isNode = entry.type === 'node';
+        const item = entry.item;
+        const diaValue = isNode ? (item.data.orifice_diameter_m || item.data.pipe_diameter_m || 0) : (item.data.diameter_m || 0);
+        // Pipes without a class reference (older files) show as Manual; display never rewrites data
+        const pipeSel = isNode ? null : resolvePipeSelection(item.data, scheduleOptions);
+        const scheduleStd = pipeSel?.scheduleStandard;
+        const match = isNode && diaValue > 0
+          ? (matchScheduleByInnerDiameter(diaValue, DEFAULT_SCHEDULE_STANDARD, scheduleOptions)
+            || { dn: nearestDnByInnerDiameter(diaValue, DEFAULT_SCHEDULE_STANDARD, scheduleOptions) })
+          : null;
+  
+        const currentClassId = isNode ? (item.data.pipe_class_id || 'manual') : pipeSel.classId;
+        const selectedClass = isNode ? classList.find(c => c.id === currentClassId) : findPipeClass(classList, currentClassId);
+        const supportedSizes = selectedClass?.sizes || [];
+  
+        const currentDn = isNode ? Number(item.data.standardDn || (match ? match.dn : 50)) : pipeSel.dn;
+        const isCustomId = !isNode && pipeSel.isCustomId;
+        const currentSch = isNode ? (item.data.standardSch || 'STD') : (pipeSel.sch || '');
+        const customIdLabel = diaValue > 0
+          ? `Custom ID ${isImperial ? `${(diaValue * 39.37007874).toFixed(3)} in` : `${(diaValue * 1000).toFixed(2)} mm`}`
+          : 'Custom ID (not set)';
+        const pipeInfo = getScheduleDataset(scheduleStd || DEFAULT_SCHEDULE_STANDARD, scheduleOptions).find(p => Number(p.dn) === currentDn);
+        const npsDisplay = pipeInfo && !String(pipeInfo.nps).toUpperCase().startsWith('DN') ? `${pipeInfo.nps}"` : `DN${currentDn}`;
+  
+        // Same pipe data changes as the inspector's PipeSelector (utils/pipeDefaults.js)
+        const handleClassChange = (newClassId) => {
+          const patch = newClassId === 'manual'
+            ? manualSelectionPatch(currentDn, currentSch, scheduleStd, scheduleOptions)
+            : classSelectionPatch(findPipeClass(classList, newClassId), currentDn);
+          if (patch) onUpdateEdge(item.id, patch);
+        };
+  
+        const handleDnChange = (newDn) => {
+          const dnInt = parseInt(newDn, 10);
+          const patch = classSizePatch(selectedClass, dnInt)
+            || (!isNode ? schedulePatch(dnInt, currentSch || 'STD', scheduleStd, scheduleOptions) : null);
+          if (patch) onUpdateEdge(item.id, patch);
+        };
+  
+        // The schedule follows the pipe class; it is free only for manual / custom dimensions
+        const scheduleLocked = currentClassId !== 'manual';
+  
+        const handleScheduleChange = (newSch) => {
+          if (isNode || scheduleLocked) return;
+          const patch = schedulePatch(currentDn, newSch, scheduleStd, scheduleOptions);
+          if (patch) onUpdateEdge(item.id, patch);
+        };
+  
+        const rowLabel = item.data.label || item.id;
+  
+        const handleNameChange = (newName) => {
+          if (isNode) { if (onUpdateNode) onUpdateNode(item.id, { label: newName }); }
+          else { if (onUpdateEdge) onUpdateEdge(item.id, { label: newName }); }
+        };
+  
+        const handleLengthCommit = (text) => {
+          const raw = parseFloat(text);
+          if (isNode || !onUpdateEdge || isNaN(raw) || raw <= 0) return; // reverts to the stored length
+          onUpdateEdge(item.id, { length_m: isImperial ? raw / 3.280839895 : raw });
+        };
+  
+        const baseBg = item.selected ? '#FFF4E5' : (idx % 2 === 0 ? '#ffffff' : '#F8FAFA');
+        const hoverBg = item.selected ? '#FFEAD1' : '#F0F4F4';
+  
+  const sizeOptionNodes = rowOptions.sizeOptionsFor(selectedClass, supportedSizes, scheduleStd);
+  const classOptionNodes = rowOptions.classOptions;
+
+  return (
+          <tr {...clickableRowProps} key={item.id} ref={(el) => { if (el) rowRefs.current.set(item.id, el); else rowRefs.current.delete(item.id); }} draggable={!sortActive && !isEditing} onDragStart={(e) => onDragStart(e, entry.originalIndex)}
+            onDragOver={(e) => onDragOver(e, entry.originalIndex)} onDrop={(e) => onDrop(e, entry.originalIndex)}
+            onClick={() => handleRowClick(entry)}
+            style={{ 
+              borderBottom: '1px solid var(--color-border-hover)', cursor: sortActive ? 'pointer' : (isEditing ? 'text' : 'grab'), transition: 'background 0.15s ease',
+              backgroundColor: isDragged ? 'var(--color-border-hover)' : baseBg,
+              borderTop: isDragOver ? '2px solid var(--color-primary)' : 'none', opacity: isDragged ? 0.5 : 1
+            }}
+            onMouseEnter={(e) => e.currentTarget.style.background = hoverBg}
+            onMouseLeave={(e) => e.currentTarget.style.background = baseBg}
+          >
+            <td style={{ padding: '8px', color: '#849A9B', fontSize: 'var(--fs-xs)' }} title={sortActive ? 'Clear sorting to reorder rows' : 'Drag to reorder'}>{sortActive ? "—" : <DragHandleIcon size={12} />}</td>
+            <td style={{ padding: '8px', color: 'var(--color-text-secondary)', fontWeight: '600' }}>{entry.displayType}</td>
+            <td style={{ padding: '8px' }}>
+              <input 
+                aria-label={`${rowLabel} name`}
+                style={{ width: '110px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', fontWeight: '700', color: 'var(--color-text-primary)', outline: 'none' }}
+                value={item.data.label || item.id} 
+                onChange={(e) => handleNameChange(e.target.value)} 
+                onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
+                onBlur={() => setIsEditing(false)}
+                onPointerDown={(e) => e.stopPropagation()} 
+                onMouseDown={(e) => e.stopPropagation()}
+                onDragStart={(e) => e.stopPropagation()}
+                draggable={false}
+              />
+            </td>
+            <td className="result-value" style={{ padding: '8px' }}>{formatFlowM3s(entry.flow)}</td>
+            <td className="result-value" style={{ padding: '8px' }}>
+              {formatVelocity(entry.velocity)}
+            </td>
+            <td className="result-value" style={{ padding: '8px' }}>{formatDiffPressure(entry.dp, 3)}</td>
+            <td className="result-value" style={{ padding: '8px' }}>{formatPressure(entry.pStart)}</td>
+            <td className="result-value" style={{ padding: '8px' }}>{formatPressure(entry.pEnd)}</td>
+            <td className="result-value" style={{ padding: '8px' }}>{formatTemperatureK(entry.temp)}</td>
+            {activeTab === 'pipes' && (
+              <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
+                {!isNode ? (
+                  <select 
+                    className="form-select"
+                    aria-label={`${rowLabel} nominal size`}
+                    style={{ fontSize: 'var(--fs-xs)', padding: '2px 6px', height: '26px' }}
+                    value={isCustomId ? '' : currentDn}
+                    disabled={!projectRulesLoaded || (currentClassId !== 'manual' && !selectedClass)}
+                    title={!projectRulesLoaded ? 'Project settings are not loaded.' : currentClassId !== 'manual' && !selectedClass ? 'Pipe class not available: choose another pipe class to change the size.' : undefined}
+                    onChange={(e) => { handleDnChange(e.target.value); }}
+                    onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
+                    onBlur={() => setIsEditing(false)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {isCustomId && <option value="" disabled>{customIdLabel}</option>}
+                    {sizeOptionNodes}
+                  </select>
+                ) : npsDisplay}
+              </td>
+            )}
+            {activeTab === 'pipes' && (
+              <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
+                {!isNode ? (
+                  <select 
+                    className="form-select"
+                    aria-label={`${rowLabel} schedule`}
+                    style={{ fontSize: 'var(--fs-xs)', padding: '2px 6px', height: '26px' }}
+                    value={currentSch}
+                    disabled={!projectRulesLoaded || scheduleLocked}
+                    title={!projectRulesLoaded ? 'Project settings are not loaded.' : scheduleLocked ? 'Schedule is defined by the pipe class. Select Custom / Manual to change it.' : undefined}
+                    onChange={(e) => handleScheduleChange(e.target.value)}
+                    onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
+                    onBlur={() => setIsEditing(false)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {isCustomId && <option value="" disabled>—</option>}
+                    {(() => {
+                      const listed = listSchedules(currentDn, scheduleStd, scheduleOptions);
+                      // Keep a value the catalogue does not list for this size (e.g. an imported file) visible
+                      const options = currentSch && !listed.includes(currentSch) ? [...listed, currentSch] : listed;
+                      return options.map(s => (
+                        <option key={s} value={s} disabled={!listed.includes(s)}>{scheduleLabel(s)}</option>
+                      ));
+                    })()}
+                  </select>
+                ) : '—'}
+              </td>
+            )}
+            {activeTab === 'pipes' && (
+              <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
+                {!isNode ? (
+                  <select 
+                    className="form-select"
+                    aria-label={`${rowLabel} pipe class`}
+                    style={{ fontSize: 'var(--fs-xs)', padding: '2px 6px', height: '26px', minWidth: '160px' }}
+                    value={selectedClass ? selectedClass.id : currentClassId}
+                    disabled={!projectRulesLoaded}
+                    onChange={(e) => handleClassChange(e.target.value)}
+                    onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
+                    onBlur={() => setIsEditing(false)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    {classOptionNodes}
+                    {!isNode && currentClassId !== 'manual' && !selectedClass && (
+                      <option value={currentClassId} disabled>
+                        {unavailablePipeClassLabel(item.data.pipe_class_code || currentClassId, currentClassId, catalogPipeClasses)}
+                      </option>
+                    )}
+                    {(allowCustomPipes || currentClassId === 'manual') && (
+                      <option value="manual" disabled={!allowCustomPipes}>
+                        Custom / Manual{allowCustomPipes ? '' : ' (not allowed)'}
+                      </option>
+                    )}
+                  </select>
+                ) : (item.data.pipe_class_code || '—')}
+              </td>
+            )}
+            {activeTab === 'pipes' && (
+              <td style={{ padding: '8px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
+                {!isNode && (
+                  <DraftNumberInput
+                    aria-label={`${rowLabel} length`}
+                    step="0.1"
+                    style={{ width: '55px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', textAlign: 'right', fontWeight: '600', color: 'var(--color-brand-dark)', outline: 'none' }}
+                    displayValue={isImperial ? ((item.data.length_m ?? 25) * 3.280839895).toFixed(1) : (item.data.length_m ?? 25)}
+                    onCommit={handleLengthCommit}
+                    onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
+                    onBlur={() => setIsEditing(false)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onDragStart={(e) => e.stopPropagation()}
+                    draggable={false}
+                  />
+                )}
+              </td>
+            )}
+          </tr>
+  );
+}, sameRowProps);
+
 export default function DataList({
   nodes,
   edges,
@@ -229,8 +460,8 @@ export default function DataList({
   caseInputHashes = {},
   onSetCaseOverride,
   runSimulation,
-  availablePipeClasses = [],
-  catalogPipeClasses = [],
+  availablePipeClasses = NO_CLASSES,
+  catalogPipeClasses = NO_CLASSES,
   projectRulesLoaded = true,
   allowCustomPipes = true,
   commandsRef,
@@ -240,7 +471,7 @@ export default function DataList({
 }) {
   const { labels, isImperial, unitSystem, pressureBasis, lminToDisplay, formatPressure, formatDiffPressure, formatPressureGauge, formatFlow, formatFlowM3s, formatPower, formatTemperatureK, formatVelocity } = useUnits();
 
-  const classList = availablePipeClasses || [];
+  const classList = useMemo(() => availablePipeClasses || NO_CLASSES, [availablePipeClasses]);
 
   // Each case converts absolute pressures with its own site atmospheric pressure, so case deltas do not depend on the active case
   const caseAtmPa = (c) => c?.overrides?.global_settings?.atmospheric_pressure ?? globalSettings?.atmospheric_pressure;
@@ -250,7 +481,8 @@ export default function DataList({
 
 
   const [activeTab, setActiveTab] = useState('pipes');
-  const scheduleOptions = getScheduleStandardOptions(useFittingStandards('pipe_schedule'));
+  const pipeScheduleStandards = useFittingStandards('pipe_schedule');
+  const scheduleOptions = useMemo(() => getScheduleStandardOptions(pipeScheduleStandards), [pipeScheduleStandards]);
   const panel = usePanelHeight('walflow_datalist_panel');
 
   const [manualOrder, setManualOrder] = useState([]);
@@ -450,6 +682,45 @@ export default function DataList({
     if (entry.type === 'node') onSelectNode(entry.id);
     else onSelectEdge(entry.id);
   };
+
+  // Rows are memoised, so they get callbacks that never change and call the latest handlers
+  const latestHandlers = useRef({});
+  latestHandlers.current = { onDragStart, onDragOver, onDrop, handleRowClick, onUpdateEdge, onUpdateNode };
+  const stableDragStart = useCallback((e, i) => latestHandlers.current.onDragStart(e, i), []);
+  const stableDragOver = useCallback((e, i) => latestHandlers.current.onDragOver(e, i), []);
+  const stableDrop = useCallback((e, i) => latestHandlers.current.onDrop(e, i), []);
+  const stableRowClick = useCallback((entry) => latestHandlers.current.handleRowClick(entry), []);
+  const stableUpdateEdge = useCallback((...args) => latestHandlers.current.onUpdateEdge?.(...args), []);
+  const stableUpdateNode = useCallback((...args) => latestHandlers.current.onUpdateNode?.(...args), []);
+
+  // Option lists that are the same for every row are built once; sizes and schedule catalogues per class / standard
+  const rowOptions = useMemo(() => {
+    const sizesByClass = new Map();
+    const datasetByStd = new Map();
+    return {
+      classOptions: classList.map(c => (
+        <option key={c.id} value={c.id}>
+          [{c.code}] {c.name}
+        </option>
+      )),
+      sizeOptionsFor: (selectedClass, supportedSizes, scheduleStd) => {
+        if (supportedSizes.length > 0) {
+          if (!sizesByClass.has(selectedClass)) {
+            sizesByClass.set(selectedClass, supportedSizes.map(s => (
+              <option key={s.dn} value={s.dn}>
+                {formatDnOption(s.dn, s.nps)}
+              </option>
+            )));
+          }
+          return sizesByClass.get(selectedClass);
+        }
+        if (!datasetByStd.has(scheduleStd)) {
+          datasetByStd.set(scheduleStd, getScheduleDataset(scheduleStd, scheduleOptions).map(p => <option key={p.dn} value={p.dn}>{formatDnOption(p.dn, p.nps)}</option>));
+        }
+        return datasetByStd.get(scheduleStd);
+      }
+    };
+  }, [classList, scheduleOptions]);
 
   const requestSort = (key) => {
     let direction = 'asc';
@@ -1161,222 +1432,38 @@ export default function DataList({
             </tr>
           </thead>
           <tbody>
-            {processedItems.map((entry, idx) => {
-              const isNode = entry.type === 'node';
-              const item = entry.item;
-              const diaValue = isNode ? (item.data.orifice_diameter_m || item.data.pipe_diameter_m || 0) : (item.data.diameter_m || 0);
-              // Pipes without a class reference (older files) show as Manual; display never rewrites data
-              const pipeSel = isNode ? null : resolvePipeSelection(item.data, scheduleOptions);
-              const scheduleStd = pipeSel?.scheduleStandard;
-              const match = isNode && diaValue > 0
-                ? (matchScheduleByInnerDiameter(diaValue, DEFAULT_SCHEDULE_STANDARD, scheduleOptions)
-                  || { dn: nearestDnByInnerDiameter(diaValue, DEFAULT_SCHEDULE_STANDARD, scheduleOptions) })
-                : null;
-
-              const currentClassId = isNode ? (item.data.pipe_class_id || 'manual') : pipeSel.classId;
-              const selectedClass = isNode ? classList.find(c => c.id === currentClassId) : findPipeClass(classList, currentClassId);
-              const supportedSizes = selectedClass?.sizes || [];
-
-              const currentDn = isNode ? Number(item.data.standardDn || (match ? match.dn : 50)) : pipeSel.dn;
-              const isCustomId = !isNode && pipeSel.isCustomId;
-              const currentSch = isNode ? (item.data.standardSch || 'STD') : (pipeSel.sch || '');
-              const customIdLabel = diaValue > 0
-                ? `Custom ID ${isImperial ? `${(diaValue * 39.37007874).toFixed(3)} in` : `${(diaValue * 1000).toFixed(2)} mm`}`
-                : 'Custom ID (not set)';
-              const pipeInfo = getScheduleDataset(scheduleStd || DEFAULT_SCHEDULE_STANDARD, scheduleOptions).find(p => Number(p.dn) === currentDn);
-              const npsDisplay = pipeInfo && !String(pipeInfo.nps).toUpperCase().startsWith('DN') ? `${pipeInfo.nps}"` : `DN${currentDn}`;
-
-              // Same pipe data changes as the inspector's PipeSelector (utils/pipeDefaults.js)
-              const handleClassChange = (newClassId) => {
-                const patch = newClassId === 'manual'
-                  ? manualSelectionPatch(currentDn, currentSch, scheduleStd, scheduleOptions)
-                  : classSelectionPatch(findPipeClass(classList, newClassId), currentDn);
-                if (patch) onUpdateEdge(item.id, patch);
-              };
-
-              const handleDnChange = (newDn) => {
-                const dnInt = parseInt(newDn, 10);
-                const patch = classSizePatch(selectedClass, dnInt)
-                  || (!isNode ? schedulePatch(dnInt, currentSch || 'STD', scheduleStd, scheduleOptions) : null);
-                if (patch) onUpdateEdge(item.id, patch);
-              };
-
-              // The schedule follows the pipe class; it is free only for manual / custom dimensions
-              const scheduleLocked = currentClassId !== 'manual';
-
-              const handleScheduleChange = (newSch) => {
-                if (isNode || scheduleLocked) return;
-                const patch = schedulePatch(currentDn, newSch, scheduleStd, scheduleOptions);
-                if (patch) onUpdateEdge(item.id, patch);
-              };
-
-              const rowLabel = item.data.label || item.id;
-
-              const handleNameChange = (newName) => {
-                if (isNode) { if (onUpdateNode) onUpdateNode(item.id, { label: newName }); }
-                else { if (onUpdateEdge) onUpdateEdge(item.id, { label: newName }); }
-              };
-
-              const handleLengthCommit = (text) => {
-                const raw = parseFloat(text);
-                if (isNode || !onUpdateEdge || isNaN(raw) || raw <= 0) return; // reverts to the stored length
-                onUpdateEdge(item.id, { length_m: isImperial ? raw / 3.280839895 : raw });
-              };
-
-              const baseBg = item.selected ? '#FFF4E5' : (idx % 2 === 0 ? '#ffffff' : '#F8FAFA');
-              const hoverBg = item.selected ? '#FFEAD1' : '#F0F4F4';
-
-              return (
-                <tr {...clickableRowProps} key={item.id} ref={(el) => { if (el) rowRefs.current.set(item.id, el); else rowRefs.current.delete(item.id); }} draggable={!sortConfig.key && !isEditing} onDragStart={(e) => onDragStart(e, entry.originalIndex)}
-                  onDragOver={(e) => onDragOver(e, entry.originalIndex)} onDrop={(e) => onDrop(e, entry.originalIndex)}
-                  onClick={() => handleRowClick(entry)}
-                  style={{ 
-                    borderBottom: '1px solid var(--color-border-hover)', cursor: sortConfig.key ? 'pointer' : (isEditing ? 'text' : 'grab'), transition: 'background 0.15s ease',
-                    backgroundColor: draggedIdx === entry.originalIndex ? 'var(--color-border-hover)' : baseBg,
-                    borderTop: dragOverIdx === entry.originalIndex ? '2px solid var(--color-primary)' : 'none', opacity: draggedIdx === entry.originalIndex ? 0.5 : 1
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.background = hoverBg}
-                  onMouseLeave={(e) => e.currentTarget.style.background = baseBg}
-                >
-                  <td style={{ padding: '8px', color: '#849A9B', fontSize: 'var(--fs-xs)' }} title={sortConfig.key ? 'Clear sorting to reorder rows' : 'Drag to reorder'}>{sortConfig.key ? "—" : <DragHandleIcon size={12} />}</td>
-                  <td style={{ padding: '8px', color: 'var(--color-text-secondary)', fontWeight: '600' }}>{entry.displayType}</td>
-                  <td style={{ padding: '8px' }}>
-                    <input 
-                      aria-label={`${rowLabel} name`}
-                      style={{ width: '110px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', fontWeight: '700', color: 'var(--color-text-primary)', outline: 'none' }}
-                      value={item.data.label || item.id} 
-                      onChange={(e) => handleNameChange(e.target.value)} 
-                      onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
-                      onBlur={() => setIsEditing(false)}
-                      onPointerDown={(e) => e.stopPropagation()} 
-                      onMouseDown={(e) => e.stopPropagation()}
-                      onDragStart={(e) => e.stopPropagation()}
-                      draggable={false}
-                    />
-                  </td>
-                  <td className="result-value" style={{ padding: '8px' }}>{formatFlowM3s(entry.flow)}</td>
-                  <td className="result-value" style={{ padding: '8px' }}>
-                    {formatVelocity(entry.velocity)}
-                  </td>
-                  <td className="result-value" style={{ padding: '8px' }}>{formatDiffPressure(entry.dp, 3)}</td>
-                  <td className="result-value" style={{ padding: '8px' }}>{formatPressure(entry.pStart)}</td>
-                  <td className="result-value" style={{ padding: '8px' }}>{formatPressure(entry.pEnd)}</td>
-                  <td className="result-value" style={{ padding: '8px' }}>{formatTemperatureK(entry.temp)}</td>
-                  {activeTab === 'pipes' && (
-                    <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
-                      {!isNode ? (
-                        <select 
-                          className="form-select"
-                          aria-label={`${rowLabel} nominal size`}
-                          style={{ fontSize: 'var(--fs-xs)', padding: '2px 6px', height: '26px' }}
-                          value={isCustomId ? '' : currentDn}
-                          disabled={!projectRulesLoaded || (currentClassId !== 'manual' && !selectedClass)}
-                          title={!projectRulesLoaded ? 'Project settings are not loaded.' : currentClassId !== 'manual' && !selectedClass ? 'Pipe class not available: choose another pipe class to change the size.' : undefined}
-                          onChange={(e) => { handleDnChange(e.target.value); }}
-                          onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
-                          onBlur={() => setIsEditing(false)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onMouseDown={(e) => e.stopPropagation()}
-                        >
-                          {isCustomId && <option value="" disabled>{customIdLabel}</option>}
-                          {supportedSizes.length > 0 ? (
-                            supportedSizes.map(s => (
-                              <option key={s.dn} value={s.dn}>
-                                {formatDnOption(s.dn, s.nps)}
-                              </option>
-                            ))
-                          ) : (
-                            getScheduleDataset(scheduleStd, scheduleOptions).map(p => <option key={p.dn} value={p.dn}>{formatDnOption(p.dn, p.nps)}</option>)
-                          )}
-                        </select>
-                      ) : npsDisplay}
-                    </td>
-                  )}
-                  {activeTab === 'pipes' && (
-                    <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
-                      {!isNode ? (
-                        <select 
-                          className="form-select"
-                          aria-label={`${rowLabel} schedule`}
-                          style={{ fontSize: 'var(--fs-xs)', padding: '2px 6px', height: '26px' }}
-                          value={currentSch}
-                          disabled={!projectRulesLoaded || scheduleLocked}
-                          title={!projectRulesLoaded ? 'Project settings are not loaded.' : scheduleLocked ? 'Schedule is defined by the pipe class. Select Custom / Manual to change it.' : undefined}
-                          onChange={(e) => handleScheduleChange(e.target.value)}
-                          onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
-                          onBlur={() => setIsEditing(false)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onMouseDown={(e) => e.stopPropagation()}
-                        >
-                          {isCustomId && <option value="" disabled>—</option>}
-                          {(() => {
-                            const listed = listSchedules(currentDn, scheduleStd, scheduleOptions);
-                            // Keep a value the catalogue does not list for this size (e.g. an imported file) visible
-                            const options = currentSch && !listed.includes(currentSch) ? [...listed, currentSch] : listed;
-                            return options.map(s => (
-                              <option key={s} value={s} disabled={!listed.includes(s)}>{scheduleLabel(s)}</option>
-                            ));
-                          })()}
-                        </select>
-                      ) : '—'}
-                    </td>
-                  )}
-                  {activeTab === 'pipes' && (
-                    <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
-                      {!isNode ? (
-                        <select 
-                          className="form-select"
-                          aria-label={`${rowLabel} pipe class`}
-                          style={{ fontSize: 'var(--fs-xs)', padding: '2px 6px', height: '26px', minWidth: '160px' }}
-                          value={selectedClass ? selectedClass.id : currentClassId}
-                          disabled={!projectRulesLoaded}
-                          onChange={(e) => handleClassChange(e.target.value)}
-                          onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
-                          onBlur={() => setIsEditing(false)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onMouseDown={(e) => e.stopPropagation()}
-                        >
-                          {classList.map(c => (
-                            <option key={c.id} value={c.id}>
-                              [{c.code}] {c.name}
-                            </option>
-                          ))}
-                          {!isNode && currentClassId !== 'manual' && !selectedClass && (
-                            <option value={currentClassId} disabled>
-                              {unavailablePipeClassLabel(item.data.pipe_class_code || currentClassId, currentClassId, catalogPipeClasses)}
-                            </option>
-                          )}
-                          {(allowCustomPipes || currentClassId === 'manual') && (
-                            <option value="manual" disabled={!allowCustomPipes}>
-                              Custom / Manual{allowCustomPipes ? '' : ' (not allowed)'}
-                            </option>
-                          )}
-                        </select>
-                      ) : (item.data.pipe_class_code || '—')}
-                    </td>
-                  )}
-                  {activeTab === 'pipes' && (
-                    <td style={{ padding: '8px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>
-                      {!isNode && (
-                        <DraftNumberInput
-                          aria-label={`${rowLabel} length`}
-                          step="0.1"
-                          style={{ width: '55px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', textAlign: 'right', fontWeight: '600', color: 'var(--color-brand-dark)', outline: 'none' }}
-                          displayValue={isImperial ? ((item.data.length_m ?? 25) * 3.280839895).toFixed(1) : (item.data.length_m ?? 25)}
-                          onCommit={handleLengthCommit}
-                          onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
-                          onBlur={() => setIsEditing(false)}
-                          onPointerDown={(e) => e.stopPropagation()}
-                          onMouseDown={(e) => e.stopPropagation()}
-                          onDragStart={(e) => e.stopPropagation()}
-                          draggable={false}
-                        />
-                      )}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
+            {processedItems.map((entry, idx) => (
+              <DataListRow
+                key={entry.item.id}
+                entry={entry}
+                idx={idx}
+                activeTab={activeTab}
+                isDragged={draggedIdx === entry.originalIndex}
+                isDragOver={dragOverIdx === entry.originalIndex}
+                sortActive={!!sortConfig.key}
+                isEditing={isEditing}
+                scheduleOptions={scheduleOptions}
+                classList={classList}
+                catalogPipeClasses={catalogPipeClasses}
+                projectRulesLoaded={projectRulesLoaded}
+                allowCustomPipes={allowCustomPipes}
+                isImperial={isImperial}
+                rowOptions={rowOptions}
+                rowRefs={rowRefs}
+                setIsEditing={setIsEditing}
+                onDragStart={stableDragStart}
+                onDragOver={stableDragOver}
+                onDrop={stableDrop}
+                handleRowClick={stableRowClick}
+                onUpdateEdge={stableUpdateEdge}
+                onUpdateNode={stableUpdateNode}
+                formatFlowM3s={formatFlowM3s}
+                formatVelocity={formatVelocity}
+                formatDiffPressure={formatDiffPressure}
+                formatPressure={formatPressure}
+                formatTemperatureK={formatTemperatureK}
+              />
+            ))}
           </tbody>
 
         </table>

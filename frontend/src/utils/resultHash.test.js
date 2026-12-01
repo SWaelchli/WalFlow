@@ -54,6 +54,56 @@ describe('input hash of a case', () => {
     });
   });
 
+  // The signature cache is keyed on the data object. A deep clone shares no data object, so it can never hit the cache.
+  it('never returns a cached signature for a reused data object under other identity fields', () => {
+    const mk = () => ({
+      nodes: [
+        { id: 'p', type: 'valve', data: { opening: 50 } },
+        { id: 'q', type: 'pump', data: { speed: 1 } },
+      ],
+      edges: [{ id: 'e', source: 'p', target: 'q', sourceHandle: 'out', targetHandle: 'in', data: { diameter: 0.05 } }],
+      globalSettings: { fluid_type: 'water' },
+      cases: [{ id: 'case_base', is_base: true }],
+    });
+    const hash = (g) => computeCaseInputHash(g, 'case_base');
+    const cases = [
+      ['node id', (g) => { g.nodes[0].id = 'p2'; g.edges[0].source = 'p2'; }, true],
+      ['node type', (g) => { g.nodes[0].type = 'tank'; }, true],
+      ['edge id', (g) => { g.edges[0].id = 'e2'; }, true],
+      ['edge source', (g) => { g.edges[0].source = 'q'; }, true],
+      ['edge target', (g) => { g.edges[0].target = 'p'; }, true],
+      ['edge source handle', (g) => { g.edges[0].sourceHandle = 'out2'; }, true],
+      ['edge target handle', (g) => { g.edges[0].targetHandle = null; }, true],
+      ['new wrapper objects, same data', (g) => {
+        g.nodes = g.nodes.map(n => ({ ...n, selected: true }));
+        g.edges = g.edges.map(e => ({ ...e, animated: true }));
+      }, false],
+    ];
+    cases.forEach(([name, edit, changes]) => {
+      const first = mk();
+      const h0 = hash(first); // fills the cache for first's data objects
+      const second = { ...first, nodes: first.nodes.map(n => ({ ...n })), edges: first.edges.map(e => ({ ...e })) };
+      edit(second); // shares every data object with first
+      expect(hash(second), name).toBe(hash(structuredClone(second)));
+      if (changes) expect(hash(second), name).not.toBe(h0);
+      else expect(hash(second), name).toBe(h0);
+    });
+  });
+
+  it('hashes items without data consistently', () => {
+    const g = () => ({
+      nodes: [{ id: 'a', type: 'valve' }, { id: 'b', type: 'pump', data: null }],
+      edges: [{ id: 'e', source: 'a', target: 'b' }],
+    });
+    const h = computeCaseInputHash(g(), 'x');
+    expect(computeCaseInputHash(g(), 'x')).toBe(h);
+    const moved = g();
+    moved.edges[0].target = 'a';
+    expect(computeCaseInputHash(moved, 'x')).not.toBe(h);
+    moved.edges[0].target = 'b';
+    expect(computeCaseInputHash(moved, 'x')).toBe(h);
+  });
+
   it('depends on the overrides of that case only', () => {
     const hashes = computeCaseInputHashes(base());
     const g = base();

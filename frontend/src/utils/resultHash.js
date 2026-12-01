@@ -37,16 +37,26 @@ const pickData = (data, ignored) => {
   return out;
 };
 
-// Nodes and pipes are replaced on every drag frame and selection change, so their signature is built once per
-// object; a case hash after a drag frame then costs one node instead of the whole diagram
+// Nodes and pipes are replaced on every drag frame, selection change and measurement, while their data object stays
+// the same, so the signature is cached per data object (together with the identity fields it also contains, which
+// are compared on lookup); a case hash after such a change then costs one node instead of the whole diagram.
+// Data objects are replaced, never mutated in place.
 const nodeSignatures = new WeakMap();
 const edgeSignatures = new WeakMap();
-const signatureOf = (store, item, build) => {
-  let sig = store.get(item);
-  if (sig === undefined) {
-    sig = stableStringify(build(item));
-    store.set(item, sig);
+const signatureOf = (store, item, keys, build) => {
+  const holder = item.data && typeof item.data === 'object' ? item.data : null;
+  const cache = holder ? store.get(holder) : null;
+  if (cache) {
+    for (let i = 0; i < cache.keys.length; i += 1) {
+      if (cache.keys[i] !== keys[i]) return signatureFresh(store, holder, keys, build, item);
+    }
+    return cache.sig;
   }
+  return signatureFresh(store, holder, keys, build, item);
+};
+const signatureFresh = (store, holder, keys, build, item) => {
+  const sig = stableStringify(build(item));
+  if (holder) store.set(holder, { keys, sig });
   return sig;
 };
 
@@ -55,11 +65,11 @@ export const computeCaseInputHash = ({ nodes = [], edges = [], globalSettings = 
   const c = cases.find(x => x.id === caseId);
   const nodePart = nodes
     .filter(n => !IGNORED_NODE_TYPES.has(n.type))
-    .map(n => signatureOf(nodeSignatures, n, () => [n.id, n.type, pickData(n.data, IGNORED_DATA_KEYS)]));
+    .map(n => signatureOf(nodeSignatures, n, [n.id, n.type], () =>[n.id, n.type, pickData(n.data, IGNORED_DATA_KEYS)]));
   const ignoredIds = new Set(nodes.filter(n => IGNORED_NODE_TYPES.has(n.type)).map(n => n.id));
   const edgePart = edges
     .filter(e => !ignoredIds.has(e.target))
-    .map(e => signatureOf(edgeSignatures, e, () => [e.id, e.source, e.target, e.sourceHandle ?? null, e.targetHandle ?? null, pickData(e.data, IGNORED_DATA_KEYS)]));
+    .map(e => signatureOf(edgeSignatures, e, [e.id, e.source, e.target, e.sourceHandle ?? null, e.targetHandle ?? null], () =>[e.id, e.source, e.target, e.sourceHandle ?? null, e.targetHandle ?? null, pickData(e.data, IGNORED_DATA_KEYS)]));
   const payload = [
     nodePart.join(','),
     edgePart.join(','),

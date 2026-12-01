@@ -56,6 +56,20 @@ export function fitDiagram(instance, { duration = 0 } = {}) {
   return viewport;
 }
 
+// Cheap per-frame signal that the drawing is still changing: each node's box, its descendant count and text length
+// (readouts appearing or changing) and the pane origin. The full measurement of every descendant runs only to confirm.
+function drawingSignal(viewportEl, nodeEls, zoom) {
+  const origin = viewportEl.getBoundingClientRect();
+  const parts = [zoom, origin.left, origin.top];
+  nodeEls.forEach((el) => {
+    const r = el.getBoundingClientRect();
+    parts.push(el.dataset.id, r.left, r.top, r.width, r.height, el.getElementsByTagName('*').length, (el.textContent || '').length);
+  });
+  return parts;
+}
+const sameSignal = (a, b) => !!a && !!b && a.length === b.length
+  && a.every((v, i) => (typeof v === 'number' ? Math.abs(v - b[i]) < 0.5 : v === b[i]));
+
 const SETTLE_FRAMES = 3;
 const MAX_FRAMES = 300;
 const sameBounds = (a, b) => !!a && !!b
@@ -72,15 +86,25 @@ export function fitWhenDrawn(instance, nodeIds, { onFit, shouldFit = () => true,
   let frames = 0;
   let stable = 0;
   let last = null;
+  let lastFull = null;
   const step = () => {
     frames += 1;
     const viewportEl = document.querySelector('.react-flow__viewport');
     const drawn = viewportEl ? [...viewportEl.querySelectorAll('.react-flow__node')] : [];
     const ready = drawn.length === ids.size && drawn.every((el) => ids.has(el.dataset.id));
-    const bounds = ready ? measureDiagramBounds(viewportEl, instance.getZoom()) : null;
-    stable = bounds && sameBounds(bounds, last) ? stable + 1 : 0;
-    last = bounds;
+    const signal = ready ? drawingSignal(viewportEl, drawn, instance.getZoom()) : null;
+    stable = signal && sameSignal(signal, last) ? stable + 1 : 0;
+    last = signal;
+    if (!signal) lastFull = null;
     if (stable >= SETTLE_FRAMES) {
+      // Confirm with the full measurement (every descendant); fit once it agrees with the previous full one
+      const full = measureDiagramBounds(viewportEl, instance.getZoom());
+      const confirmed = sameBounds(full, lastFull);
+      lastFull = full;
+      if (!confirmed) {
+        if (frames < MAX_FRAMES) frame = requestAnimationFrame(step);
+        return;
+      }
       if (!shouldFit()) return;
       const viewport = fitDiagram(instance, { duration });
       if (viewport && onFit) onFit(viewport);

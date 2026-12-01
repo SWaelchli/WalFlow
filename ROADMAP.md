@@ -29,10 +29,10 @@ Items move between releases as priorities change. 0.2.x releases add features wi
   * **Problem:** `npm audit` reports 5 vulnerabilities (1 critical, 2 high, 2 moderate, 2026-12-01). The one in the shipped bundle is `follow-redirects`, pulled in by `axios`; `npm audit fix` is available.
   * **Plan:** apply the fixes, check that dev-only findings stay out of the bundle, and run the gate.
 
-- [ ] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
-  * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges) blocks the page for about 0.2-3 s on a production build, usually 1.5-3 s (2026-11-02, corporate PC, spread is large).
-  * **Findings:** One profile shows most of the time in React rendering and commit, with no single slow function; `DataList` is the largest app code at about 8 %. A real gain likely means changing how the canvas and data list render. The canvas now runs on `@xyflow/react` 12; measure again to see whether it helped. One load during a heavy CPU run froze the tab for about 30 s and showed "Solver not connected"; this did not recur and the cause is unknown.
-  * **0.2.3:** measure again on a production build now that the canvas runs on `@xyflow/react` 12 (a dev-build check on 2026-12-01 froze for about 27 s on v11 and 11 s on v12, single runs). Then close this item or schedule the work with the numbers.
+- [x] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
+  * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges, relief valves) takes about 1.4-2.0 s until the results show (production build, corporate PC, 2026-12-01). The backend solve sets that time: about 1.05 s in-process (two full solves because of the relief valves, 51 hydraulic passes), about 1.4 s over the WebSocket. The page froze while waiting.
+  * **Done in 0.2.3 (frontend):** the fit on opening measures every readout only once instead of on every frame, the stale-result hash is cached per node data, and `DataList` rows are memoised. A/B on a production build, 8 opens each: longest main-thread block median 1.18 s → 0.49 s, total long-task time 1.45 s → 0.75 s, JS busy 1.12 s → 0.60 s. Time to results is unchanged (backend-bound). The 30 s freeze with "Solver not connected" seen once earlier did not recur.
+  * **Remaining:** the backend part is Faster Solve When Opening Large Drawings (0.2.4). The rest of the freeze is React and React Flow mounting the nodes.
 
 ---
 
@@ -66,6 +66,11 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 - [ ] **📦 Bundle Size and Chunk Warnings**
   * **Problem:** the build warns that the app chunk is 698 kB (limit 600 kB) and about a circular chunk between `vendor-charts` and `vendor-flow`. Both predate the `@xyflow/react` 12 upgrade and cost nothing at run time today.
   * **Plan:** lazy-load dialogs and the catalogue and admin pages to split the app chunk, and fix the `manualChunks` rules so the d3 modules shared by the charts and the canvas land in one chunk.
+
+- [ ] **⏱️ Faster Solve When Opening Large Drawings**
+  * **Problem:** after the frontend work in 0.2.3, the backend solve sets the time until results show when the Large Reference Network opens: about 1.05 s in-process (two full solves because of the relief valves, 51 hydraulic passes), about 1.4 s over the WebSocket (production build, corporate PC, 2026-12-01).
+  * **Findings:** `_update_telemetry` (53 calls) and `_propagate_properties` (30 calls) take about 75 % of the solve. About 0.35 s more is lost between the in-process solve and the WebSocket round trip; the cause is unknown (dev server with `--reload`, thread pool or machine noise).
+  * **Plan:** check whether the two functions can run less often without changing results, and find the WebSocket overhead (`walflow-performance` skill: measured faster, physics unchanged, physics review). Goal: results in about 1.0 s.
 
 ---
 

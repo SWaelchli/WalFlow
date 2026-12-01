@@ -22,6 +22,7 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Equipment docs**: the verification tables name the current tests again.
 - **Canvas library**: upgraded from `reactflow` 11 to `@xyflow/react` 12 (supported on React 19). Drawings look and behave as before; older files open unchanged.
 - **Third-party licences**: the build writes `third-party-licenses.txt` with the licence of every bundled component, linked from Help › About.
+- **Opening large drawings**: the page freezes about half as long while a large drawing opens (the fit on opening, the stale-result check and the data list do less work).
 - **Results charts**: the operating point is always a vertex of the valve and pump curves (it could be dropped when two chart flows coincided); the valve's flow-over-Cv curve is exact for viscous fluids at small openings (it could miss the operating pressure drop at very small flows).
 
 ---
