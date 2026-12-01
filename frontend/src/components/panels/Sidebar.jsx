@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { notify, confirmDialog } from '../../utils/dialogs';
 import axios from 'axios';
 import { getTabId, isMyTabLock } from '../../utils/draftStorage';
+import { CLIENT_ID } from '../../hooks/useAutoSaveSession';
 import { describeLockState } from '../../utils/lockState';
 import { EquipmentSymbol } from '../symbols/SymbolLibrary';
 import { CrossIcon, FolderIcon, SearchIcon, TrashIcon, LockIcon, UnlockIcon, FolderOpenIcon, CaretDownIcon, CaretRightIcon, GearIcon, FileIcon, NoteEditIcon, DotIcon } from '../symbols/IconLibrary';
@@ -572,7 +573,7 @@ export default function Sidebar({
       const res = await axios.put(`/api/diagrams/${activeDiagram.id}`, {
         title: drawingTitle.trim(),
         description: drawingDesc.trim()
-      }, { headers: { 'X-Walflow-Session': getTabId() } });
+      }, { headers: { 'X-Walflow-Session': getTabId(), 'X-Walflow-Client-Id': CLIENT_ID } });
       if (setActiveDiagram) {
         setActiveDiagram(prev => ({
           ...prev,
@@ -582,8 +583,12 @@ export default function Sidebar({
         }));
       }
       fetchWorkspaceFiles();
-    } catch {
-      console.warn("Failed to update drawing metadata");
+    } catch (err) {
+      // Refused (e.g. the lock was lost): say so and show the saved title and description again
+      const detail = err?.response?.data?.detail;
+      notify(typeof detail === 'string' ? detail : 'The drawing info could not be saved.', 'error');
+      setDrawingTitle(activeDiagram.title || '');
+      setDrawingDesc(activeDiagram.description || '');
     } finally {
       setIsSavingDrawingMeta(false);
     }
@@ -1005,7 +1010,7 @@ export default function Sidebar({
                       value={drawingTitle}
                       onChange={(e) => setDrawingTitle(e.target.value)}
                       onBlur={handleSaveDrawingMetadata}
-                      disabled={!activeDiagram || isLockedByOther}
+                      disabled={!activeDiagram || !hasLock}
                       placeholder="Drawing Title"
                       className="form-input"
                       style={{ width: '100%', height: '32px', fontSize: 'var(--fs-sm)' }}
@@ -1021,7 +1026,7 @@ export default function Sidebar({
                       value={drawingDesc}
                       onChange={(e) => setDrawingDesc(e.target.value)}
                       onBlur={handleSaveDrawingMetadata}
-                      disabled={!activeDiagram || isLockedByOther}
+                      disabled={!activeDiagram || !hasLock}
                       placeholder="Optional notes or system description"
                       className="form-input"
                       style={{ width: '100%', height: '32px', fontSize: 'var(--fs-sm)' }}

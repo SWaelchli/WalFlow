@@ -1,4 +1,5 @@
 from typing import List, Dict, Any, Optional
+from pydantic import ValidationError
 from simulation.schemas import ReactFlowGraph, ReactFlowNode, ReactFlowEdge, HydraulicNetwork
 from simulation.equipment.tank import Tank
 from simulation.equipment.centrifugal_pump import CentrifugalPump
@@ -117,9 +118,20 @@ class GraphParser:
         # Clone global settings with overrides if present
         resolved_global_settings = graph.global_settings.model_copy() if graph.global_settings else None
         if resolved_global_settings and selected_case.overrides and selected_case.overrides.global_settings:
-            for key, val in selected_case.overrides.global_settings.items():
-                if hasattr(resolved_global_settings, key):
-                    setattr(resolved_global_settings, key, val)
+            # Only declared settings fields, validated like the baseline; unknown keys are ignored
+            fields = type(resolved_global_settings).model_fields
+            known = {k: v for k, v in selected_case.overrides.global_settings.items()
+                     if k in fields and v is not None}
+            if known:
+                try:
+                    resolved_global_settings = type(resolved_global_settings).model_validate(
+                        {**resolved_global_settings.model_dump(), **known})
+                except ValidationError as exc:
+                    # Model-level errors have no field location: then name the overridden keys
+                    bad = ", ".join(dict.fromkeys(str(e["loc"][0]) for e in exc.errors() if e.get("loc"))) \
+                        or ", ".join(known)
+                    raise ModelInputError(
+                        f"Operating case '{selected_case.name}': invalid global setting override ({bad}).")
 
         # Clone nodes with node-level overrides if present
         resolved_nodes = []

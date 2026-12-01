@@ -174,8 +174,9 @@ async def update_diagram(
                       if lock["user_id"] == current_user.id
                       else f"Cannot save: Diagram is currently locked by {lock['username']}.")
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
-        if not lock and payload.diagram_data is not None:
-            # Drawing content of a project diagram is saved only by the tab that checked it out
+        if not lock and (payload.diagram_data is not None or payload.title is not None
+                         or payload.description is not None):
+            # Content, title and description of a project diagram are saved only by the tab that checked it out
             raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                                 detail="Cannot save: check out this diagram before editing it.")
     else:

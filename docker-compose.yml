@@ -31,6 +31,8 @@ services:
       - WALFLOW_TRUSTED_PROXY_HOPS=${WALFLOW_TRUSTED_PROXY_HOPS:-1}
       # true = simulation also needs a login (default: anonymous users may simulate)
       - WALFLOW_REQUIRE_WS_AUTH=${WALFLOW_REQUIRE_WS_AUTH:-false}
+      # Extra browser origins besides the app's own domain (see .env.example); usually empty
+      - WALFLOW_ALLOWED_ORIGINS=${WALFLOW_ALLOWED_ORIGINS:-}
       # Limits for one simulation request (also /api/simulation/batch)
       - WALFLOW_MAX_NODES=${WALFLOW_MAX_NODES:-500}
       - WALFLOW_MAX_CASES=${WALFLOW_MAX_CASES:-20}

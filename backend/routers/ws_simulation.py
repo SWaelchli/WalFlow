@@ -3,6 +3,10 @@ import os
 import json
 import traceback
 import asyncio
+import functools
+import ipaddress
+import logging
+from urllib.parse import urlsplit
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 
 from auth import decode_access_token, get_user_from_token
@@ -24,9 +28,107 @@ from services.simulation_service import (
 
 router = APIRouter(tags=["simulation-websocket"])
 
+# Browser origins allowed besides the server's own host: the Vite dev server, plus any extra from
+# WALFLOW_ALLOWED_ORIGINS (comma-separated, e.g. a frontend served from another domain).
+DEV_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://[::1]:5173",  # second test user's host (walflow-test-users skill)
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+)
+
+
+DEV_SERVER_PORT = 5173
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+logger = logging.getLogger("uvicorn")
+
+
+def _parse_origin(value):
+    """(scheme, host, port) of a browser origin such as https://example.com, the port filled in from the
+    scheme; None for anything else (a wildcard, a path, another scheme, a malformed value)."""
+    try:
+        parts = urlsplit(value.strip())
+        port = parts.port
+    except (ValueError, AttributeError):
+        return None
+    scheme = parts.scheme.lower()
+    if scheme not in _DEFAULT_PORTS or not parts.hostname or parts.username or parts.password:
+        return None
+    if parts.path not in ("", "/") or parts.query or parts.fragment:
+        return None
+    return scheme, parts.hostname.lower(), port or _DEFAULT_PORTS[scheme]
+
+
+def _origin_string(scheme, host, port):
+    """The origin as a browser sends it: IPv6 in brackets, default port left out."""
+    shown = f"[{host}]" if ":" in host else host
+    return f"{scheme}://{shown}" if port == _DEFAULT_PORTS[scheme] else f"{scheme}://{shown}:{port}"
+
+
+def _extra_allowed_origins():
+    """Origins from WALFLOW_ALLOWED_ORIGINS. Only full http(s) origins count: a '*' or a URL with a path is
+    ignored with a warning, so it can never open CORS with credentials to every site."""
+    return _parse_allowed_origins(os.getenv("WALFLOW_ALLOWED_ORIGINS", ""))
+
+
+@functools.lru_cache(maxsize=8)
+def _parse_allowed_origins(raw):
+    """Parsed once per value of the variable, so an ignored entry is logged once, not per handshake."""
+    allowed = set()
+    for entry in raw.split(","):
+        if not entry.strip():
+            continue
+        parsed = _parse_origin(entry)
+        if parsed:
+            allowed.add(_origin_string(*parsed))
+        else:
+            logger.warning("WALFLOW_ALLOWED_ORIGINS: ignored %r (expected e.g. https://app.example.com)", entry.strip())
+    return frozenset(allowed)
+
+
+def _is_dev_lan_origin(parsed) -> bool:
+    """Outside production: the Vite dev server opened by a private or loopback IP (a second device on the LAN)."""
+    if os.getenv("ENVIRONMENT") == "production" or parsed[2] != DEV_SERVER_PORT:
+        return False
+    try:
+        ip = ipaddress.ip_address(parsed[1])
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback
+
+
+def origin_allowed(origin, host) -> bool:
+    """Cross-site WebSocket hijacking guard: a browser handshake must come from this server's own
+    host, a dev origin or a configured origin. Clients that send no Origin (scripts, tests) pass."""
+    if not origin:
+        return True
+    parsed = _parse_origin(origin)
+    if not parsed:
+        return False
+    if _origin_string(*parsed) in DEV_ORIGINS or _origin_string(*parsed) in _extra_allowed_origins():
+        return True
+    if _is_dev_lan_origin(parsed):
+        return True
+    if not host:
+        return False
+    try:
+        request = urlsplit("//" + host.strip())
+        request_host, request_port = request.hostname, request.port
+    except ValueError:
+        return False
+    if not request_host or parsed[1] != request_host.lower():
+        return False
+    # A Host with a port must match it; nginx forwards $host without one, so behind nginx the name decides
+    return request_port is None or request_port == parsed[2]
+
 
 @router.websocket("/ws/simulate")
 async def websocket_endpoint(websocket: WebSocket):
+    if not origin_allowed(websocket.headers.get("origin"), websocket.headers.get("host")):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION, reason="Origin not allowed")
+        return
+
     # Retrieve token from cookies or query parameters
     token = websocket.cookies.get("walflow_auth_token")
     if not token:

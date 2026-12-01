@@ -142,6 +142,26 @@ def test_invitation_password_is_not_stripped(client):
     assert client.post(f"/api/invitations/{token}/accept", json={"password": " abc "}, headers=guest_h).status_code == 200
 
 
+def test_accepting_an_invitation_upgrades_a_legacy_password_hash(client, work_factor_above_legacy):
+    import hashlib
+    import auth
+    owner, owner_h = _user()
+    guest, guest_h = _user()
+    pid = _project(owner)
+    token = client.post("/api/invitations", json={"project_id": pid, "password": "abc"}, headers=owner_h).json()["token"]
+    legacy = "ab12cd34$" + hashlib.pbkdf2_hmac("sha256", b"abc", b"ab12cd34", 100000).hex()
+    db = SessionLocal()
+    db.query(ProjectInvitation).filter(ProjectInvitation.token == token).update({"password_hash": legacy})
+    db.commit()
+    db.close()
+    assert client.post(f"/api/invitations/{token}/accept", json={"password": "abc"}, headers=guest_h).status_code == 200
+    db = SessionLocal()
+    stored = db.query(ProjectInvitation).filter(ProjectInvitation.token == token).one().password_hash
+    db.close()
+    assert stored.startswith("pbkdf2_sha256$") and not auth.password_needs_rehash(stored)
+    assert auth.verify_password("abc", stored)
+
+
 def test_invitation_expiry_is_bounded(client):
     owner, owner_h = _user()
     pid = _project(owner)

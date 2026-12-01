@@ -22,6 +22,10 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Equipment docs**: the verification tables name the current tests again.
 - **Canvas library**: upgraded from `reactflow` 11 to `@xyflow/react` 12 (supported on React 19). Drawings look and behave as before; older files open unchanged.
 - **Third-party licences**: the build writes `third-party-licenses.txt` with the licence of every bundled component, linked from Help › About.
+- **Security hardening**: the simulation WebSocket accepts browser connections only from the app's own domain (extra origins via `WALFLOW_ALLOWED_ORIGINS`); passwords are hashed with 600,000 PBKDF2 iterations, and existing passwords are upgraded at the next login (a login for an unknown username takes as long, so it does not reveal which names exist); renaming a project drawing needs it checked out; operating-case overrides accept only valid global settings.
+- **Drawing info**: saving the title or description no longer shows "Another tab of yours saved changes" in the tab that saved it; a refused save says so and shows the saved text again.
+- **Opening a drawing**: the drawing is always fitted to the window, also when its nodes keep changing size while it opens.
+- **Frontend dependencies**: security updates for `follow-redirects`, `cross-spawn`, `zod` and `vitest`; `npm audit` reports no vulnerabilities.
 - **Opening large drawings**: the page freezes about half as long while a large drawing opens (the fit on opening, the stale-result check and the data list do less work).
 - **Results charts**: the operating point is always a vertex of the valve and pump curves (it could be dropped when two chart flows coincided); the valve's flow-over-Cv curve is exact for viscous fluids at small openings (it could miss the operating pressure drop at very small flows).
 

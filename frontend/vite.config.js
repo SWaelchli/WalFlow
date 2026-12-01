@@ -24,9 +24,12 @@ export default defineConfig({
         // Libraries change rarely, so they cache separately from the app code
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
-          if (/node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor|decimal\.js-light|es-toolkit|eventemitter3|immer|redux|@reduxjs|reselect|react-redux)[\\/]/.test(id)) return 'vendor-charts';
+          // d3 and use-sync-external-store serve both the charts and the canvas, so they sit in shared chunks
+          // (in either library's chunk, the two chunks would import each other)
+          if (/node_modules[\\/]d3-[^\\/]+[\\/]/.test(id)) return 'vendor-d3';
+          if (/node_modules[\\/](recharts|victory-vendor|decimal\.js-light|es-toolkit|eventemitter3|immer|redux|@reduxjs|reselect|react-redux)[\\/]/.test(id)) return 'vendor-charts';
           if (/node_modules[\\/](@xyflow|zustand|classcat)[\\/]/.test(id)) return 'vendor-flow';
-          if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
+          if (/node_modules[\\/](react|react-dom|scheduler|use-sync-external-store)[\\/]/.test(id)) return 'vendor-react';
           return undefined;
         },
       },

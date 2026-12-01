@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { unionRects, sameViewport } from './canvasFit';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { unionRects, sameViewport, fitWhenDrawn } from './canvasFit';
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 
@@ -43,5 +43,63 @@ describe('sameViewport', () => {
     ['undefined', undefined, base, false],
   ])('%s', (_name, a, b, expected) => {
     expect(sameViewport(a, b)).toBe(expected);
+  });
+});
+
+describe('fitWhenDrawn at the frame limit', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = '';
+  });
+
+  // One drawn node in a pane. `nodeRect(call)` and `childRect(call)` give the rectangles per measurement, so a test
+  // can keep the node box steady while the content measured in full keeps moving, or the other way round.
+  function setup({ nodeRect, childRect }) {
+    document.body.innerHTML = '<div class="react-flow"><div class="react-flow__viewport"><div class="react-flow__node" data-id="n1"><span></span></div></div></div>';
+    const pane = document.querySelector('.react-flow');
+    Object.defineProperty(pane, 'clientWidth', { value: 800 });
+    Object.defineProperty(pane, 'clientHeight', { value: 600 });
+    const node = document.querySelector('.react-flow__node');
+    let nodeCalls = 0;
+    let childCalls = 0;
+    const box = (l, t, w, h) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h });
+    node.getBoundingClientRect = () => nodeRect(nodeCalls++, box);
+    node.querySelector('span').getBoundingClientRect = () => childRect(childCalls++, box);
+    document.querySelector('.react-flow__viewport').getBoundingClientRect = () => box(0, 0, 800, 600);
+    const queue = [];
+    vi.stubGlobal('requestAnimationFrame', (cb) => { queue.push(cb); return queue.length; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const run = () => { let frames = 0; while (queue.length && frames < 1000) { queue.shift()(); frames += 1; } return frames; };
+    const instance = { getZoom: () => 1, setViewport: vi.fn() };
+    return { instance, run };
+  }
+
+  it('fits when the signal is steady but the full measurement never confirms', () => {
+    const { instance, run } = setup({
+      nodeRect: (_n, box) => box(10, 10, 100, 50),
+      childRect: (n, box) => box(10, 10, 200 + n, 20),         // content keeps growing between measurements
+    });
+    const onFit = vi.fn();
+    fitWhenDrawn(instance, ['n1'], { onFit });
+    expect(run()).toBe(300);
+    expect(instance.setViewport).toHaveBeenCalledTimes(1);
+    expect(onFit).toHaveBeenCalledTimes(1);
+  });
+
+  it('fits the drawn nodes when the signal never settles', () => {
+    const { instance, run } = setup({
+      nodeRect: (n, box) => box(10 + n, 10, 100, 50),          // node box moves on every frame
+      childRect: (_n, box) => box(10, 10, 20, 20),
+    });
+    fitWhenDrawn(instance, ['n1'], {});
+    expect(run()).toBe(300);
+    expect(instance.setViewport).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not fit while the expected nodes are not on the canvas', () => {
+    const { instance, run } = setup({ nodeRect: (_n, box) => box(10, 10, 100, 50), childRect: (_n, box) => box(10, 10, 20, 20) });
+    fitWhenDrawn(instance, ['n1', 'missing'], {});
+    run();
+    expect(instance.setViewport).not.toHaveBeenCalled();
   });
 });

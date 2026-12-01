@@ -87,6 +87,11 @@ export function fitWhenDrawn(instance, nodeIds, { onFit, shouldFit = () => true,
   let stable = 0;
   let last = null;
   let lastFull = null;
+  const fit = () => {
+    if (!shouldFit()) return;
+    const viewport = fitDiagram(instance, { duration });
+    if (viewport && onFit) onFit(viewport);
+  };
   const step = () => {
     frames += 1;
     const viewportEl = document.querySelector('.react-flow__viewport');
@@ -101,16 +106,15 @@ export function fitWhenDrawn(instance, nodeIds, { onFit, shouldFit = () => true,
       const full = measureDiagramBounds(viewportEl, instance.getZoom());
       const confirmed = sameBounds(full, lastFull);
       lastFull = full;
-      if (!confirmed) {
-        if (frames < MAX_FRAMES) frame = requestAnimationFrame(step);
+      if (!confirmed && frames < MAX_FRAMES) {
+        frame = requestAnimationFrame(step);
         return;
       }
-      if (!shouldFit()) return;
-      const viewport = fitDiagram(instance, { duration });
-      if (viewport && onFit) onFit(viewport);
+      fit(); // confirmed, or still changing at the frame limit: fit what is drawn rather than not at all
       return;
     }
     if (frames < MAX_FRAMES) frame = requestAnimationFrame(step);
+    else if (signal) fit(); // all nodes drawn but never settled: fit them anyway
   };
   frame = requestAnimationFrame(step);
   return () => cancelAnimationFrame(frame);

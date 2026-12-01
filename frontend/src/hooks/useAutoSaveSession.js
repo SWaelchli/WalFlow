@@ -8,7 +8,7 @@ import { useAuth } from './useAuth';
 import { writeDraft, readDraft, removeDraft, startHeartbeat, pruneDrafts, findOrphanDraft, adoptDraft, discardOrphan, keepDraftCopy, getTabId, isMyTabLock } from '../utils/draftStorage';
 
 // One id per browser tab, sent with cloud saves so the server's "diagram updated" notice skips the saving tab
-const CLIENT_ID = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `tab-${Math.random().toString(36).slice(2)}`;
+export const CLIENT_ID = (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID() : `tab-${Math.random().toString(36).slice(2)}`;
 
 // Content that decides whether a save is needed: everything except the timestamp, viewport, the
 // project/drawing the file was attached to and the server version the payload was based on

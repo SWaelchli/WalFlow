@@ -3,12 +3,16 @@ import pytest
 
 
 import asyncio
+import hashlib
 import json
 import uuid
 
 import pytest
 
+import auth
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
+from routers.ws_simulation import origin_allowed
 from starlette.requests import Request
 
 from physics_refs import solve
@@ -58,6 +62,160 @@ def _drop_other_admins(keep_id):
 def _request(xff=None, peer="10.0.0.9"):
     headers = [(b"x-forwarded-for", xff.encode())] if xff else []
     return Request({"type": "http", "headers": headers, "client": (peer, 1234), "method": "GET", "path": "/", "query_string": b""})
+
+
+# ---------------------------------------------------------------- password hashes
+def _legacy_hash(password, salt="ab12cd34"):
+    return f"{salt}${hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100000).hex()}"
+
+
+def test_password_hash_round_trip_in_the_current_format():
+    h = hash_password("secret_pass_1")
+    scheme, iterations, salt, digest = h.split("$")
+    assert (scheme, int(iterations)) == ("pbkdf2_sha256", auth.PASSWORD_HASH_ITERATIONS)
+    assert auth.verify_password("secret_pass_1", h) and not auth.verify_password("secret_pass_2", h)
+    assert hash_password("secret_pass_1") != h                    # fresh salt every time
+    assert not auth.password_needs_rehash(h)
+
+
+def test_production_work_factor_is_at_least_owasp_minimum():
+    from conftest import REAL_PASSWORD_HASH_ITERATIONS
+    assert REAL_PASSWORD_HASH_ITERATIONS >= 600_000
+
+
+@pytest.mark.parametrize("stored, needs_rehash", [
+    pytest.param(_legacy_hash("secret_pass_1"), True, id="legacy_salt_dollar_hash"),
+    pytest.param("pbkdf2_sha256$10$salt$00", True, id="lower_iteration_count"),
+    pytest.param("garbage", False, id="malformed_is_not_rehashed"),
+])
+def test_legacy_and_weak_hashes(stored, needs_rehash, work_factor_above_legacy):
+    assert auth.password_needs_rehash(stored) is needs_rehash
+    if stored != "garbage":
+        assert not auth.verify_password("wrong_password", stored)
+
+
+def test_legacy_hash_still_verifies():
+    assert auth.verify_password("secret_pass_1", _legacy_hash("secret_pass_1"))
+
+
+@pytest.mark.parametrize("stored", ["", "garbage", "a$b$c", "pbkdf2_sha256$x$salt$00", "pbkdf2_sha256$1000$salt"])
+def test_malformed_hash_never_verifies(stored):
+    assert auth.verify_password("secret_pass_1", stored) is False
+
+
+def test_login_upgrades_a_legacy_hash(client, work_factor_above_legacy):
+    user_id, _, _ = _user()
+    db = SessionLocal()
+    try:
+        user = db.get(User, user_id)
+        username = user.username
+        user.password_hash = _legacy_hash("secret_pass_1")
+        db.commit()
+    finally:
+        db.close()
+    for _ in range(2):                                            # the upgraded hash keeps working
+        assert client.post("/api/auth/login", json={"username": username, "password": "secret_pass_1"}).status_code == 200
+        db = SessionLocal()
+        try:
+            stored = db.get(User, user_id).password_hash
+        finally:
+            db.close()
+        assert stored.startswith("pbkdf2_sha256$") and not auth.password_needs_rehash(stored)
+    assert client.post("/api/auth/login", json={"username": username, "password": "wrong_password"}).status_code == 401
+
+
+def test_dummy_hash_is_current_format_and_matches_nothing():
+    h = auth.dummy_password_hash()
+    assert h.split("$")[0:2] == ["pbkdf2_sha256", str(auth.PASSWORD_HASH_ITERATIONS)]
+    assert not auth.password_needs_rehash(h) and h == auth.dummy_password_hash()
+    assert not any(auth.verify_password(p, h) for p in ("", "secret_pass_1", "password"))
+
+
+def test_unknown_user_login_does_the_same_work_and_gives_the_same_answer(client, monkeypatch):
+    user_id, _, _ = _user()
+    db = SessionLocal()
+    try:
+        username = db.get(User, user_id).username
+    finally:
+        db.close()
+    calls = []
+    real = auth._pbkdf2_hex
+    monkeypatch.setattr(auth, "_pbkdf2_hex", lambda *a: calls.append(a[2]) or real(*a))
+    unknown = client.post("/api/auth/login", json={"username": f"nobody_{uuid.uuid4().hex}", "password": "x"})
+    unknown_calls = list(calls)
+    calls.clear()
+    wrong = client.post("/api/auth/login", json={"username": username, "password": "wrong_password"})
+    assert (unknown.status_code, unknown.json()) == (wrong.status_code, wrong.json())
+    assert unknown.status_code == 401
+    assert unknown_calls == calls == [auth.PASSWORD_HASH_ITERATIONS]
+
+
+# ---------------------------------------------------------------- websocket origin
+@pytest.mark.parametrize("origin, host, allowed", [
+    pytest.param(None, "flow-calculation.com", True, id="no_origin_header"),
+    pytest.param("http://localhost:5173", "localhost:8000", True, id="dev_server"),
+    pytest.param("https://flow-calculation.com", "flow-calculation.com", True, id="same_host"),
+    pytest.param("https://Flow-Calculation.com/", "flow-calculation.com", True, id="case_and_trailing_slash"),
+    pytest.param("http://myserver:8080", "myserver", True, id="host_without_port_compares_name_only"),
+    pytest.param("https://flow-calculation.com", "flow-calculation.com:8443", False, id="host_port_differs_from_default_port"),
+    pytest.param("https://flow-calculation.com", "flow-calculation.com:443", True, id="https_default_port_matches"),
+    pytest.param("http://myserver:8080", "myserver:8080", True, id="explicit_ports_match"),
+    pytest.param("http://localhost:3000", "localhost:8000", False, id="other_local_port"),
+    pytest.param("https://evil.com", "flow-calculation.com", False, id="foreign_origin"),
+    pytest.param("https://flow-calculation.com.evil.com", "flow-calculation.com", False, id="host_as_prefix_of_foreign"),
+    pytest.param("https://evil.com", None, False, id="foreign_origin_without_host"),
+    pytest.param("null", "flow-calculation.com", False, id="opaque_origin"),
+    pytest.param("http://[x", "x", False, id="malformed_origin"),
+    pytest.param("https://x.com", "[bad", False, id="malformed_host"),
+    pytest.param("ftp://x", "x", False, id="other_scheme"),
+    pytest.param("https://a.com/x", "a.com", False, id="origin_with_path"),
+])
+def test_origin_allowed_table(origin, host, allowed, monkeypatch):
+    monkeypatch.delenv("WALFLOW_ALLOWED_ORIGINS", raising=False)
+    assert origin_allowed(origin, host) is allowed
+
+
+@pytest.mark.parametrize("environment, origin, allowed", [
+    pytest.param("development", "http://192.168.1.20:5173", True, id="lan_dev_server_in_development"),
+    pytest.param(None, "http://10.0.0.5:5173", True, id="lan_dev_server_without_environment"),
+    pytest.param("production", "http://192.168.1.20:5173", False, id="lan_dev_server_refused_in_production"),
+    pytest.param("development", "http://8.8.8.8:5173", False, id="public_ip_refused"),
+    pytest.param("development", "http://192.168.1.20:3000", False, id="private_ip_other_port_refused"),
+])
+def test_dev_lan_origin_rule(environment, origin, allowed, monkeypatch):
+    monkeypatch.delenv("WALFLOW_ALLOWED_ORIGINS", raising=False)
+    if environment is None:
+        monkeypatch.delenv("ENVIRONMENT", raising=False)
+    else:
+        monkeypatch.setenv("ENVIRONMENT", environment)
+    assert origin_allowed(origin, "127.0.0.1:8000") is allowed
+
+
+def test_configured_origins_are_allowed(monkeypatch):
+    monkeypatch.setenv("WALFLOW_ALLOWED_ORIGINS", "https://app.example.org, https://other.example.org/")
+    assert origin_allowed("https://app.example.org", "api.internal")
+    assert origin_allowed("https://other.example.org", "api.internal")
+    assert not origin_allowed("https://evil.example", "api.internal")
+
+
+def test_unusable_configured_origins_are_ignored_and_urls_normalised(monkeypatch):
+    from routers.ws_simulation import _extra_allowed_origins
+    monkeypatch.setenv("WALFLOW_ALLOWED_ORIGINS", "*, https://x.com/path, http://[x, https://App.Example.com/")
+    assert _extra_allowed_origins() == frozenset({"https://app.example.com"})
+    assert origin_allowed("https://app.example.com", "api.internal")
+    assert not origin_allowed("https://evil.com", "api.internal")
+
+
+def test_websocket_handshake_with_foreign_origin_is_closed(monkeypatch):
+    monkeypatch.delenv("WALFLOW_ALLOWED_ORIGINS", raising=False)
+    with pytest.raises(WebSocketDisconnect) as exc:
+        with TestClient(app).websocket_connect("/ws/simulate", headers={"origin": "https://evil.example"}):
+            pass
+    assert exc.value.code == 1008
+    monkeypatch.setenv("WALFLOW_ALLOWED_ORIGINS", "https://evil.example")
+    with TestClient(app).websocket_connect("/ws/simulate", headers={"origin": "https://evil.example"}) as ws:
+        ws.send_text(json.dumps({"action": "run_simulation"}))
+        assert json.loads(ws.receive_text())["status"] == "waiting"
 
 
 # ---------------------------------------------------------------- proxy headers
@@ -445,11 +603,24 @@ def test_saving_a_free_project_diagram_does_not_lock_it(client):
     _, owner, _ = _user()
     (d,) = _project_diagrams(client, owner, 1)
     headers = {**owner, "X-Walflow-Session": "tab-1"}
-    # drawing content needs a checkout first; metadata does not and takes no lock
-    r = client.put(f"/api/diagrams/{d}", json={"diagram_data": '{"v":2}'}, headers=headers)
-    assert r.status_code == 409 and "check out" in r.json()["detail"].lower()
-    assert client.put(f"/api/diagrams/{d}", json={"title": "T", "description": "x"}, headers=headers).status_code == 200
+    # content, title and description each need a checkout first, and a refused save takes no lock
+    for body in ({"diagram_data": '{"v":2}'}, {"title": "T"}, {"description": "x"}):
+        r = client.put(f"/api/diagrams/{d}", json=body, headers=headers)
+        assert r.status_code == 409 and "check out" in r.json()["detail"].lower()
     assert client.get(f"/api/diagrams/{d}/lock-status", headers=owner).json()["is_locked"] is False
+
+
+def test_project_diagram_is_renamed_only_with_the_lock_and_standalone_freely(client):
+    _, owner, _ = _user()
+    (d,) = _project_diagrams(client, owner, 1)
+    tab = {**owner, "X-Walflow-Session": "tab-1"}
+    assert client.post(f"/api/diagrams/{d}/checkout", headers=tab).status_code == 200
+    r = client.put(f"/api/diagrams/{d}", json={"title": "Renamed", "description": "new"}, headers=tab)
+    assert r.status_code == 200 and (r.json()["title"], r.json()["description"]) == ("Renamed", "new")
+    other_tab = {**owner, "X-Walflow-Session": "tab-2"}
+    assert client.put(f"/api/diagrams/{d}", json={"title": "Hijack"}, headers=other_tab).status_code == 409
+    standalone = _standalone_diagram(client, owner)
+    assert client.put(f"/api/diagrams/{standalone['id']}", json={"title": "Mine"}, headers=owner).json()["title"] == "Mine"
 
 
 @pytest.mark.parametrize("env, expected", [

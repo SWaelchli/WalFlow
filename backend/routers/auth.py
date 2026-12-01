@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from db.database import get_db
 from db.models import User
-from auth import hash_password, verify_password, create_access_token, get_current_user, revoke_token
+from auth import hash_password, verify_password, password_needs_rehash, dummy_password_hash, create_access_token, get_current_user, revoke_token
 from limiter import limiter
 
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
@@ -128,7 +128,9 @@ def login_user(request: Request, payload: UserLoginSchema, response: Response, d
     clean_username = payload.username.strip()
     user = db.query(User).filter(User.username == clean_username).first()
     
-    if not user or not verify_password(payload.password, user.password_hash):
+    # An unknown user is checked against a dummy hash, so both cases take the same time
+    password_ok = verify_password(payload.password, user.password_hash if user else dummy_password_hash())
+    if not user or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password"
@@ -144,6 +146,11 @@ def login_user(request: Request, payload: UserLoginSchema, response: Response, d
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Account registration was rejected by an administrator."
         )
+
+    if password_needs_rehash(user.password_hash):
+        # Upgrade an older hash to the current work factor while the plain password is at hand
+        user.password_hash = hash_password(payload.password)
+        db.commit()
 
     token = create_access_token(data={"sub": user.id, "username": user.username, "role": user.role})
     _set_auth_cookie(response, token)

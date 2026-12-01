@@ -98,18 +98,53 @@ def revoke_token(token: str, expires_in_seconds: int = None):
 def is_token_revoked(token: str) -> bool:
     return token_blacklist.is_revoked(token)
 
+# PBKDF2-HMAC-SHA256 work factor for new hashes (OWASP Password Storage Cheat Sheet).
+# Stored in each hash, so a hash keeps verifying after the number changes.
+PASSWORD_HASH_ITERATIONS = 600_000
+_HASH_SCHEME = "pbkdf2_sha256"
+_LEGACY_ITERATIONS = 100_000  # hashes written as "salt$hash" before the count was stored
+
+def _pbkdf2_hex(password: str, salt: str, iterations: int) -> str:
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations).hex()
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
-    hash_bytes = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100000)
-    return f"{salt}${hash_bytes.hex()}"
+    iterations = PASSWORD_HASH_ITERATIONS
+    return f"{_HASH_SCHEME}${iterations}${salt}${_pbkdf2_hex(password, salt, iterations)}"
+
+def _parse_password_hash(hashed_password: str):
+    """(iterations, salt, hex hash) of a stored hash, either format."""
+    parts = hashed_password.split("$")
+    if len(parts) == 4 and parts[0] == _HASH_SCHEME:
+        return int(parts[1]), parts[2], parts[3]
+    if len(parts) == 2:
+        return _LEGACY_ITERATIONS, parts[0], parts[1]
+    raise ValueError("unknown password hash format")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:
-        salt, expected_hash = hashed_password.split("$")
-        hash_bytes = hashlib.pbkdf2_hmac("sha256", plain_password.encode("utf-8"), salt.encode("utf-8"), 100000)
-        return secrets.compare_digest(hash_bytes.hex(), expected_hash)
+        iterations, salt, expected_hash = _parse_password_hash(hashed_password)
+        return secrets.compare_digest(_pbkdf2_hex(plain_password, salt, iterations), expected_hash)
     except Exception:
         return False
+
+_dummy_hashes = {}
+
+def dummy_password_hash() -> str:
+    """A hash at the current work factor that no password matches: checked when a username does not exist,
+    so a login for an unknown user takes as long as one for a real user (no username probing by timing)."""
+    iterations = PASSWORD_HASH_ITERATIONS
+    if iterations not in _dummy_hashes:
+        _dummy_hashes[iterations] = hash_password(secrets.token_hex(16))
+    return _dummy_hashes[iterations]
+
+def password_needs_rehash(hashed_password: str) -> bool:
+    """True when a stored hash uses fewer iterations than new hashes (upgraded at the next login)."""
+    try:
+        iterations, _, _ = _parse_password_hash(hashed_password)
+    except Exception:
+        return False
+    return iterations < PASSWORD_HASH_ITERATIONS
 
 def create_access_token(data: dict, expires_delta: timedelta = None) -> str:
     to_encode = data.copy()

@@ -22,7 +22,7 @@ from routers.projects import router as projects_router
 from routers.invitations import router as invitations_router
 from routers.admin import router as admin_router
 from routers.simulation import router as simulation_router
-from routers.ws_simulation import router as ws_simulation_router
+from routers.ws_simulation import router as ws_simulation_router, DEV_ORIGINS, _extra_allowed_origins
 from routers.pipe_classes import router as pipe_classes_router
 from routers.fitting_standards import router as fitting_standards_router
 from routers.settings import router as settings_router
@@ -43,12 +43,8 @@ app.add_middleware(SlowAPIMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-    ],
+    # Same list as the WebSocket origin check (dev servers + WALFLOW_ALLOWED_ORIGINS)
+    allow_origins=sorted(set(DEV_ORIGINS) | _extra_allowed_origins()),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

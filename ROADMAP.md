@@ -25,9 +25,9 @@ Items move between releases as priorities change. 0.2.x releases add features wi
   * **Benefits**: supported package on React 19, fewer re-renders per drag frame (v12 measures and updates nodes more efficiently, `useNodesData` / `useStore` selectors), better typed and documented node and edge APIs, server-side rendering and `colorMode` support, and continued security and bug fixes. A memoised v11 (done in B5) removes most of the lag, so this is for long-term maintenance, not urgent.
   * **Effort and risk**: about 2-3 days. Custom nodes, handles, edge types, `onConnect` / `isValidConnection`, context menus and the fit-view logic need re-testing; `node.width/height` becomes `node.measured`.
 
-- [ ] **🔒 Security Fixes in Frontend Dependencies**
-  * **Problem:** `npm audit` reports 5 vulnerabilities (1 critical, 2 high, 2 moderate, 2026-12-01). The one in the shipped bundle is `follow-redirects`, pulled in by `axios`; `npm audit fix` is available.
-  * **Plan:** apply the fixes, check that dev-only findings stay out of the bundle, and run the gate.
+- [x] **🔒 Security Fixes in Frontend Dependencies**
+  * **Problem:** `npm audit` reported 5 vulnerabilities (1 critical, 2 high, 2 moderate, 2026-12-01): `follow-redirects` (via `axios`), `cross-spawn` and `zod` (via ESLint), `vitest` / `@vitest/mocker`.
+  * **Done in 0.2.3:** `npm audit fix` (lockfile only): follow-redirects 1.16.3, cross-spawn 7.1.2, zod 4.6.7, vitest 4.1.12; `npm audit` reports 0. None of these packages is in the built bundle (`axios` uses its browser adapter, not `follow-redirects`). Gate green.
 
 - [x] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
   * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges, relief valves) takes about 1.4-2.0 s until the results show (production build, corporate PC, 2026-12-01). The backend solve sets that time: about 1.05 s in-process (two full solves because of the relief valves, 51 hydraulic passes), about 1.4 s over the WebSocket. The page froze while waiting.

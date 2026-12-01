@@ -21,6 +21,7 @@ services:
       - WALFLOW_SECURE_COOKIES=false
       - WALFLOW_TRUSTED_PROXY_HOPS=1
       - WALFLOW_REQUIRE_WS_AUTH=false
+      - WALFLOW_ALLOWED_ORIGINS=${WALFLOW_ALLOWED_ORIGINS:-}
 
   walflow-frontend:
     build:

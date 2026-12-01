@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from db.database import get_db
 from db.models import User, Project, ProjectMember, ProjectInvitation
-from auth import get_current_user, hash_password, verify_password
+from auth import get_current_user, hash_password, verify_password, password_needs_rehash
 from services.project_service import get_user_project_role
 
 router = APIRouter(prefix="/api/invitations", tags=["invitations"])
@@ -136,6 +136,9 @@ def accept_project_invitation(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Incorrect project invitation password."
             )
+        if password_needs_rehash(invitation.password_hash):
+            # Same work factor as account passwords (saved with the commit below)
+            invitation.password_hash = hash_password(payload.password)
 
     # Check if target user is already a member
     existing_membership = db.query(ProjectMember).filter(
