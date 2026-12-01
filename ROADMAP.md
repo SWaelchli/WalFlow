@@ -4,12 +4,35 @@ This document outlines planned features, overlays, and enhancements for the WalF
 
 | Release | Scope |
 |---|---|
-| **0.2.4** | Dark mode. |
-| **0.2.x** | Small additive features; no file format change. |
-| **0.3.0** | Next feature release: physics depth (elevation, fittings, valves, pumps), multiple fluids per drawing and result warnings. |
+| **0.2.3** | Current: relief and pump fixes, canvas library upgrade, dependency security fixes. |
+| **0.2.4** | UI and workflow: dark mode, drawing copies, pipe classes in the Project Manager, stagnant sections, bundle size. |
+| **0.2.5** | Results and data entry: valve opening instrument, CSV reports, pump curve from datasheet points, certified relief capacity. |
+| **0.3.0** | Physics depth I: elevation, fittings, plausibility warnings, multiple fluids per drawing; a file format change is allowed. |
+| **0.3.1** | Physics depth II: pump viscosity correction, control valve trims and choked flow. |
+| **0.3.x** | Collaboration: default settings per user and project, drawing revisions. |
 | **Later** | Not scheduled yet. |
 
-Items move between releases as priorities change.
+Items move between releases as priorities change. 0.2.x releases add features without a file format change.
+
+---
+
+## 0.2.3
+
+### 🐛 Maintenance
+
+- [x] **⚛️ Upgrade reactflow 11 to @xyflow/react 12**
+  * **Problem**: `reactflow` 11 is the legacy package with a peer range of React 17/18, but the app runs on React 19.
+  * **Benefits**: supported package on React 19, fewer re-renders per drag frame (v12 measures and updates nodes more efficiently, `useNodesData` / `useStore` selectors), better typed and documented node and edge APIs, server-side rendering and `colorMode` support, and continued security and bug fixes. A memoised v11 (done in B5) removes most of the lag, so this is for long-term maintenance, not urgent.
+  * **Effort and risk**: about 2-3 days. Custom nodes, handles, edge types, `onConnect` / `isValidConnection`, context menus and the fit-view logic need re-testing; `node.width/height` becomes `node.measured`.
+
+- [ ] **🔒 Security Fixes in Frontend Dependencies**
+  * **Problem:** `npm audit` reports 5 vulnerabilities (1 critical, 2 high, 2 moderate, 2026-12-01). The one in the shipped bundle is `follow-redirects`, pulled in by `axios`; `npm audit fix` is available.
+  * **Plan:** apply the fixes, check that dev-only findings stay out of the bundle, and run the gate.
+
+- [ ] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
+  * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges) blocks the page for about 0.2-3 s on a production build, usually 1.5-3 s (2026-11-02, corporate PC, spread is large).
+  * **Findings:** One profile shows most of the time in React rendering and commit, with no single slow function; `DataList` is the largest app code at about 8 %. A real gain likely means changing how the canvas and data list render. The canvas now runs on `@xyflow/react` 12; measure again to see whether it helped. One load during a heavy CPU run froze the tab for about 30 s and showed "Solver not connected"; this did not recur and the cause is unknown.
+  * **0.2.3:** measure again on a production build now that the canvas runs on `@xyflow/react` 12 (a dev-build check on 2026-12-01 froze for about 27 s on v11 and 11 s on v12, single runs). Then close this item or schedule the work with the numbers.
 
 ---
 
@@ -22,34 +45,9 @@ Items move between releases as priorities change.
   * **Implementation notes:** dark values for the colour tokens in `design-system/walflow/MASTER.md` and `src/index.css`; the canvas follows through the `colorMode` prop of `@xyflow/react` 12 and its `--xy-*` variables; equipment symbols, `NodeReadout` and `StatusBadge` keep their contrast; the setting lives in Settings and is remembered per user.
   * **Engineering Value:** Easier on the eyes in control rooms and during long sessions.
 
----
-
-## 0.2.x
-
-### ⚙️ Physics & Simulation
-
-- [ ] **📈 Pump Curve from Datasheet Points**
-  * **Concept:** Enter a centrifugal pump curve as several (flow, head) points in a table in the pump inspector, with paste from the clipboard (e.g. columns copied from a datasheet or spreadsheet), and fit the model curve through them. Today the curve cannot be entered point by point (UX audit 2026-10-28, deferred from the findings list).
-  * **Implementation notes:** backend fit in the pump model and its `.md`; frontend point table and clipboard paste parser in the pump inspector. Tests: reference rows for the fitted curve through datasheet points in the pump's unit tests (keep the pump in `PUMP_DATA`), Vitest cases for the paste parser.
-  * **Engineering Value:** Models a real pump from its vendor datasheet without hand-deriving curve coefficients.
-
-- [ ] **🏷️ Certified Relief Capacity Input (PSVs & Rupture Discs)**
-  * **Concept:** Optional "certified capacity (L/min)" field from the valve datasheet / nameplate (API 526 orifice letter, ASME-stamped capacity). When set, capacity utilisation and overcapacity use it instead of the Cv-derived rated flow.
-  * **Engineering Value:** Matches the relief study to the purchased valve; the Cv-derived value (B1c) stays the default when no certified figure is known.
-
-- [ ] **🔄 Hydraulic Power Recovery Turbine (Expander)**
-  * **Concept:** Add a hydraulic turbine / expander component to model energy recovery from high-pressure liquid letdown streams. Operates as the inverse of a centrifugal pump, extracting hydraulic head to calculate recovered mechanical shaft power ($P_{\text{shaft}} = \eta \cdot \rho g Q H$) rather than dissipating energy as waste heat across a throttling valve.
-  * **Implementation notes:** Backend equipment model in `backend/simulation/equipment/` with steady-state head-extraction vs. flow characteristic curve ($\Delta H = -f(Q)$) and efficiency $\eta$; telemetry output for generated power; equipment documentation `.md`; frontend node, inspector, and palette registration.
-  * **Engineering Value:** Essential for energy efficiency audits and modeling power recovery in high-pressure letdown stations, reverse osmosis units, and process loops.
-
-### 📊 Analytics & Telemetry
-
-- [ ] **📏 Valve Opening Instrument**: Add instrument functionality to measure valve opening (control valves, regulators, 3-way TCV), so the opening of each valve can be compared per operating case in the Measurements tab, with alarm limits like the other instruments.
-
-- [ ] **📤 Rework of CSV Reports**
-  * **Concept:** Today File › Export table as CSV exports only the Pipes or Equipment table of the results panel, whichever tab is open. Rework it into an export dialog with scope settings (which list, active case or all cases, selected items or the whole drawing, units as displayed or SI) and more result lists to export (cases matrix, relief summary, measurements, per-equipment results).
-  * **Implementation notes:** one command in the File menu opening a dialog (per the `walflow-ui-layout` skill); the CSV builders move out of `DataList.jsx` into a shared export module; Vitest cases per list and scope.
-  * **Engineering Value:** Results go into reports and spreadsheets without copying tables by hand.
+- [ ] **💤 Stagnant Sections in the User Interface**
+  * **Concept:** Mark ports and pipes that the solver flags `stagnant: true` (sections shut in by a stopped PD pump, a check valve without flow or a closed relief device, see Undefined Pressure in Stagnant Branches) with a "shut in" flag, and grey out their values in the data list, so an assumed zero-flow pressure and temperature do not read as calculated results.
+  * **Today (2026-11-05):** the flag is in the telemetry; the frontend does not show it. Temperature in Stagnant Sections (Later) stays separate; the flag marks the assumed pressure and temperature alike.
 
 ### 📁 Project Management & Collaboration
 
@@ -65,10 +63,33 @@ Items move between releases as priorities change.
 
 ### 🐛 Maintenance
 
-- [x] **⚛️ Upgrade reactflow 11 to @xyflow/react 12**
-  * **Problem**: `reactflow` 11 is the legacy package with a peer range of React 17/18, but the app runs on React 19.
-  * **Benefits**: supported package on React 19, fewer re-renders per drag frame (v12 measures and updates nodes more efficiently, `useNodesData` / `useStore` selectors), better typed and documented node and edge APIs, server-side rendering and `colorMode` support, and continued security and bug fixes. A memoised v11 (done in B5) removes most of the lag, so this is for long-term maintenance, not urgent.
-  * **Effort and risk**: about 2-3 days. Custom nodes, handles, edge types, `onConnect` / `isValidConnection`, context menus and the fit-view logic need re-testing; `node.width/height` becomes `node.measured`.
+- [ ] **📦 Bundle Size and Chunk Warnings**
+  * **Problem:** the build warns that the app chunk is 698 kB (limit 600 kB) and about a circular chunk between `vendor-charts` and `vendor-flow`. Both predate the `@xyflow/react` 12 upgrade and cost nothing at run time today.
+  * **Plan:** lazy-load dialogs and the catalogue and admin pages to split the app chunk, and fix the `manualChunks` rules so the d3 modules shared by the charts and the canvas land in one chunk.
+
+---
+
+## 0.2.5
+
+### ⚙️ Physics & Simulation
+
+- [ ] **📈 Pump Curve from Datasheet Points**
+  * **Concept:** Enter a centrifugal pump curve as several (flow, head) points in a table in the pump inspector, with paste from the clipboard (e.g. columns copied from a datasheet or spreadsheet), and fit the model curve through them. Today the curve cannot be entered point by point (UX audit 2026-10-28, deferred from the findings list).
+  * **Implementation notes:** backend fit in the pump model and its `.md`; frontend point table and clipboard paste parser in the pump inspector. Tests: reference rows for the fitted curve through datasheet points in the pump's unit tests (keep the pump in `PUMP_DATA`), Vitest cases for the paste parser.
+  * **Engineering Value:** Models a real pump from its vendor datasheet without hand-deriving curve coefficients.
+
+- [ ] **🏷️ Certified Relief Capacity Input (PSVs & Rupture Discs)**
+  * **Concept:** Optional "certified capacity (L/min)" field from the valve datasheet / nameplate (API 526 orifice letter, ASME-stamped capacity). When set, capacity utilisation and overcapacity use it instead of the Cv-derived rated flow.
+  * **Engineering Value:** Matches the relief study to the purchased valve; the Cv-derived value (B1c) stays the default when no certified figure is known.
+
+### 📊 Analytics & Telemetry
+
+- [ ] **📏 Valve Opening Instrument**: Add instrument functionality to measure valve opening (control valves, regulators, 3-way TCV), so the opening of each valve can be compared per operating case in the Measurements tab, with alarm limits like the other instruments.
+
+- [ ] **📤 Rework of CSV Reports**
+  * **Concept:** Today File › Export table as CSV exports only the Pipes or Equipment table of the results panel, whichever tab is open. Rework it into an export dialog with scope settings (which list, active case or all cases, selected items or the whole drawing, units as displayed or SI) and more result lists to export (cases matrix, relief summary, measurements, per-equipment results).
+  * **Implementation notes:** one command in the File menu opening a dialog (per the `walflow-ui-layout` skill); the CSV builders move out of `DataList.jsx` into a shared export module; Vitest cases per list and scope.
+  * **Engineering Value:** Results go into reports and spreadsheets without copying tables by hand.
 
 ---
 
@@ -90,25 +111,31 @@ Items move between releases as priorities change.
   * **Concept:** Non-blocking result warnings, shown in the status chip panel and the result banners: centrifugal pump run-out and minimum flow (% of rated / BEP), pipe velocity above a limit per service (e.g. suction, discharge, return), operating pressure or temperature above the pipe class P-T rating, and fluid temperature outside the property data range (`temperature_out_of_range` is already in `physical_validity`).
   * **Status (B4a decision, 2026-10-15):** moved out of the audit. The backend flags for NPSH, fluid range and motor overload exist; thresholds (velocity limits, % of rated flow) need a decision before building the UI.
 
-- [ ] **🛢️ Pump Viscosity Correction (HI 9.6.7)**
-  * **Concept:** Correct centrifugal pump head, flow and efficiency for viscous fluids (Hydraulic Institute 9.6.7 correction factors $C_H$, $C_Q$, $C_\eta$ from the water curve). Today the curve is head-based (B1a), so density is handled, but viscosity does not change the curve.
-  * **Engineering Value:** Realistic duty points for cold lube and seal oils (VG32 to VG220), where the uncorrected water curve over-predicts head and efficiency.
-
-- [ ] **💧 Valve Choked Flow & Cavitation (IEC 60534 $F_L$, $F_F$)**
-  * **Concept:** Liquid pressure-recovery factor $F_L$ and critical pressure ratio $F_F$ per valve: choked-flow limit $\Delta P_{\max} = F_L^2 (P_1 - F_F P_v)$, flashing and cavitation onset indices.
-  * **Status (B1d, 2026-10-14):** valves, regulators and orifices only flag an outlet pressure below the vapour pressure (`flashing_warning`); the flow is not limited by choking.
-
-- [ ] **🎛️ Advanced Control Valve (Custom $C_v$ Trim Curves)**
-  * **Concept:** Throttling flow control valve supporting custom inherent flow characteristics (Equal Percentage, Quick Opening, and Linear trims).
-  * **Physics:** Computes effective flow coefficient $C_v(x)$ dynamic curves based on valve stem opening percentage $x$, with optional choked flow detection for compressible/high-$\Delta P$ regimes.
-  * **Engineering Value:** Enables accurate modeling of dynamic process control loops, valve sizing, and loop gain linearity across varying valve positions.
-
 - [ ] **🧪 Multiple Fluids per Drawing (Separate Loops)**
   * **Concept:** Pick the fluid on each pressure boundary instead of one system fluid for the whole drawing, so loops that are not connected can carry different liquids. Example: a lube oil loop through a cooler and the cooling water loop on its other side, solved together. A pre-solve check finds every connected network and rejects any network fed by more than one fluid (an input error that names the boundaries involved), because mixing is not modelled.
   * **Today (2026-11-24):** one system fluid per drawing (`global_settings.fluid_type`); tanks always use it, and a per-tank `fluid_type` in old files is ignored (`graph_parser.py`).
   * **To decide:** whether tanks and flow boundaries also get a fluid picker or take the fluid of their network; whether "system fluid" stays as the default choice; what a network with no pressure boundary uses; how a heat exchanger couples the two loops (today its utility side is an infinite-capacity medium, see Direction-Dependent Heat Exchanger Behaviour); whether this needs a file format bump.
   * **Later:** mixing of different liquids at junctions (mixture properties) as a separate feature.
   * **Engineering Value:** Lube oil, seal oil and cooling water systems in one drawing, with one simulation run.
+
+---
+
+## 0.3.1
+
+### ⚙️ Physics & Simulation
+
+- [ ] **🛢️ Pump Viscosity Correction (HI 9.6.7)**
+  * **Concept:** Correct centrifugal pump head, flow and efficiency for viscous fluids (Hydraulic Institute 9.6.7 correction factors $C_H$, $C_Q$, $C_\eta$ from the water curve). Today the curve is head-based (B1a), so density is handled, but viscosity does not change the curve.
+  * **Engineering Value:** Realistic duty points for cold lube and seal oils (VG32 to VG220), where the uncorrected water curve over-predicts head and efficiency.
+
+- [ ] **🎛️ Control Valve Trim Curves, Choked Flow & Cavitation (IEC 60534 $F_L$, $F_F$)**
+  * **Concept:** Custom inherent flow characteristics (equal percentage, quick opening, linear) as $C_v(x)$ curves over the valve opening $x$, plus the liquid pressure-recovery factor $F_L$ and critical pressure ratio $F_F$ per valve: choked-flow limit $\Delta P_{\max} = F_L^2 (P_1 - F_F P_v)$, flashing and cavitation onset indices.
+  * **Status (B1d, 2026-10-14):** valves, regulators and orifices only flag an outlet pressure below the vapour pressure (`flashing_warning`); the flow is not limited by choking.
+  * **Engineering Value:** Valve sizing and correct capacity across the opening range, and choked-flow limits at high $\Delta P$.
+
+---
+
+## 0.3.x
 
 ### 📁 Project Management & Collaboration
 
@@ -124,13 +151,6 @@ Items move between releases as priorities change.
   * **Concept:** Release a revision of a drawing, which is permanently saved as read-only. The work-in-progress version can always be modified. A drawing can store multiple revisions, e.g. Rev 00, Rev 01, Rev 02, Rev A, Rev B.
   * **Engineering Value:** Issued revisions stay on record exactly as released while work on the drawing continues.
 
-### 🐛 Maintenance
-
-- [ ] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
-  * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges) blocks the page for about 0.2-3 s on a production build, usually 1.5-3 s (2026-11-02, corporate PC, spread is large).
-  * **Findings:** One profile shows most of the time in React rendering and commit, with no single slow function; `DataList` is the largest app code at about 8 %. A real gain likely means changing how the canvas and data list render. The canvas now runs on `@xyflow/react` 12; measure again to see whether it helped. One load during a heavy CPU run froze the tab for about 30 s and showed "Solver not connected"; this did not recur and the cause is unknown.
-  * **Decision needed:** Measure again first, and only build this if the delay still matters in use.
-
 ---
 
 ## Later
@@ -143,6 +163,11 @@ Items move between releases as priorities change.
   * **Engineering Value:** Provides clarity in complex P&ID diagrams with multiple pressure levels (e.g., main supply circuit vs. pilot control circuit vs. drain/tank return) and alerts engineers to structural overpressure risks.
 
 ### ⚙️ Physics & Simulation
+
+- [ ] **🔄 Hydraulic Power Recovery Turbine (Expander)**
+  * **Concept:** Add a hydraulic turbine / expander component to model energy recovery from high-pressure liquid letdown streams. Operates as the inverse of a centrifugal pump, extracting hydraulic head to calculate recovered mechanical shaft power ($P_{\text{shaft}} = \eta \cdot \rho g Q H$) rather than dissipating energy as waste heat across a throttling valve.
+  * **Implementation notes:** Backend equipment model in `backend/simulation/equipment/` with steady-state head-extraction vs. flow characteristic curve ($\Delta H = -f(Q)$) and efficiency $\eta$; telemetry output for generated power; equipment documentation `.md`; frontend node, inspector, and palette registration.
+  * **Engineering Value:** Essential for energy efficiency audits and modeling power recovery in high-pressure letdown stations, reverse osmosis units, and process loops.
 
 - [ ] **🚰 Pressure-Dependent Demand**
   * **Concept:** A demand whose draw-off depends on the local pressure (orifice or emitter to atmosphere, $Q = K\sqrt{\Delta p}$), next to the fixed demand of the flow boundary.
@@ -165,6 +190,16 @@ Items move between releases as priorities change.
   * **Today (2026-10-27):** the utility side is an infinite-capacity medium ($C_{\min}/C_{\max} \to 0$), where every arrangement has the same effectiveness, so forward and reverse flow give the same duty (`heat_exchanger.md` reverse-flow note). The ports keep the inlet / outlet role (see Neutral Ports).
   * **Engineering Value:** Realistic duty for exchangers with a limited utility flow, and for exchangers operated in reverse.
 
+- [ ] **📏 Nozzle Height per Tank Port**
+  * **Concept:** Each tank port gets its own nozzle height, so a side or top nozzle sees a different static head than the bottom outlet.
+  * **Today (2026-10-28):** tanks have 1 to 8 neutral ports (see Multiple Nozzles on Fluid Sources), all at the tank bottom.
+
+- [ ] **🌡️ Temperature in Stagnant Sections**
+  * **Concept:** Define the temperature of a section shut in at zero flow explicitly, as the pressure already is (see Undefined Pressure in Stagnant Branches).
+  * **Today (2026-10-20):** ports without flow take the temperature of their nearest live neighbour or boundary; a physically defined value (e.g. ambient after heat loss, or the leak-path temperature) is open.
+
+### 🛟 Relief Devices
+
 - [ ] 🔬 **Relief Device Capacity Sizing Investigation (PSVs & Rupture Discs)**
   * **Concept:** Detailed technical investigation into industry standard methodologies (e.g. API 520/526, ISO 4126, ASME Section VIII) for determining rated relief capacity ($Q_{\text{rated}}$), allowable overpressure accumulation (e.g., 10% for non-fire, 21% for fire case), and liquid vs. gas $C_v$ / coefficient of discharge ($K_d$) orifice sizing models across relief valves and burst diaphragms.
   * **Goal:** Determine standard formulas and reference pressure drops ($\Delta P_{\text{ref}}$) for assessing capacity utilization percentage ($Q_{\text{actual}} / Q_{\text{rated}}$) and overcapacity alerts for both incompressible liquids and compressible gases.
@@ -175,18 +210,6 @@ Items move between releases as priorities change.
   * **Today (0.2.0):** PSVs have a valve type. A conventional valve opens at set pressure plus the superimposed backpressure above its design value (`design_superimposed_bp_barg`), and built-up backpressure while relieving reduces its lift; balanced bellows and pilot-operated valves open on inlet gauge pressure. Superimposed, built-up and total backpressure are reported with the 10 % (conventional) and 50 % (balanced) limits (`pressure_safety_valve.md`, `relief_device.md`). Not modelled: $K_w$, $K_d$, $K_v$ and the inlet loss rule.
   * **Open:** the correction curves and factors need a `standard-verification` check against API 520 before seeding.
   * **Engineering Value:** Capacity utilisation that matches an API 520 relief study for balanced valves into a pressurised header and for viscous liquids.
-
-- [ ] **📏 Nozzle Height per Tank Port**
-  * **Concept:** Each tank port gets its own nozzle height, so a side or top nozzle sees a different static head than the bottom outlet.
-  * **Today (2026-10-28):** tanks have 1 to 8 neutral ports (see Multiple Nozzles on Fluid Sources), all at the tank bottom.
-
-- [ ] **🌡️ Temperature in Stagnant Sections**
-  * **Concept:** Define the temperature of a section shut in at zero flow explicitly, as the pressure already is (see Undefined Pressure in Stagnant Branches).
-  * **Today (2026-10-20):** ports without flow take the temperature of their nearest live neighbour or boundary; a physically defined value (e.g. ambient after heat loss, or the leak-path temperature) is open.
-
-- [ ] **💤 Stagnant Sections in the User Interface**
-  * **Concept:** Mark ports and pipes that the solver flags `stagnant: true` (sections shut in by a stopped PD pump, a check valve without flow or a closed relief device, see Undefined Pressure in Stagnant Branches) with a "shut in" flag, and grey out their values in the data list, so an assumed zero-flow pressure and temperature do not read as calculated results.
-  * **Today (2026-11-05):** the flag is in the telemetry; the frontend does not show it. Do together with Temperature in Stagnant Sections.
 
 ### 📊 Analytics & Telemetry
 
