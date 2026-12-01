@@ -132,10 +132,11 @@ _dummy_hashes = {}
 
 def dummy_password_hash() -> str:
     """A hash at the current work factor that no password matches: checked when a username does not exist,
-    so a login for an unknown user takes as long as one for a real user (no username probing by timing)."""
+    so a login for an unknown user takes as long as one for a real user (no username probing by timing).
+    The digest is random bytes, not hashed, so even the first unknown-user login does exactly one hash."""
     iterations = PASSWORD_HASH_ITERATIONS
     if iterations not in _dummy_hashes:
-        _dummy_hashes[iterations] = hash_password(secrets.token_hex(16))
+        _dummy_hashes[iterations] = f"{_HASH_SCHEME}${iterations}${secrets.token_hex(16)}${secrets.token_hex(32)}"
     return _dummy_hashes[iterations]
 
 def password_needs_rehash(hashed_password: str) -> bool:
