@@ -65,7 +65,7 @@ describe('blank diagram', () => {
 
 describe('results are not stored in files or solver messages', () => {
   const withResults = () => ({
-    nodes: [node('a', { data: { label: 'a', telemetry: { x: 1 }, onRotate: () => {}, opening: 50 } })],
+    nodes: [node('a', { width: 30, height: 20, measured: { width: 30, height: 20 }, positionAbsolute: { x: 1, y: 1 }, data: { label: 'a', telemetry: { x: 1 }, onRotate: () => {}, opening: 50 } })],
     edges: [{ id: 'e', source: 'a', target: 'a', data: { telemetry: { y: 2 }, length: 5 } }],
     globalSettings: { fluid_type: 'water' },
     cases: [{ id: 'case_base', is_base: true, telemetry: { n: 1 }, telemetry_unmitigated: {}, telemetry_peak: {}, kpis: {}, result_hash: 'x', _scalingInfo: {}, overrides: { nodes: { a: { opening: 10 } } } }],
@@ -83,6 +83,10 @@ describe('results are not stored in files or solver messages', () => {
     const file = JSON.stringify(serializeDiagram(withResults()));
     expect(file).not.toMatch(/telemetry|kpis|result_hash|_scalingInfo/);
     expect(JSON.parse(file).version).toBe('0.2');
+    expect(JSON.parse(file).nodes[0]).not.toHaveProperty('width');
+    expect(JSON.parse(file).nodes[0]).not.toHaveProperty('positionAbsolute');
+    expect(JSON.parse(file).nodes[0]).not.toHaveProperty('measured');
+    expect(JSON.parse(file).nodes[0]).not.toHaveProperty('height');
     expect(JSON.stringify(toSolverGraph(withResults()))).not.toMatch(/telemetry|kpis|result_hash/);
   });
 });
@@ -130,8 +134,14 @@ describe('imported nodes and edges keep only what the canvas needs', () => {
     ['unlisted node keys', () => cleanNode({ className: 'x', hidden: true, parentNode: 'p', zIndex: 9, ariaLabel: 'l', domAttributes: { onclick: 'x' } }), n()],
     ['unlisted edge keys', () => cleanEdge({ className: 'x', hidden: true, markerEnd: 'url(#m)', zIndex: 9 }), e()],
     ['an own __proto__ key', () => cleanNode(JSON.parse('{"__proto__": {"polluted": 1}}')), n()],
-    ['a valid node geometry', () => cleanNode({ width: 40, height: 50, dragging: false, positionAbsolute: { x: 3, y: 4 } }),
-      n({ width: 40, height: 50, dragging: false, positionAbsolute: { x: 3, y: 4 } })],
+    ['a valid node geometry without derived size and absolute position', () => cleanNode({ width: 40, height: 50, measured: { width: 40, height: 50 }, dragging: false, positionAbsolute: { x: 3, y: 4 } }),
+      n({ dragging: false })],
+    ['a text bubble keeping its size', () => cleanNode({ type: 'text_bubble', width: 40, height: 50, measured: { width: 9, height: 9 }, positionAbsolute: { x: 3, y: 4 } }),
+      n({ type: 'text_bubble', width: 40, height: 50 })],
+    ['a text bubble with a bad size', () => cleanNode({ type: 'text_bubble', width: '40', height: NaN }), n({ type: 'text_bubble' })],
+    ['a v11 text bubble with the size only in its style', () => cleanNode({ type: 'text_bubble', style: { width: 120, height: 80 } }),
+      n({ type: 'text_bubble', width: 120, height: 80, style: {} })],
+    ['a v11 equipment node with a style size keeps no width or height', () => cleanNode({ style: { width: 120, height: 80 } }).width, undefined],
     ['wrongly typed node geometry', () => cleanNode({ width: '40', height: NaN, dragging: 'yes', positionAbsolute: { x: 1, y: Infinity } }), n()],
     ['a valid edge label and flag', () => cleanEdge({ label: 'L', animated: true }), e({ label: 'L', animated: true })],
     ['wrongly typed edge label and flag', () => cleanEdge({ label: { a: 1 }, animated: 'true' }), e()],

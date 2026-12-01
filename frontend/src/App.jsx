@@ -1,4 +1,5 @@
-import ReactFlow, { 
+import {
+  ReactFlow,
   ConnectionMode,
   Background, 
   Controls, 
@@ -7,10 +8,8 @@ import ReactFlow, {
   useEdgesState, 
   addEdge, 
   applyEdgeChanges,
-  ReactFlowProvider,
-  useStore,
-  useStoreApi
-} from 'reactflow';
+  ReactFlowProvider
+} from '@xyflow/react';
 import { notify, confirmDialog } from './utils/dialogs';
 import { parseServerTime } from './utils/serverTime';
 import { validateNetwork, checkNewConnection, normalizeConnection, flipBoundaryEdges, flipBlockedMessage, dropEdgesToMissingHandles, PORT_TAKEN_MESSAGE } from './utils/networkValidation';
@@ -20,7 +19,7 @@ import { summarizeStats, deriveRunState } from './utils/runStatus';
 import { sensingPinLabel } from './utils/portLabels';
 import { MIN_ZOOM, fitDiagram, fitWhenDrawn, sameViewport } from './utils/canvasFit';
 import RunBanners from './components/overlays/RunBanners';
-import 'reactflow/dist/style.css'; 
+import '@xyflow/react/dist/style.css'; 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import axios from 'axios';
 
@@ -164,7 +163,9 @@ const DROP_NODE_SIZES = {
 };
 const DEFAULT_DROP_NODE_SIZE = { width: 60, height: 60 };
 
-const KNOWN_NODE_TYPES = new Set(Object.keys(nodeTypes));
+const PRO_OPTIONS = { hideAttribution: true };
+
+const KNOWN_NODE_TYPES =new Set(Object.keys(nodeTypes));
 
 const getId = () => `node_${crypto.randomUUID().split('-')[0]}`;
 const getEdgeId = () => `edge_${crypto.randomUUID().split('-')[0]}`;
@@ -727,7 +728,7 @@ function WalFlowContent() {
       position = { x: hx + 40, y: Math.sin(pa) > 0.5 ? hy + 50 : hy - 110 };
     } else {
       const atEnd = portId.startsWith('outlet') || (host.type !== 'junction' && portId === 'port-1');
-      const pinX = host.type === 'measure_point' ? 20 : (atEnd ? (host.width || 60) : host.type === 'junction' ? (host.width || 40) / 2 : 0);
+      const pinX = host.type === 'measure_point' ? 20 : (atEnd ? (host.measured?.width ?? host.width ?? 60) : host.type === 'junction' ? (host.measured?.width ?? host.width ?? 40) / 2 : 0);
       position = { x: host.position.x + pinX + 40, y: host.position.y - 110 };
     }
     const instrument = {
@@ -833,8 +834,8 @@ function WalFlowContent() {
       if (reactFlowInstance) {
         const targetNode = nodes.find(n => n.id === id);
         if (targetNode) {
-          const x = targetNode.position.x + (targetNode.width || 80) / 2;
-          const y = targetNode.position.y + (targetNode.height || 80) / 2;
+          const x = targetNode.position.x + (targetNode.measured?.width ?? targetNode.width ?? 80) / 2;
+          const y = targetNode.position.y + (targetNode.measured?.height ?? targetNode.height ?? 80) / 2;
           reactFlowInstance.setCenter(x, y, { zoom: 1.2, duration: 800 });
         }
       }
@@ -1605,7 +1606,7 @@ function WalFlowContent() {
       const hasOverrides = hasActiveOverrides(node.id, cases, activeCaseId);
       return {
         ...node,
-        draggable: true, // Keep constantly true to eliminate click/drag re-render lags
+        // No per-node `draggable`: in React Flow 12 it overrides `nodesDraggable`, which carries the canvas and drawing lock
         data: {
           ...node.data,
           ...effectiveData,
@@ -1668,8 +1669,9 @@ function WalFlowContent() {
   }, [selectedEdge, edges, cases, activeCaseId, telemetryMode]);
 
   // Command list: the context every command reads (selection, flags, state, and the existing handlers)
-  const rfStore = useStoreApi();
-  const canvasLocked = useStore((st) => !(st.nodesDraggable && st.nodesConnectable && st.elementsSelectable));
+  // Canvas lock (drag, connect and select all off); set by the canvas controls lock button and the toggle command
+  const [canvasInteractive, setCanvasInteractive] = useState(true);
+  const canvasLocked = !canvasInteractive;
   const resultsCommandsRef = useRef(null);
   const shellMode = useShellMode(!!(selectedNode || selectedEdge) && !inspectorCollapsed);
   const sidePaneOpen = shellMode.paneOverlay ? overlayPaneOpen : dockedPaneOpen;
@@ -1687,11 +1689,7 @@ function WalFlowContent() {
   }, [setSidePaneOpen]);
   const fitView = useCallback(() => { fitDiagram(reactFlowInstance, { duration: 250 }); }, [reactFlowInstance]);
   // Same switch as the lock button of the canvas controls
-  const toggleLock = useCallback(() => {
-    const { nodesDraggable, nodesConnectable, elementsSelectable } = rfStore.getState();
-    const interactive = nodesDraggable && nodesConnectable && elementsSelectable;
-    rfStore.setState({ nodesDraggable: !interactive, nodesConnectable: !interactive, elementsSelectable: !interactive });
-  }, [rfStore]);
+  const toggleLock = useCallback(() => setCanvasInteractive((interactive) => !interactive), []);
 
   // Tools > Catalogue: opens the page, and on the page goes back to the drawing (after the page's unsaved-edit check)
   const pageLeaveGuardRef = useRef(null);
@@ -2021,6 +2019,7 @@ function WalFlowContent() {
           {nodes.length === 0 && !isCanvasLoading && <EmptyCanvasHint onBrowseExamples={() => runCommand('view.examples', commandCtx, { open: true })} />}
 
           <ReactFlow
+            proOptions={PRO_OPTIONS}
             nodes={canvasNodes}
             edges={styledEdges} 
             nodeTypes={nodeTypes} 
@@ -2052,14 +2051,14 @@ function WalFlowContent() {
             onDrop={onDrop}
             onDragOver={onDragOver}
             onNodeDragStop={requestSnapshot}
-            nodesDraggable={!activeDiagram || hasLock}
-            nodesConnectable={!activeDiagram || hasLock}
+            nodesDraggable={canvasInteractive && (!activeDiagram || hasLock)}
+            nodesConnectable={canvasInteractive && (!activeDiagram || hasLock)}
             deleteKeyCode={isReadOnly || activeModal ? null : 'Backspace'}
-            elementsSelectable={true}
+            elementsSelectable={canvasInteractive}
             minZoom={MIN_ZOOM}
           >
             <Background color="#B8C9C8" gap={16} size={1} />
-            <Controls>
+            <Controls onInteractiveChange={setCanvasInteractive}>
               <ControlButton 
                 onClick={() => runCommand('view.heatmap', commandCtx)}
                 title={heatmapSettings.mode === 'default' ? "Show pressure heatmap" : "Hide pressure heatmap"}

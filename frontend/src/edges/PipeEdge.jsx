@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { getSmoothStepPath } from 'reactflow';
+import { getSmoothStepPath } from '@xyflow/react';
 import { useUnits } from '../context/UnitContext';
 
 /**

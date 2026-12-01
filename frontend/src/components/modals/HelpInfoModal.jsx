@@ -6,6 +6,9 @@ import { GUIDE_SECTIONS, MODEL_SECTIONS } from './helpContent';
 import { modalA11yRef } from '../../hooks/useModalA11y';
 import { formatKey, shortcutGroups } from '../../commands';
 
+// Written at the site root by the Vite plugin in frontend/build/thirdPartyLicenses.js (LICENSE_FILE_NAME).
+const THIRD_PARTY_LICENSES_FILE = 'third-party-licenses.txt';
+
 /** `page` is the open page ('drawing' | 'catalogue') and `ctx` the command context: the list shows the keys this user has there. */
 export default function HelpInfoModal({ isOpen, onClose, initialTab = 'shortcuts', page = 'drawing', ctx = null }) {
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -283,7 +286,15 @@ export default function HelpInfoModal({ isOpen, onClose, initialTab = 'shortcuts
                   }}
                 >
                   WalFlow v{APP_VERSION} {RELEASE_STAGE ? `(${RELEASE_STAGE})` : ''} (File Format v{FILE_FORMAT_VERSION})<br />
-                  Copyright (c) 2026 Sebastian Waelchli (https://swaelchli.com). All rights reserved. Licensed under the PolyForm Noncommercial License.
+                  Copyright (c) 2026 Sebastian Waelchli (https://swaelchli.com). All rights reserved. Licensed under the PolyForm Noncommercial License.{' '}
+                  <a
+                    href={`${import.meta.env.BASE_URL}${THIRD_PARTY_LICENSES_FILE}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: 'var(--color-primary-text)', textDecoration: 'underline' }}
+                  >
+                    Third-party licences
+                  </a>
                 </p>
               </div>
             </div>

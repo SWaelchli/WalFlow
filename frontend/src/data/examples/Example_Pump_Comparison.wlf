@@ -12,10 +12,7 @@
       },
       "width": 420,
       "height": 225,
-      "style": {
-        "width": 420,
-        "height": 225
-      },
+      "style": {},
       "data": {
         "label": "Note",
         "title": "CENTRIFUGAL VS. VOLUMETRIC PUMPING",

@@ -1,5 +1,5 @@
 import React from 'react';
-import { useStore } from 'reactflow';
+import { useStore } from '@xyflow/react';
 import { runCommand } from '../../commands';
 import { CaseIcon, WarningIcon, RulerIcon } from '../symbols/IconLibrary';
 import { useUnits } from '../../context/UnitContext';

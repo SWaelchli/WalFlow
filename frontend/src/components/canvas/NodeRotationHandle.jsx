@@ -1,6 +1,6 @@
 import { RotateIcon } from '../symbols/IconLibrary';
 import React from 'react';
-import { Position } from 'reactflow';
+import { Position } from '@xyflow/react';
 
 /**
  * Maps a base React Flow position to its rotated equivalent.

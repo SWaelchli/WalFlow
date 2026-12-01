@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useReactFlow, NodeResizer } from 'reactflow';
+import { useReactFlow, NodeResizer } from '@xyflow/react';
 
 const TEXT_CLASSES = {
   sm: 'note-text-sm',

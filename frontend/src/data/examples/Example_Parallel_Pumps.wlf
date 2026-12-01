@@ -12,10 +12,7 @@
       },
       "width": 300,
       "height": 265,
-      "style": {
-        "width": 300,
-        "height": 265
-      },
+      "style": {},
       "data": {
         "label": "Note",
         "title": "PARALLEL PUMPING & MIN-FLOW",

@@ -20,6 +20,8 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Check valves near cracking**: a seated check valve passes no flow at all (a small false flow could circulate in a ring, or shift a pipe's friction drop onto the valve); a valve passing a real trickle keeps the pipe losses of its branch.
 - **Heat exchanger off-design duty**: UA follows the process flow through the tube-side film only (resistances in series), with a new "Tube-side Resistance Share" input (default 25 % air-cooled, 50 % water-cooled; also for older files). Replaces the fixed flow exponents 0.6 and 0.8, which overstated how much UA changes with flow; results at the rating point are unchanged.
 - **Equipment docs**: the verification tables name the current tests again.
+- **Canvas library**: upgraded from `reactflow` 11 to `@xyflow/react` 12 (supported on React 19). Drawings look and behave as before; older files open unchanged.
+- **Third-party licences**: the build writes `third-party-licenses.txt` with the licence of every bundled component, linked from Help › About.
 - **Results charts**: the operating point is always a vertex of the valve and pump curves (it could be dropped when two chart flows coincided); the valve's flow-over-Cv curve is exact for viscous fluids at small openings (it could miss the operating pressure drop at very small flows).
 
 ---

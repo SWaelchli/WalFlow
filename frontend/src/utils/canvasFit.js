@@ -1,4 +1,4 @@
-import { getViewportForBounds } from 'reactflow';
+import { getViewportForBounds } from '@xyflow/react';
 
 // Framing of the whole drawing. One bounds helper serves the fit on opening and the Fit view command, and the bounds
 // include the readouts and everything else drawn outside the node boxes.

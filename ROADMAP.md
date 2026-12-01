@@ -4,11 +4,23 @@ This document outlines planned features, overlays, and enhancements for the WalF
 
 | Release | Scope |
 |---|---|
+| **0.2.4** | Dark mode. |
 | **0.2.x** | Small additive features; no file format change. |
 | **0.3.0** | Next feature release: physics depth (elevation, fittings, valves, pumps), multiple fluids per drawing and result warnings. |
 | **Later** | Not scheduled yet. |
 
 Items move between releases as priorities change.
+
+---
+
+## 0.2.4
+
+### 🎨 Canvas & Overlays
+
+- [ ] **🌙 Dark Mode**
+  * **Concept:** A light / dark / system theme setting for the whole app (shell, panes, inspector, results, dialogs and canvas).
+  * **Implementation notes:** dark values for the colour tokens in `design-system/walflow/MASTER.md` and `src/index.css`; the canvas follows through the `colorMode` prop of `@xyflow/react` 12 and its `--xy-*` variables; equipment symbols, `NodeReadout` and `StatusBadge` keep their contrast; the setting lives in Settings and is remembered per user.
+  * **Engineering Value:** Easier on the eyes in control rooms and during long sessions.
 
 ---
 
@@ -53,7 +65,7 @@ Items move between releases as priorities change.
 
 ### 🐛 Maintenance
 
-- [ ] **⚛️ Upgrade reactflow 11 to @xyflow/react 12**
+- [x] **⚛️ Upgrade reactflow 11 to @xyflow/react 12**
   * **Problem**: `reactflow` 11 is the legacy package with a peer range of React 17/18, but the app runs on React 19.
   * **Benefits**: supported package on React 19, fewer re-renders per drag frame (v12 measures and updates nodes more efficiently, `useNodesData` / `useStore` selectors), better typed and documented node and edge APIs, server-side rendering and `colorMode` support, and continued security and bug fixes. A memoised v11 (done in B5) removes most of the lag, so this is for long-term maintenance, not urgent.
   * **Effort and risk**: about 2-3 days. Custom nodes, handles, edge types, `onConnect` / `isValidConnection`, context menus and the fit-view logic need re-testing; `node.width/height` becomes `node.measured`.
@@ -116,7 +128,7 @@ Items move between releases as priorities change.
 
 - [ ] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
   * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges) blocks the page for about 0.2-3 s on a production build, usually 1.5-3 s (2026-11-02, corporate PC, spread is large).
-  * **Findings:** One profile shows most of the time in React rendering and commit, with no single slow function; `DataList` is the largest app code at about 8 %. A real gain likely means changing how the canvas and data list render. The reactflow upgrade (see 0.2.x) may help. One load during a heavy CPU run froze the tab for about 30 s and showed "Solver not connected"; this did not recur and the cause is unknown.
+  * **Findings:** One profile shows most of the time in React rendering and commit, with no single slow function; `DataList` is the largest app code at about 8 %. A real gain likely means changing how the canvas and data list render. The canvas now runs on `@xyflow/react` 12; measure again to see whether it helped. One load during a heavy CPU run froze the tab for about 30 s and showed "Solver not connected"; this did not recur and the cause is unknown.
   * **Decision needed:** Measure again first, and only build this if the delay still matters in use.
 
 ---

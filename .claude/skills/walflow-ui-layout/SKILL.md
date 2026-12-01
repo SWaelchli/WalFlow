@@ -125,7 +125,7 @@ Rail items, top to bottom: **Components** (equipment palette and search), **Exam
 | Top edge, full width | Info bars (`.canvas-infobars`: run failed, graph error, stale results), stacked above `.canvas-viewport`, which shrinks; never over the diagram |
 | Top right, one column with a gap | Heatmap legend, relief scenario manager (`.canvas-overlays`, cards `.canvas-overlay-card`). Stack with flex, never computed offsets |
 | Bottom left | Canvas controls: zoom in, zoom out, fit view, lock, heatmap, relief scenario manager. Each has `aria-label` and a tooltip with its shortcut |
-| Bottom right | Reserved (minimap) |
+| Bottom right | Reserved (minimap). The React Flow attribution is switched off with `proOptions.hideAttribution` |
 | Centre | Empty-canvas hint (with a "Browse examples" button that opens the Examples list), loading overlay, file-drop target |
 
 Only view controls belong on the canvas. Commands that change the drawing go through the command list.

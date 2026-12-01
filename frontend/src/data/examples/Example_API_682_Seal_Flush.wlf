@@ -13,10 +13,7 @@
       },
       "width": 640,
       "height": 170,
-      "style": {
-        "width": 640,
-        "height": 170
-      },
+      "style": {},
       "data": {
         "label": "Note",
         "title": "API 682 SEAL FLUSH (PLAN 52/53)",
@@ -38,9 +35,7 @@
         "temperature_k": 303.15,
         "rotation": 0,
         "num_ports": 1
-      },
-      "width": 95,
-      "height": 143
+      }
     },
     {
       "id": "barrier-pump",
@@ -55,9 +50,7 @@
         "head_rated_m": 130,
         "rise_to_shutoff_pct": 20,
         "rotation": 0
-      },
-      "width": 98,
-      "height": 103
+      }
     },
     {
       "id": "barrier-filter",
@@ -67,15 +60,13 @@
         "y": 260
       },
       "data": {
-        "label": "Duplex Barrier Filter (10\u00b5m)",
+        "label": "Duplex Barrier Filter (10µm)",
         "dp_clean_bar": 0.15,
         "dp_terminal_bar": 1.5,
         "flow_ref_lmin": 35,
         "clogging_pct": 0,
         "rotation": 0
-      },
-      "width": 119,
-      "height": 82
+      }
     },
     {
       "id": "seal-prv",
@@ -90,9 +81,7 @@
         "set_pressure_pa": 1000000,
         "backpressure": false,
         "rotation": 0
-      },
-      "width": 105,
-      "height": 103
+      }
     },
     {
       "id": "seal-chamber-orifice",
@@ -105,9 +94,7 @@
         "label": "Seal Chamber Restriction",
         "orifice_diameter_m": 0.008,
         "rotation": 0
-      },
-      "width": 106,
-      "height": 91
+      }
     },
     {
       "id": "seal-bpr",
@@ -123,13 +110,7 @@
         "backpressure": true,
         "rotation": 0
       },
-      "width": 99,
-      "height": 103,
-      "dragging": false,
-      "positionAbsolute": {
-        "x": 750,
-        "y": 245
-      }
+      "dragging": false
     },
     {
       "id": "return-tank",
@@ -145,12 +126,6 @@
         "temperature_k": 305.15,
         "rotation": 180,
         "num_ports": 1
-      },
-      "width": 82,
-      "height": 143,
-      "positionAbsolute": {
-        "x": 870,
-        "y": 260
       },
       "dragging": false
     }

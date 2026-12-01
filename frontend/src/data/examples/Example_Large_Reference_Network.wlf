@@ -30,7 +30,7 @@
     },
     {
       "id": "case_92e739e5",
-      "name": "10\u00b0 Start",
+      "name": "10° Start",
       "description": "",
       "is_base": false,
       "overrides": {
@@ -47,7 +47,7 @@
     },
     {
       "id": "case_0781e168",
-      "name": "20\u00b0 Start",
+      "name": "20° Start",
       "description": "",
       "is_base": false,
       "overrides": {
@@ -71,12 +71,6 @@
         "x": -85,
         "y": 20
       },
-      "width": 60,
-      "height": 143,
-      "positionAbsolute": {
-        "x": -85,
-        "y": 20
-      },
       "dragging": false,
       "data": {
         "label": "Oil Reservoir A",
@@ -91,12 +85,6 @@
       "id": "node_032bb480",
       "type": "volumetric_pump",
       "position": {
-        "x": 100,
-        "y": -15
-      },
-      "width": 60,
-      "height": 103,
-      "positionAbsolute": {
         "x": 100,
         "y": -15
       },
@@ -117,12 +105,6 @@
         "x": -85,
         "y": 390
       },
-      "width": 67,
-      "height": 143,
-      "positionAbsolute": {
-        "x": -85,
-        "y": 390
-      },
       "dragging": false,
       "data": {
         "label": "Oil Reservoir B",
@@ -137,12 +119,6 @@
       "id": "node_b4cf5bf5",
       "type": "volumetric_pump",
       "position": {
-        "x": 100,
-        "y": 355
-      },
-      "width": 60,
-      "height": 103,
-      "positionAbsolute": {
         "x": 100,
         "y": 355
       },
@@ -163,12 +139,6 @@
         "x": 200,
         "y": 350
       },
-      "width": 59,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 200,
-        "y": 350
-      },
       "dragging": false,
       "data": {
         "label": "Pump B Discharge Junction",
@@ -183,12 +153,6 @@
         "x": 200,
         "y": -20
       },
-      "width": 83,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 200,
-        "y": -20
-      },
       "dragging": false,
       "data": {
         "label": "Pump A Discharge Junction",
@@ -200,12 +164,6 @@
       "id": "node_2cc6a499",
       "type": "pressure_safety_valve",
       "position": {
-        "x": 110,
-        "y": 505
-      },
-      "width": 86,
-      "height": 121,
-      "positionAbsolute": {
         "x": 110,
         "y": 505
       },
@@ -225,12 +183,6 @@
         "x": 110,
         "y": 135
       },
-      "width": 86,
-      "height": 121,
-      "positionAbsolute": {
-        "x": 110,
-        "y": 135
-      },
       "dragging": false,
       "data": {
         "label": "RV-2358A",
@@ -244,12 +196,6 @@
       "id": "node_807e08c4",
       "type": "check_valve",
       "position": {
-        "x": 260,
-        "y": -35
-      },
-      "width": 79,
-      "height": 103,
-      "positionAbsolute": {
         "x": 260,
         "y": -35
       },
@@ -268,12 +214,6 @@
         "x": 260,
         "y": 335
       },
-      "width": 79,
-      "height": 103,
-      "positionAbsolute": {
-        "x": 260,
-        "y": 335
-      },
       "dragging": false,
       "data": {
         "label": "Pump B Check Valve",
@@ -286,12 +226,6 @@
       "id": "node_6a53fcc0",
       "type": "junction",
       "position": {
-        "x": 380,
-        "y": -20
-      },
-      "width": 59,
-      "height": 71,
-      "positionAbsolute": {
         "x": 380,
         "y": -20
       },
@@ -309,12 +243,6 @@
         "x": 380,
         "y": 350
       },
-      "width": 56,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 380,
-        "y": 350
-      },
       "dragging": false,
       "data": {
         "label": "Spillback Junction",
@@ -326,12 +254,6 @@
       "id": "node_db1f9a5f",
       "type": "tank",
       "position": {
-        "x": 1460,
-        "y": 350
-      },
-      "width": 60,
-      "height": 143,
-      "positionAbsolute": {
         "x": 1460,
         "y": 350
       },
@@ -352,12 +274,6 @@
         "x": 460,
         "y": -20
       },
-      "width": 59,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 460,
-        "y": -20
-      },
       "dragging": false,
       "data": {
         "label": "Cooler Split Junction",
@@ -369,12 +285,6 @@
       "id": "node_c2678a3e",
       "type": "heat_exchanger",
       "position": {
-        "x": 530,
-        "y": -30
-      },
-      "width": 100,
-      "height": 103,
-      "positionAbsolute": {
         "x": 530,
         "y": -30
       },
@@ -397,12 +307,6 @@
         "x": 630,
         "y": -30
       },
-      "width": 91,
-      "height": 101,
-      "positionAbsolute": {
-        "x": 630,
-        "y": -30
-      },
       "dragging": false,
       "data": {
         "label": "Oil Temperature Control Valve",
@@ -422,12 +326,6 @@
         "x": 930,
         "y": 110
       },
-      "width": 60,
-      "height": 82,
-      "positionAbsolute": {
-        "x": 930,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Oil Filter",
@@ -442,12 +340,6 @@
       "id": "node_8d84994e",
       "type": "check_valve",
       "position": {
-        "x": 1020,
-        "y": 95
-      },
-      "width": 103,
-      "height": 103,
-      "positionAbsolute": {
         "x": 1020,
         "y": 95
       },
@@ -469,12 +361,6 @@
         "x": 1160,
         "y": 110
       },
-      "width": 56,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 1160,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Supply Header Junction",
@@ -490,12 +376,6 @@
       "id": "node_f9bb5ad9",
       "type": "orifice",
       "position": {
-        "x": 1210,
-        "y": 190
-      },
-      "width": 53,
-      "height": 91,
-      "positionAbsolute": {
         "x": 1210,
         "y": 190
       },
@@ -520,12 +400,6 @@
         "x": 1280,
         "y": 200
       },
-      "width": 60,
-      "height": 143,
-      "positionAbsolute": {
-        "x": 1280,
-        "y": 200
-      },
       "dragging": false,
       "data": {
         "label": "Header Bleed Tank",
@@ -543,12 +417,6 @@
         "x": 1540,
         "y": 110
       },
-      "width": 59,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 1540,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Motor Feed Junction",
@@ -560,12 +428,6 @@
       "id": "node_9a1b2114",
       "type": "orifice",
       "position": {
-        "x": 1705,
-        "y": 220
-      },
-      "width": 43,
-      "height": 91,
-      "positionAbsolute": {
         "x": 1705,
         "y": 220
       },
@@ -586,12 +448,6 @@
         "x": 1540,
         "y": 220
       },
-      "width": 43,
-      "height": 91,
-      "positionAbsolute": {
-        "x": 1540,
-        "y": 220
-      },
       "dragging": false,
       "data": {
         "label": "RO-2301B",
@@ -609,12 +465,6 @@
         "x": 1540,
         "y": 170
       },
-      "width": 107,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 1540,
-        "y": 170
-      },
       "dragging": false,
       "data": {
         "label": "Motor Bearing Junction",
@@ -629,12 +479,6 @@
         "x": 1870,
         "y": 110
       },
-      "width": 83,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 1870,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Gearbox Junction",
@@ -646,12 +490,6 @@
       "id": "node_bf70bd63",
       "type": "orifice",
       "position": {
-        "x": 1870,
-        "y": 220
-      },
-      "width": 43,
-      "height": 91,
-      "positionAbsolute": {
         "x": 1870,
         "y": 220
       },
@@ -675,12 +513,6 @@
         "x": 2035,
         "y": 110
       },
-      "width": 107,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 2035,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Compressor DE Junction",
@@ -692,12 +524,6 @@
       "id": "node_485f95a2",
       "type": "orifice",
       "position": {
-        "x": 2035,
-        "y": 220
-      },
-      "width": 44,
-      "height": 91,
-      "positionAbsolute": {
         "x": 2035,
         "y": 220
       },
@@ -718,12 +544,6 @@
         "x": 2235,
         "y": 220
       },
-      "width": 42,
-      "height": 91,
-      "positionAbsolute": {
-        "x": 2235,
-        "y": 220
-      },
       "dragging": false,
       "data": {
         "label": "RO-2301E",
@@ -741,12 +561,6 @@
         "x": 2235,
         "y": 110
       },
-      "width": 131,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 2235,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Compressor NDE Junction",
@@ -758,12 +572,6 @@
       "id": "node_f243d748",
       "type": "orifice",
       "position": {
-        "x": 2400,
-        "y": 220
-      },
-      "width": 71,
-      "height": 91,
-      "positionAbsolute": {
         "x": 2400,
         "y": 220
       },
@@ -784,12 +592,6 @@
         "x": 2565,
         "y": 220
       },
-      "width": 71,
-      "height": 91,
-      "positionAbsolute": {
-        "x": 2565,
-        "y": 220
-      },
       "dragging": false,
       "data": {
         "label": "Thrust 2 Orifice",
@@ -807,12 +609,6 @@
         "x": 2400,
         "y": 110
       },
-      "width": 155,
-      "height": 71,
-      "positionAbsolute": {
-        "x": 2400,
-        "y": 110
-      },
       "dragging": false,
       "data": {
         "label": "Compressor Thrust Junction",
@@ -824,12 +620,6 @@
       "id": "node_bcd1d1e9",
       "type": "calibrated_restriction",
       "position": {
-        "x": 1870,
-        "y": 280
-      },
-      "width": 42,
-      "height": 105,
-      "positionAbsolute": {
         "x": 1870,
         "y": 280
       },
@@ -852,12 +642,6 @@
         "x": 1910,
         "y": 350
       },
-      "width": 67,
-      "height": 143,
-      "positionAbsolute": {
-        "x": 1910,
-        "y": 350
-      },
       "dragging": false,
       "data": {
         "label": "Gearbox Return",
@@ -872,12 +656,6 @@
       "id": "node_9958a664",
       "type": "calibrated_restriction",
       "position": {
-        "x": 2085,
-        "y": 310
-      },
-      "width": 64,
-      "height": 105,
-      "positionAbsolute": {
         "x": 2085,
         "y": 310
       },
@@ -903,12 +681,6 @@
         "x": 2235,
         "y": 280
       },
-      "width": 71,
-      "height": 105,
-      "positionAbsolute": {
-        "x": 2235,
-        "y": 280
-      },
       "dragging": false,
       "data": {
         "label": "Compressor NDE",
@@ -925,12 +697,6 @@
       "id": "node_a5dde124",
       "type": "tank",
       "position": {
-        "x": 2155,
-        "y": 320
-      },
-      "width": 91,
-      "height": 143,
-      "positionAbsolute": {
         "x": 2155,
         "y": 320
       },
@@ -951,12 +717,6 @@
         "x": 2275,
         "y": 350
       },
-      "width": 115,
-      "height": 143,
-      "positionAbsolute": {
-        "x": 2275,
-        "y": 350
-      },
       "dragging": false,
       "data": {
         "label": "Compressor NDE Return",
@@ -971,12 +731,6 @@
       "id": "node_89d45b5d",
       "type": "calibrated_restriction",
       "position": {
-        "x": 2400,
-        "y": 280
-      },
-      "width": 88,
-      "height": 105,
-      "positionAbsolute": {
         "x": 2400,
         "y": 280
       },
@@ -999,12 +753,6 @@
         "x": 2565,
         "y": 280
       },
-      "width": 88,
-      "height": 105,
-      "positionAbsolute": {
-        "x": 2565,
-        "y": 280
-      },
       "dragging": false,
       "data": {
         "label": "Compressor Thrust 2",
@@ -1021,12 +769,6 @@
       "id": "node_9496a1ca",
       "type": "tank",
       "position": {
-        "x": 2440,
-        "y": 350
-      },
-      "width": 139,
-      "height": 143,
-      "positionAbsolute": {
         "x": 2440,
         "y": 350
       },
@@ -1047,12 +789,6 @@
         "x": 2605,
         "y": 350
       },
-      "width": 163,
-      "height": 143,
-      "positionAbsolute": {
-        "x": 2605,
-        "y": 350
-      },
       "dragging": false,
       "data": {
         "label": "Compressor Thrust 2 Return",
@@ -1067,12 +803,6 @@
       "id": "node_70d07517",
       "type": "calibrated_restriction",
       "position": {
-        "x": 1705,
-        "y": 280
-      },
-      "width": 48,
-      "height": 105,
-      "positionAbsolute": {
         "x": 1705,
         "y": 280
       },
@@ -1095,12 +825,6 @@
         "x": 1540,
         "y": 280
       },
-      "width": 42,
-      "height": 105,
-      "positionAbsolute": {
-        "x": 1540,
-        "y": 280
-      },
       "dragging": false,
       "data": {
         "label": "Motor DE",
@@ -1120,12 +844,6 @@
         "x": 1745,
         "y": 350
       },
-      "width": 79,
-      "height": 143,
-      "positionAbsolute": {
-        "x": 1745,
-        "y": 350
-      },
       "dragging": false,
       "data": {
         "label": "Motor NDE Return",
@@ -1140,12 +858,6 @@
       "id": "node_d16d6bb3",
       "type": "tank",
       "position": {
-        "x": 1580,
-        "y": 350
-      },
-      "width": 72,
-      "height": 143,
-      "positionAbsolute": {
         "x": 1580,
         "y": 350
       },
@@ -1175,12 +887,6 @@
         "valve_style_id": "IEC_60534_2_1_TABLE_D2:globe_single_char_cage_outward",
         "fl": 0.9,
         "fd": 0.41
-      },
-      "width": 131,
-      "height": 114,
-      "positionAbsolute": {
-        "x": 1355,
-        "y": 335
       },
       "dragging": false
     },
@@ -1222,7 +928,7 @@
         "y": 13
       },
       "data": {
-        "label": "\u03bdI 102",
+        "label": "νI 102",
         "rotation": 0,
         "variable": "nu",
         "pressure_basis": "gauge",
@@ -2571,7 +2277,7 @@
       "sourceHandle": "signal-port-0",
       "target": "vi-102",
       "targetHandle": "signal-in",
-      "label": "\u03bdI 102 signal",
+      "label": "νI 102 signal",
       "animated": true,
       "type": "step",
       "style": {
@@ -2580,7 +2286,7 @@
         "strokeDasharray": "5,5"
       },
       "data": {
-        "label": "\u03bdI 102 signal",
+        "label": "νI 102 signal",
         "type": "SIGNAL"
       }
     },

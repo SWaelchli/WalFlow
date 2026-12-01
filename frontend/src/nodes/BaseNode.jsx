@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { useStore, useUpdateNodeInternals, internalsSymbol } from 'reactflow';
+import { useStore, useUpdateNodeInternals } from '@xyflow/react';
 import { RotateButton } from '../components/canvas/NodeRotationHandle';
 import StatusBadge from '../components/common/StatusBadge';
 import { WarningIcon } from '../components/symbols/IconLibrary';
@@ -31,7 +31,7 @@ export default function BaseNode({
   // Sides that a port or signal pin faces on screen, as measured by React Flow (only needed for the sideways readout)
   const facing = useStore((s) => {
     if (!sideways) return '';
-    const bounds = s.nodeInternals.get(id)?.[internalsSymbol]?.handleBounds;
+    const bounds = s.nodeLookup.get(id)?.internals.handleBounds;
     const sides = [...(bounds?.source || []), ...(bounds?.target || [])].map((h) => h.position);
     return ['left', 'right'].filter((side) => sides.includes(side)).join(',');
   });

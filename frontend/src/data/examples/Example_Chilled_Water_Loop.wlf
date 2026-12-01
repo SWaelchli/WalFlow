@@ -12,10 +12,7 @@
       },
       "width": 400,
       "height": 370,
-      "style": {
-        "width": 400,
-        "height": 370
-      },
+      "style": {},
       "data": {
         "label": "Note",
         "title": "CHILLED WATER CIRCUIT",
@@ -700,7 +697,7 @@
     },
     {
       "id": "case_warm_reservoir",
-      "name": "Warm reservoir (12 \u00b0C)",
+      "name": "Warm reservoir (12 °C)",
       "is_base": false,
       "overrides": {
         "nodes": {

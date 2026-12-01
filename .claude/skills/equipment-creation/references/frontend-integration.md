@@ -17,7 +17,7 @@ the node. `src/test/styleGuard.test.js` checks this for `nodes/` and `components
 string, never `toFixed`). Units follow MASTER.md: `bar(a)`, `bar(g)`, and plain `bar` for a pressure difference.
 
 ```jsx
-import { Handle, Position } from 'reactflow';
+import { Handle, Position } from '@xyflow/react';
 import { useMemo } from 'react';
 import { getRotatedPosition } from '../components/canvas/NodeRotationHandle';
 import { SensingPin } from '../components/canvas/SensingPin';

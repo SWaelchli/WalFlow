@@ -1,5 +1,5 @@
 import React from 'react';
-import { Handle, Position } from 'reactflow';
+import { Handle, Position } from '@xyflow/react';
 import { getRotatedPosition } from './NodeRotationHandle';
 
 const SIDES = [[0, Position.Right], [90, Position.Bottom], [180, Position.Left], [270, Position.Top]];

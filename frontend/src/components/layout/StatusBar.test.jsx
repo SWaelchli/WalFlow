@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { ReactFlowProvider } from 'reactflow';
+import { ReactFlowProvider } from '@xyflow/react';
 import StatusBar from './StatusBar';
 import { UnitProvider } from '../../context/UnitContext';
 import { makeCommandCtx } from '../../test/commandCtx';

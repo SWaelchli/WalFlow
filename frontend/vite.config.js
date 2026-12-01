@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import thirdPartyLicenses from './build/thirdPartyLicenses.js'
 
 const wlfPlugin = () => ({
   name: 'vite-plugin-wlf',
@@ -15,7 +16,7 @@ const wlfPlugin = () => ({
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), wlfPlugin()],
+  plugins: [react(), wlfPlugin(), thirdPartyLicenses()],
   build: {
     chunkSizeWarningLimit: 600,   // app chunk is about 565 kB after the split (was 1.27 MB in one file)
     rollupOptions: {
@@ -24,7 +25,7 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes('node_modules')) return undefined;
           if (/node_modules[\\/](recharts|d3-[^\\/]+|victory-vendor|decimal\.js-light|es-toolkit|eventemitter3|immer|redux|@reduxjs|reselect|react-redux)[\\/]/.test(id)) return 'vendor-charts';
-          if (/node_modules[\\/](reactflow|@reactflow|zustand|classcat)[\\/]/.test(id)) return 'vendor-flow';
+          if (/node_modules[\\/](@xyflow|zustand|classcat)[\\/]/.test(id)) return 'vendor-flow';
           if (/node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return 'vendor-react';
           return undefined;
         },

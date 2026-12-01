@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Handle, Position, useUpdateNodeInternals } from 'reactflow';
+import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import { useUnits } from '../context/UnitContext';
 import { getRotatedPosition, RotateButton } from '../components/canvas/NodeRotationHandle';
 import NodeReadout from './NodeReadout';

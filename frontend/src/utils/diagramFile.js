@@ -38,6 +38,28 @@ export const toSolverGraph = ({ nodes, edges, globalSettings, cases, activeCaseI
   };
 };
 
+// Only a text note has a size of its own (React Flow writes it to node.width/height); every other node sizes itself
+// from its content, and a stored size would pin it. Version 11 files kept the note size in style.width/height.
+const SIZED_NODE_TYPE = 'text_bubble';
+const toPixels = (v) => {
+  const n = typeof v === 'string' ? parseFloat(v) : v;
+  return isFiniteNumber(n) && n > 0 ? n : undefined;
+};
+export const normalizeNodeSize = (node) => {
+  if (!node || typeof node !== 'object') return node;
+  const { width, height, ...rest } = node;
+  delete rest.positionAbsolute;
+  delete rest.measured;
+  if (node.type !== SIZED_NODE_TYPE) return rest;
+  const { width: styleWidth, height: styleHeight, ...style } = node.style || {};
+  const w = toPixels(width) ?? toPixels(styleWidth);
+  const h = toPixels(height) ?? toPixels(styleHeight);
+  if (w !== undefined) rest.width = w;
+  if (h !== undefined) rest.height = h;
+  if (node.style) rest.style = style;
+  return rest;
+};
+
 /** Content of a .wlf file, a cloud save or a local draft (without results). */
 export const serializeDiagram = ({ nodes, edges, globalSettings, cases, activeCaseId }, extra = {}) => {
   const clean = stripResults({ nodes, edges, cases });
@@ -48,7 +70,7 @@ export const serializeDiagram = ({ nodes, edges, globalSettings, cases, activeCa
     created_at: new Date().toISOString(),
     active_case_id: activeCaseId,
     cases: clean.cases,
-    nodes: clean.nodes,
+    nodes: clean.nodes.map(normalizeNodeSize),
     edges: clean.edges,
     globalSettings,
     ...extra,
@@ -125,7 +147,7 @@ const sanitizeElement = (el, keys, styleRules) => {
  * props (CSS, class names, visibility). `data` passes through untouched. Returns new objects.
  */
 export const sanitizeDiagramElements = ({ nodes = [], edges = [] } = {}) => ({
-  nodes: nodes.map((n) => sanitizeElement(n, NODE_KEYS, NODE_STYLE_RULES)),
+  nodes: nodes.map((n) => normalizeNodeSize(sanitizeElement(n, NODE_KEYS, NODE_STYLE_RULES))),
   edges: edges.map((e) => sanitizeElement(e, EDGE_KEYS, EDGE_STYLE_RULES)),
 });
 

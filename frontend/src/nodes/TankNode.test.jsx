@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
-import { ReactFlowProvider } from 'reactflow';
+import { ReactFlowProvider } from '@xyflow/react';
 import TankNode from './TankNode';
 import { UnitProvider } from '../context/UnitContext';
 import { UNIT_SYSTEMS } from '../utils/converters';

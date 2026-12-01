@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Handle, Position, useUpdateNodeInternals } from 'reactflow';
+import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import { getRotatedPosition } from '../components/canvas/NodeRotationHandle';
 import { SensingPin } from '../components/canvas/SensingPin';
 import { PIN_TIP, PIN_LENGTH } from '../utils/junctionLayout';

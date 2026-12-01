@@ -4,6 +4,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 
 afterEach(cleanup);
 import HelpInfoModal from './HelpInfoModal';
+import { LICENSE_FILE_NAME } from '../../../build/thirdPartyLicenses.js';
 
 describe('HelpInfoModal', () => {
   it('is an accessible dialog named by its title, and focus stays inside on Tab', () => {
@@ -41,6 +42,14 @@ describe('HelpInfoModal', () => {
     expect(screen.getByText('Darcy-Weisbach')).toBeTruthy();
     expect(screen.getByText(/IEC 60534-2-1/)).toBeTruthy();
     expect(screen.getByText(/water hammer/)).toBeTruthy();
+  });
+
+  it('about tab links to the licence file the build plugin writes, in a new tab', () => {
+    render(<HelpInfoModal isOpen onClose={() => {}} initialTab="about" />);
+    const link = screen.getByRole('link', { name: /Third-party licences/ });
+    expect(link.getAttribute('href').endsWith(`/${LICENSE_FILE_NAME}`) || link.getAttribute('href') === LICENSE_FILE_NAME).toBe(true);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('close button has an accessible name', () => {
