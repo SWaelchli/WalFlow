@@ -16,26 +16,6 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 
 ---
 
-## 0.2.3
-
-### 🐛 Maintenance
-
-- [x] **⚛️ Upgrade reactflow 11 to @xyflow/react 12**
-  * **Problem**: `reactflow` 11 is the legacy package with a peer range of React 17/18, but the app runs on React 19.
-  * **Benefits**: supported package on React 19, fewer re-renders per drag frame (v12 measures and updates nodes more efficiently, `useNodesData` / `useStore` selectors), better typed and documented node and edge APIs, server-side rendering and `colorMode` support, and continued security and bug fixes. A memoised v11 (done in B5) removes most of the lag, so this is for long-term maintenance, not urgent.
-  * **Effort and risk**: about 2-3 days. Custom nodes, handles, edge types, `onConnect` / `isValidConnection`, context menus and the fit-view logic need re-testing; `node.width/height` becomes `node.measured`.
-
-- [x] **🔒 Security Fixes in Frontend Dependencies**
-  * **Problem:** `npm audit` reported 5 vulnerabilities (1 critical, 2 high, 2 moderate, 2026-12-01): `follow-redirects` (via `axios`), `cross-spawn` and `zod` (via ESLint), `vitest` / `@vitest/mocker`.
-  * **Done in 0.2.3:** `npm audit fix` (lockfile only): follow-redirects 1.16.3, cross-spawn 7.1.2, zod 4.6.7, vitest 4.1.12; `npm audit` reports 0. None of these packages is in the built bundle (`axios` uses its browser adapter, not `follow-redirects`). Gate green.
-
-- [x] **⏱️ Potential Improvement: Faster Opening of Large Drawings**
-  * **Problem:** Opening the Large Reference Network (54 nodes, 57 edges, relief valves) takes about 1.4-2.0 s until the results show (production build, corporate PC, 2026-12-01). The backend solve sets that time: about 1.05 s in-process (two full solves because of the relief valves, 51 hydraulic passes), about 1.4 s over the WebSocket. The page froze while waiting.
-  * **Done in 0.2.3 (frontend):** the fit on opening measures every readout only once instead of on every frame, the stale-result hash is cached per node data, and `DataList` rows are memoised. A/B on a production build, 8 opens each: longest main-thread block median 1.18 s → 0.49 s, total long-task time 1.45 s → 0.75 s, JS busy 1.12 s → 0.60 s. Time to results is unchanged (backend-bound). The 30 s freeze with "Solver not connected" seen once earlier did not recur.
-  * **Remaining:** the backend part is Faster Solve When Opening Large Drawings (0.2.4). The rest of the freeze is React and React Flow mounting the nodes.
-
----
-
 ## 0.2.4
 
 ### 🎨 Canvas & Overlays
