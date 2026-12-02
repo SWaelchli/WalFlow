@@ -72,6 +72,9 @@ all herself. Knows her business cold; isn't a software person.
 - For every button: does the verb match what she's about to do?
 ```
 
+**WalFlow:** persona files also carry `## Setup`, `## Scenario script`, `## Edge and abuse cases` and
+`## Coverage owned` after the six sections above; see [walflow.md](walflow.md) "Persona scripts are mandatory".
+
 ## Persona library examples
 
 Common patterns the audit should adopt depending on the product. The personas below skew B2B-SaaS / dev-tooling — for consumer / e-commerce / CMS / mobile-first / WordPress / agency project types, see [project-adaptation.md](project-adaptation.md) "Persona library by app type".

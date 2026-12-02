@@ -57,7 +57,22 @@ Where a reference file assumes another stack, tool or platform, skip that part.
 ## Output
 
 - Report: `docs/audit/YYYY-MM-DD-<persona-slug>/report.md` with `screenshots/` beside it (singular "audit", not the plural the generic files use).
-- Personas: `docs/personas/<slug>.md`.
+- Personas: `docs/personas/<slug>.md` (six: systems-engineer, design-reviewer, graduate-engineer, project-lead,
+  it-admin, pipe-catalogue-manager). After the six sections of `persona-lock.md` each file adds **Setup**,
+  **Scenario script**, **Edge and abuse cases** and **Coverage owned**. Keep that format when editing a persona.
+
+## Persona scripts are mandatory
+
+- Run every step of the persona's **Scenario script** and every **Edge and abuse case**, in order, with the
+  account, viewport and theme from **Setup**. A step not run is listed in the report with its reason; more than
+  one unrun step without a reason (e.g. TR2000 unreachable) makes the verdict Incomplete.
+- Each failed "Pass when" is a finding. The report has a table: step, pass/fail/not run, finding number.
+- Physics checks (systems engineer) are done with a calculator against the stated reference values; a deviation
+  beyond the stated tolerance is a High finding and also goes to the `walflow-physics-reviewer` follow-up.
+- Deletes and Restore defaults in the scripts are allowed without asking, on test accounts, audit-created
+  accounts, drawings and projects, and the catalogue after its export. Say so before any click that opens a
+  native confirm dialog.
+- Findings outside the persona's **Coverage owned** are still logged, marked "outside coverage".
 - Findings for follow-up go to `FINDINGS.md` in the repo root, layout and ID prefix (`U-`) per the `walflow-qa`
   skill, "Findings list". The report keeps its own finding numbers; `FINDINGS.md` IDs never go into code or tests.
 
