@@ -29,6 +29,33 @@ export const defaultInstrumentData = (variable, existingLabels, pressureBasis = 
   alarm_ll: null, alarm_l: null, alarm_h: null, alarm_hh: null,
 });
 
+/** Basis an instrument is shown in: its own when pinned, else the global one. */
+export const effectiveBasis = (data, globalBasis) => (
+  data?.pressure_basis_explicit === true
+    ? (data.pressure_basis === 'absolute' ? 'absolute' : 'gauge')
+    : (globalBasis === 'gauge' ? 'gauge' : 'absolute')
+);
+
+/** A pressure in bar moved from one basis to the other; blank stays null. */
+export const convertBasis = (valueBar, fromBasis, toBasis, atmosphericPa = DEFAULT_ATM_PA) => {
+  if (valueBar === null || valueBar === undefined || valueBar === '') return null;
+  const v = Number(valueBar);
+  if (fromBasis === toBasis) return v;
+  const atm = atmosphericPa / 1e5;
+  return fromBasis === 'absolute' ? v - atm : v + atm;
+};
+
+/** Pins the basis on the instrument and converts its limits so they keep their physical meaning. */
+export const setInstrumentBasis = (data, basis, atmosphericPa = DEFAULT_ATM_PA) => {
+  const from = data?.pressure_basis === 'absolute' ? 'absolute' : 'gauge';
+  const out = { pressure_basis: basis, pressure_basis_explicit: true };
+  ALARM_KEYS.forEach((k) => {
+    const v = data?.[k];
+    out[k] = v === null || v === undefined || v === '' ? null : convertBasis(v, from, basis, atmosphericPa);
+  });
+  return out;
+};
+
 /** New tag when the variable changes; a hand-written tag is kept. */
 export const retagForVariable = (label, oldVariable, newVariable, existingLabels) => {
   const old = instrumentLetters(oldVariable);

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   readInstrument, readInstruments, alarmState, limitOrderError, retagForVariable, defaultInstrumentData,
   limitToDisplay, limitFromDisplay, formatReading, instrumentInput, describeInstrumentInput,
+  effectiveBasis, convertBasis, setInstrumentBasis,
 } from './instrumentReadings';
 
 const tel = {
@@ -148,5 +149,77 @@ describe('tags and units', () => {
     expect(formatReading('dP', 0.015, 'gauge', false)).toEqual({ text: '15.0', unit: 'mbar' });
     expect(formatReading('P', 2.5, 'absolute', false)).toEqual({ text: '2.50', unit: 'bar(a)' });
     expect(formatReading('Q', null, 'gauge', false)).toEqual({ text: '—', unit: 'L/min' });
+  });
+});
+
+describe('pressure basis', () => {
+  const ATMOSPHERES = [101325, 95000];
+  const LIMIT_KEYS = ['alarm_ll', 'alarm_l', 'alarm_h', 'alarm_hh'];
+
+  it.each([
+    ['follows global absolute without the flag', { pressure_basis: 'gauge' }, 'absolute', 'absolute'],
+    ['follows global gauge without the flag', { pressure_basis: 'absolute' }, 'gauge', 'gauge'],
+    ['follows global when the flag is false', { pressure_basis: 'gauge', pressure_basis_explicit: false }, 'absolute', 'absolute'],
+    ['follows global when no basis is stored', {}, 'absolute', 'absolute'],
+    ['unknown global falls back to absolute', {}, undefined, 'absolute'],
+    ['pinned gauge ignores global absolute', { pressure_basis: 'gauge', pressure_basis_explicit: true }, 'absolute', 'gauge'],
+    ['pinned absolute ignores global gauge', { pressure_basis: 'absolute', pressure_basis_explicit: true }, 'gauge', 'absolute'],
+    ['pinned unknown basis normalises to gauge', { pressure_basis: 'psi', pressure_basis_explicit: true }, 'absolute', 'gauge'],
+    ['only a true flag pins', { pressure_basis: 'gauge', pressure_basis_explicit: 'yes' }, 'absolute', 'absolute'],
+  ])('effectiveBasis: %s', (_name, data, globalBasis, expected) => {
+    expect(effectiveBasis(data, globalBasis)).toBe(expected);
+  });
+
+  it.each(ATMOSPHERES)('convertBasis shifts by the atmosphere (%i Pa) and keeps same-basis values', (atm) => {
+    expect(convertBasis(2, 'gauge', 'gauge', atm)).toBe(2);
+    expect(convertBasis(3, 'absolute', 'absolute', atm)).toBe(3);
+    expect(convertBasis(3, 'absolute', 'gauge', atm)).toBeCloseTo(3 - atm / 1e5, 9);
+    expect(convertBasis(2, 'gauge', 'absolute', atm)).toBeCloseTo(2 + atm / 1e5, 9);
+    for (const empty of [null, undefined, '']) expect(convertBasis(empty, 'gauge', 'absolute', atm)).toBeNull();
+  });
+
+  it.each(ATMOSPHERES)('converting a value to the other basis and back returns it (%i Pa)', (atm) => {
+    for (const v of [-0.9, 0, 0.5, 2.5, 16, 250]) {
+      for (const [a, b] of [['gauge', 'absolute'], ['absolute', 'gauge']]) {
+        expect(convertBasis(convertBasis(v, a, b, atm), b, a, atm)).toBeCloseTo(v, 9);
+      }
+    }
+  });
+
+  it.each(ATMOSPHERES)('an alarm state is the same when reading and limits are both converted (%i Pa)', (atm) => {
+    const limits = { alarm_ll: 0.2, alarm_l: 1, alarm_h: 6, alarm_hh: 9 };
+    for (const [from, to] of [['gauge', 'absolute'], ['absolute', 'gauge']]) {
+      const converted = Object.fromEntries(LIMIT_KEYS.map((k) => [k, convertBasis(limits[k], from, to, atm)]));
+      for (const reading of [-1, 0.1, 0.5, 3, 6, 7, 9, 12]) {
+        expect(alarmState(convertBasis(reading, from, to, atm), converted)).toBe(alarmState(reading, limits));
+      }
+    }
+  });
+
+  it.each(ATMOSPHERES)('setInstrumentBasis pins the basis and converts only the set limits (%i Pa)', (atm) => {
+    const shift = atm / 1e5;
+    const data = { variable: 'P', pressure_basis: 'gauge', alarm_ll: null, alarm_l: 1, alarm_h: 6, alarm_hh: null };
+    expect(setInstrumentBasis(data, 'absolute', atm)).toEqual({
+      pressure_basis: 'absolute', pressure_basis_explicit: true,
+      alarm_ll: null, alarm_l: expect.closeTo(1 + shift, 9), alarm_h: expect.closeTo(6 + shift, 9), alarm_hh: null,
+    });
+    const back = setInstrumentBasis({ ...data, pressure_basis: 'absolute', alarm_l: 1 + shift, alarm_h: 6 + shift }, 'gauge', atm);
+    expect(back).toMatchObject({ pressure_basis: 'gauge', pressure_basis_explicit: true, alarm_ll: null, alarm_hh: null });
+    expect(back.alarm_l).toBeCloseTo(1, 9);
+    expect(back.alarm_h).toBeCloseTo(6, 9);
+  });
+
+  it('setInstrumentBasis keeps the limits when the basis does not change and defaults the stored basis to gauge', () => {
+    const limits = { alarm_ll: 0.5, alarm_l: 1, alarm_h: 6, alarm_hh: 9 };
+    expect(setInstrumentBasis({ pressure_basis: 'absolute', ...limits }, 'absolute', 95000))
+      .toEqual({ pressure_basis: 'absolute', pressure_basis_explicit: true, ...limits });
+    expect(setInstrumentBasis({ ...limits }, 'gauge', 95000))
+      .toEqual({ pressure_basis: 'gauge', pressure_basis_explicit: true, ...limits });
+    expect(setInstrumentBasis({ alarm_h: 6 }, 'absolute', 95000).alarm_h).toBeCloseTo(6.95, 9);
+  });
+
+  it('a new instrument follows the global basis instead of pinning one', () => {
+    expect(defaultInstrumentData('P', [], 'absolute').pressure_basis_explicit).not.toBe(true);
+    expect(defaultInstrumentData('P', [], 'gauge').pressure_basis_explicit).not.toBe(true);
   });
 });

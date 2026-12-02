@@ -50,7 +50,7 @@ export const GUIDE_SECTIONS = [
     title: '6. Measurement taps and instruments',
     items: [
       <>A {b('Tap')} marks a point in a line without pressure drop; its yellow pin is a measuring location, like the pin on any component port. Right-click a pipe and choose {b('Insert tap')} to split it in two.</>,
-      <>An {b('Instrument')} bubble shows one variable (pressure, ΔP, flow, temperature, velocity or viscosity) read at a pin. Drag a signal line from a pin to the bubble, or right-click a tap or pin and choose {b('Add instrument')}. A ΔP instrument needs both its (+) and (−) inputs.</>,
+      <>An {b('Instrument')} bubble shows one variable (pressure, ΔP, flow, temperature, velocity or viscosity) read at a pin. Drag a signal line from a pin to the bubble, or right-click a tap or pin and choose {b('Add instrument')}. A ΔP instrument needs both its (+) and (−) inputs. A pressure instrument follows the global gauge/absolute setting unless you set its basis, and its limits keep their meaning when the basis changes.</>,
       <>Alarm limits LL, L, H and HH are set per instrument and apply to every case; the value badge turns orange (H, L) or red (HH, LL). Alarms are indication only: they never act on the model.</>,
       <>The {b('Measurements')} tab in the data list shows every instrument with editable limits and its reading per case, so you can see which case trips an alarm. Use {b('Solve all cases')} to fill all columns.</>,
     ],

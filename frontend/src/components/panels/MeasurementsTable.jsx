@@ -6,11 +6,12 @@ import { caseHeaderProps } from '../../utils/caseHeaderProps';
 import { getCaseTelemetrySet } from '../../utils/case_resolver';
 import { isCaseResultStale } from '../../utils/resultHash';
 import {
-  INSTRUMENT_VARIABLES, ALARM_KEYS, instrumentInput, describeInstrumentInput, instrumentUnit,
+  INSTRUMENT_VARIABLES, ALARM_KEYS, instrumentInput, describeInstrumentInput, instrumentUnit, effectiveBasis, convertBasis,
   readInstrument, alarmState, formatReading, limitToDisplay, limitFromDisplay, limitOrderError,
 } from '../../utils/instrumentReadings';
 
 const ALARM_LABELS = { alarm_ll: 'LL', alarm_l: 'L', alarm_h: 'H', alarm_hh: 'HH' };
+const storedBasisOf = (data) => (data?.pressure_basis === 'absolute' ? 'absolute' : 'gauge');
 const isTrip = (key) => key === 'alarm_ll' || key === 'alarm_hh';
 
 // Alarm state as text first; the colour only backs it up
@@ -41,7 +42,7 @@ export default function MeasurementsTable({
   nodes = [], edges = [], cases = [], activeCaseId, onSelectCase, onSelectNode, onUpdateNode,
   caseInputHashes = {}, telemetryMode = 'mitigated', globalSettings, isImperial,
 }) {
-  const { flowUnit } = useUnits();
+  const { flowUnit, pressureBasis, atmosphericPa } = useUnits();
   const [drafts, setDrafts] = useState({});
   const instruments = useMemo(() => nodes.filter((n) => n.type === 'instrument'), [nodes]);
 
@@ -69,12 +70,20 @@ export default function MeasurementsTable({
     );
   }
 
+  const caseAtm = {};
+  cases.forEach((c) => {
+    const a = c.overrides?.global_settings?.atmospheric_pressure ?? globalSettings?.atmospheric_pressure;
+    if (a !== undefined && a !== null) caseAtm[c.id || c.case_id] = a;
+  });
+
   const draftKey = (id, key) => `${id}:${key}`;
 
   const commitLimit = (inst, key) => {
     const dk = draftKey(inst.id, key);
     if (!Object.prototype.hasOwnProperty.call(drafts, dk)) return;
-    const value = limitFromDisplay(inst.data?.variable || 'P', drafts[dk], isImperial, flowUnit);
+    const shownBasis = effectiveBasis(inst.data, pressureBasis);
+    let value = limitFromDisplay(inst.data?.variable || 'P', drafts[dk], isImperial, flowUnit);
+    if ((inst.data?.variable || 'P') === 'P') value = convertBasis(value, shownBasis, storedBasisOf(inst.data), atmosphericPa);
     setDrafts((prev) => { const next = { ...prev }; delete next[dk]; return next; });
     const error = limitOrderError({ ...inst.data, [key]: value });
     if (error) {
@@ -124,7 +133,8 @@ export default function MeasurementsTable({
         {instruments.map((inst, idx) => {
           const data = inst.data || {};
           const variable = data.variable || 'P';
-          const unit = instrumentUnit(variable, data.pressure_basis, isImperial, flowUnit);
+          const basis = effectiveBasis(data, pressureBasis);
+          const unit = instrumentUnit(variable, basis, isImperial, flowUnit);
           const tag = data.label || inst.id;
           const location = locationText(inst, nodes, edges);
           return (
@@ -150,7 +160,7 @@ export default function MeasurementsTable({
                       type="number" step="any" placeholder="off"
                       aria-label={`${ALARM_LABELS[key]} limit of ${tag} [${unit}]`}
                       className="form-input" style={{ width: '68px' }}
-                      value={drafts[dk] !== undefined ? drafts[dk] : limitToDisplay(variable, data[key], isImperial, flowUnit)}
+                      value={drafts[dk] !== undefined ? drafts[dk] : limitToDisplay(variable, variable === 'P' ? convertBasis(data[key], storedBasisOf(data), basis, atmosphericPa) : data[key], isImperial, flowUnit)}
                       onChange={(e) => setDrafts((prev) => ({ ...prev, [dk]: e.target.value }))}
                       onBlur={() => commitLimit(inst, key)}
                       onKeyDown={(e) => {
@@ -164,7 +174,10 @@ export default function MeasurementsTable({
               {cases.map((c) => {
                 const caseId = c.id || c.case_id;
                 const reading = readings[caseId]?.[inst.id] || { value: null, state: null };
-                const { text, unit: shownUnit } = formatReading(variable, reading.value, data.pressure_basis, isImperial, flowUnit);
+                const { text, unit: shownUnit } = formatReading(
+                  variable,
+                  variable === 'P' ? convertBasis(reading.value, storedBasisOf(data), basis, caseAtm[caseId] ?? atmosphericPa) : reading.value,
+                  basis, isImperial, flowUnit);
                 const s = STATE_STYLE[reading.state];
                 return (
                   <td key={caseId} style={{ ...td, background: caseId === activeCaseId ? ACTIVE_BG : 'inherit', borderLeft: '1px solid var(--color-border)', fontFamily: 'var(--font-mono)' }}>

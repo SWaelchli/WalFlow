@@ -623,7 +623,7 @@ describe('changing a forced state in the relief matrix', () => {
 describe('Measurements tab', () => {
   const instNodes = (data = {}) => [
     { id: 'mp', type: 'measure_point', position: { x: 0, y: 0 }, data: { label: 'TAP-1' } },
-    { id: 'i', type: 'instrument', position: { x: 0, y: 80 }, data: { label: 'PIT 1', variable: 'P', pressure_basis: 'gauge', alarm_h: 2, ...data } },
+    { id: 'i', type: 'instrument', position: { x: 0, y: 80 }, data: { label: 'PIT 1', variable: 'P', pressure_basis: 'gauge', pressure_basis_explicit: true, alarm_h: 2, ...data } },
   ];
   const signal = [{ id: 's', source: 'mp', sourceHandle: 'signal-inlet-0', target: 'i', targetHandle: 'signal-in', data: { type: 'SIGNAL' } }];
   const solvedCase = (id, name, barg, extra = {}) => ({

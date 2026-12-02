@@ -3,7 +3,7 @@ import { Handle, Position, useUpdateNodeInternals } from '@xyflow/react';
 import { useUnits } from '../context/UnitContext';
 import { getRotatedPosition, RotateButton } from '../components/canvas/NodeRotationHandle';
 import NodeReadout from './NodeReadout';
-import { instrumentLetters, formatReading } from '../utils/instrumentReadings';
+import { instrumentLetters, formatReading, effectiveBasis, convertBasis } from '../utils/instrumentReadings';
 
 const D = 42; // bubble height, and its width for a short tag; a longer tag only makes it wider
 
@@ -47,14 +47,17 @@ const loopNumber = (tag, letters) => {
  * Rotating moves the pins round the bubble; the text stays upright.
  */
 export default function InstrumentNode({ id, data, selected }) {
-  const { isImperial, flowUnit } = useUnits();
+  const { isImperial, flowUnit, pressureBasis, atmosphericPa } = useUnits();
   const updateNodeInternals = useUpdateNodeInternals();
   const rotation = data.rotation || 0;
   const variable = data.variable || 'P';
   const letters = instrumentLetters(variable);
   const isDp = variable === 'dP';
   const state = data.reading?.state || null;
-  const { text, unit } = formatReading(variable, data.reading?.value ?? null, data.pressure_basis, isImperial, flowUnit);
+  const basis = effectiveBasis(data, pressureBasis);
+  const stored = data.reading?.value ?? null;
+  const shownValue = variable === 'P' ? convertBasis(stored, data.pressure_basis === 'absolute' ? 'absolute' : 'gauge', basis, atmosphericPa) : stored;
+  const { text, unit } = formatReading(variable, shownValue, basis, isImperial, flowUnit);
   const tag = data.label || letters;
 
   const inPos = getRotatedPosition(Position.Left, rotation);

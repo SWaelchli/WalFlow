@@ -28,7 +28,6 @@ The only place that holds the status.
 | U-10 | Medium | Open | The out-of-range temperature warning lists the same component twice, starts lower-case, and names neither the fluid nor its valid range. | To decide: de-duplicate the names; text "Temperature outside the valid range of <fluid> (<min> to <max> °C) at: …". | fe, test | 1 | UX audit 2026-12-02 |
 | U-11 | Medium | Open | Pipe length validation toasts use the internal key "length_m"; 1e9 m is accepted with no warning and the table Length cell shows it truncated as "1000". | To decide: use the visible field label in messages, warn above a plausibility limit, show the full value in the table. | fe, test | 1 | UX audit 2026-12-02 |
 | U-17 | Low | Review | The palette "Control Valve" is a fixed-opening throttle; the pressure-controlling valve (PCV) is "Pressure Regulator", and the palette does not say so. | To decide: palette subtitles "fixed opening (manual)" and "PCV, holds a set pressure". | fe | 1 | UX audit 2026-12-02 |
-| U-18 | Medium | Fixed | A pressure instrument keeps the gauge/absolute basis it had when created: its value and alarm limits (e.g. "Alarm limits [bar(a)]") stay absolute after the global setting changes to bar(g) or psig. | Decided: follow the global basis unless the basis was set explicitly on the instrument; convert stored limits when the basis changes. | fe, test | 1 | UX audit 2026-12-02 |
 | U-04 | High | Open | A pump at its discharge-pressure limit (internal relief) shows an alert only in its own Results tab; the run banner and Details list omit it. | To decide: add the pump discharge-limit alert to the run warnings, with a Show button. | fe, test | 2 | UX audit 2026-12-02 |
 | U-05 | Medium | Review | The Cases matrix has no per-case fluid temperature and no control valve or regulator opening, so cases cannot be compared without switching. | To decide: add a supply temperature row and one opening row per control valve or regulator. | fe | 2 | UX audit 2026-12-02 |
 | U-06 | Medium | Review | Fluid viscosity (and density) at the operating temperature is not shown anywhere, so a hand check of ΔP against viscosity cannot be done in the app. | To decide: density and dynamic viscosity rows in the pipe Results next to Reynolds. | orch, fe | 2 | UX audit 2026-12-02 |
@@ -44,7 +43,7 @@ The only place that holds the status.
 
 | Phase | Entries | Why this order | Exit check |
 |---|---|---|---|
-| 1 | U-01, U-02, U-03, U-14, U-10, U-11, U-17, U-18 | Silent data loss and the axe gate first; the rest are small, local fixes | Undo test green; axe 0 Critical / 0 Serious on inspector + Cases; gate green |
+| 1 | U-01, U-02, U-03, U-14, U-10, U-11, U-17 | Silent data loss and the axe gate first; the rest are small, local fixes | Undo test green; axe 0 Critical / 0 Serious on inspector + Cases; gate green |
 | 2 | U-04, U-05, U-06, U-08, U-09, U-12, U-13, U-15, U-16 | Results and warnings the engineer reads to trust and compare numbers | Re-walk steps 5, 6, 8 and 9 of the systems-engineer script; gate green |
 | 3 | U-07 | Model change: needs confirmed requirements and a physics review | Physics review; reference-table rows; gate green |
 
@@ -73,4 +72,3 @@ Commit each phase only when the user asks.
 | U-15 | Failed twice from orifice port-1 to a junction port; junction to orifice worked. | React Flow connection validation in App.jsx | Scenario: Vitest on the connection check |
 | U-16 | Mass balances to 0.03 %, so within physics tolerance; a presentation question. Ask `walflow-physics-reviewer` about 130.1 vs 130 L/min first. | Flow boundary and tank telemetry | Review first |
 | U-17 |  | Palette definitions | Gate |
-| U-18 | Reported by the user after the audit; the audit first logged it wrongly as "no units". By design today: the basis is copied from the global setting at creation and then kept per instrument. Seen in the code, not yet checked in the app: switching the instrument's basis does not convert limits already entered, so they shift by about 1 bar. | [InstrumentSetup.jsx:20](frontend/src/components/panels/InstrumentSetup.jsx#L20), [instrumentReadings.js:23](frontend/src/utils/instrumentReadings.js#L23) `defaultInstrumentData` | Scenario: Vitest, limits keep their meaning when the basis changes |

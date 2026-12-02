@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { notify } from '../../utils/dialogs';
 import { useUnits } from '../../context/UnitContext';
 import {
-  INSTRUMENT_VARIABLES, ALARM_KEYS, instrumentInput, instrumentUnit, limitToDisplay, limitFromDisplay,
+  INSTRUMENT_VARIABLES, ALARM_KEYS, instrumentInput, effectiveBasis, convertBasis, setInstrumentBasis, instrumentUnit, limitToDisplay, limitFromDisplay,
   limitOrderError, retagForVariable, describeInstrumentInput as describeInput,
 } from '../../utils/instrumentReadings';
 
@@ -14,10 +14,16 @@ const fieldLabel = { fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondar
  * so they are the same in every operating case; each case's reading is judged against them.
  */
 export default function InstrumentSetup({ id, data, allNodes = [], allEdges = [], isImperial, onUpdate }) {
-  const { flowUnit } = useUnits();
+  const { flowUnit, pressureBasis, atmosphericPa } = useUnits();
   const [drafts, setDrafts] = useState({});
   const variable = data.variable || 'P';
-  const basis = data.pressure_basis || 'gauge';
+  const storedBasis = data.pressure_basis === 'absolute' ? 'absolute' : 'gauge';
+  const basis = effectiveBasis(data, pressureBasis);
+  const pinned = data.pressure_basis_explicit === true;
+  const isP = variable === 'P';
+  // Limits are stored in the stored basis; shown and typed in the effective one
+  const toShown = (v) => (isP ? convertBasis(v, storedBasis, basis, atmosphericPa) : v);
+  const toStored = (v) => (isP ? convertBasis(v, basis, storedBasis, atmosphericPa) : v);
   const unit = instrumentUnit(variable, basis, isImperial, flowUnit);
   const isDp = variable === 'dP';
 
@@ -38,7 +44,7 @@ export default function InstrumentSetup({ id, data, allNodes = [], allEdges = []
 
   const commitLimit = (key) => {
     if (!Object.prototype.hasOwnProperty.call(drafts, key)) return;
-    const value = limitFromDisplay(variable, drafts[key], isImperial, flowUnit);
+    const value = toStored(limitFromDisplay(variable, drafts[key], isImperial, flowUnit));
     setDrafts(prev => { const next = { ...prev }; delete next[key]; return next; });
     const error = limitOrderError({ ...data, [key]: value });
     if (error) {
@@ -76,12 +82,21 @@ export default function InstrumentSetup({ id, data, allNodes = [], allEdges = []
         <div>
           <span style={fieldLabel}>Pressure basis</span>
           <div role="group" aria-label="Pressure basis" style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
-            <button type="button" aria-pressed={basis === 'gauge'} style={segment(basis === 'gauge')} onClick={() => onUpdate(id, { pressure_basis: 'gauge' })}>
+            <button type="button" aria-pressed={basis === 'gauge'} style={segment(basis === 'gauge')} onClick={() => onUpdate(id, setInstrumentBasis(data, 'gauge', atmosphericPa))}>
               Gauge
             </button>
-            <button type="button" aria-pressed={basis === 'absolute'} style={segment(basis === 'absolute')} onClick={() => onUpdate(id, { pressure_basis: 'absolute' })}>
+            <button type="button" aria-pressed={basis === 'absolute'} style={segment(basis === 'absolute')} onClick={() => onUpdate(id, setInstrumentBasis(data, 'absolute', atmosphericPa))}>
               Absolute
             </button>
+          </div>
+          <div style={{ ...fieldLabel, marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span>{pinned ? 'Set on this instrument' : 'Follows the global setting'}</span>
+            {pinned && (
+              <button type="button" style={{ fontSize: 'var(--fs-xs)', background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--color-primary-text)', textDecoration: 'underline' }}
+                onClick={() => onUpdate(id, { pressure_basis_explicit: false })}>
+                Follow global
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -113,7 +128,7 @@ export default function InstrumentSetup({ id, data, allNodes = [], allEdges = []
                 id={`${key}-${id}`}
                 type="number" step="any" placeholder="off"
                 className="form-input" style={{ width: '100%' }}
-                value={drafts[key] !== undefined ? drafts[key] : limitToDisplay(variable, data[key], isImperial, flowUnit)}
+                value={drafts[key] !== undefined ? drafts[key] : limitToDisplay(variable, toShown(data[key]), isImperial, flowUnit)}
                 onChange={(e) => setDrafts(prev => ({ ...prev, [key]: e.target.value }))}
                 onBlur={() => commitLimit(key)}
               />
