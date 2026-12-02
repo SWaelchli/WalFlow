@@ -68,22 +68,22 @@ export default function ReducerNode({ id, data, selected }) {
         {isEccentric ? (
           // Eccentric Flat-on-Top trapezoid
           isReducing ? (
-            <polygon points="10,10 44,10 44,28 10,36" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-dark)'} strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="10,10 44,10 44,28 10,36" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-ink)'} strokeWidth="2.2" strokeLinejoin="round" />
           ) : (
-            <polygon points="10,10 44,10 44,36 10,28" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-dark)'} strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="10,10 44,10 44,36 10,28" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-ink)'} strokeWidth="2.2" strokeLinejoin="round" />
           )
         ) : (
           // Concentric symmetrical trapezoid
           isReducing ? (
-            <polygon points="10,8 44,14 44,30 10,36" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-dark)'} strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="10,8 44,14 44,30 10,36" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-ink)'} strokeWidth="2.2" strokeLinejoin="round" />
           ) : (
-            <polygon points="10,14 44,8 44,36 10,30" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-dark)'} strokeWidth="2.2" strokeLinejoin="round" />
+            <polygon points="10,14 44,8 44,36 10,30" fill="var(--color-surface)" stroke={hasMismatch ? 'var(--color-warning-text)' : 'var(--color-brand-ink)'} strokeWidth="2.2" strokeLinejoin="round" />
           )
         )}
 
         {/* Port connecting pipe stubs */}
-        <line x1="2" y1="22" x2="10" y2="22" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <line x1="44" y1="22" x2="52" y2="22" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <line x1="2" y1="22" x2="10" y2="22" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <line x1="44" y1="22" x2="52" y2="22" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
         
         {/* Centerline */}
         <line x1="10" y1="22" x2="44" y2="22" stroke="var(--color-text-muted)" strokeWidth="1" strokeDasharray="2,2" />

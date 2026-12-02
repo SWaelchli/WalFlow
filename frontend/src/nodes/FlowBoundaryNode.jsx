@@ -59,7 +59,7 @@ export default function FlowBoundaryNode({ id, data, selected }) {
         <circle
           cx="30" cy="30" r="20"
           fill="var(--color-surface)"
-          stroke="var(--color-brand-dark)"
+          stroke="var(--color-brand-ink)"
           strokeWidth="2.5"
         />
 
@@ -67,7 +67,7 @@ export default function FlowBoundaryNode({ id, data, selected }) {
         <path
           d={flowBoundaryGlyphPath(isDraw)}
           fill="none"
-          stroke="var(--color-brand-dark)"
+          stroke="var(--color-brand-ink)"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"

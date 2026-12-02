@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Sankey, ResponsiveContainer, Tooltip, Layer, Rectangle } from 'recharts';
 import { useUnits } from '../../context/UnitContext';
 import { ResultSection, ResultTable, ResultRow, ResultCallout, ResultChart, ResultMeter } from './ResultBlocks';
+import { CHART_TOOLTIP } from './chartProps';
 
 /**
  * Custom Node component - Clean bars only (no labels)
@@ -15,7 +16,7 @@ const SimpleNode = (props) => {
         y={y}
         width={width}
         height={height}
-        fill="var(--color-brand-dark)"
+        fill="var(--color-brand-ink)"
         radius={[2, 2, 2, 2]}
       />
     </Layer>
@@ -182,7 +183,7 @@ export default function JunctionDetails({ node, allNodes, allEdges }) {
             >
               <Tooltip
                 formatter={(value) => [`${formatFlow(value / flowMultiplier)} ${labels.flow}`, 'Flow']}
-                contentStyle={{ fontSize: 'var(--fs-xs)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)' }}
+                {...CHART_TOOLTIP}
               />
             </Sankey>
           </ResponsiveContainer>

@@ -37,6 +37,7 @@ regenerate it with `--persist`.
   --color-brand-darker: #263839;
   --color-brand-darkest: #1A2829;
   --color-brand-light: #4A6768;
+  --color-brand-ink: #395253; /* brand teal as text, icon, pipe and symbol line on surfaces (brand-dark is a fill) */
 
   /* Surfaces & Backgrounds */
   --color-bg-canvas: #F0F4F4;
@@ -52,8 +53,8 @@ regenerate it with `--persist`.
 
   /* Text & Labels */
   --color-text-primary: #1C2B2C;
-  --color-text-secondary: #587071;
-  --color-text-muted: #849A9B;
+  --color-text-secondary: #405758; /* 7.7:1 on white, a clear step above muted (as in the dark theme) */
+  --color-text-muted: #5C7374; /* 5.0:1 on white, 4.5:1 on the canvas and panel backgrounds */
   --color-text-inverse: #FFFFFF;
 
   /* Semantic Alerts */
@@ -80,6 +81,8 @@ regenerate it with `--persist`.
   --color-inlet: #0284C7;
   --color-outlet: #E11D48;
   --color-port-neutral: #587071; /* junction, orifice, filter ports: 5.3:1 on white */
+  --color-canvas-grid: #B8C9C8;  /* canvas background dots */
+  --color-backdrop: rgba(26, 40, 41, 0.45); /* scrim behind modals and dialogs */
 
   /* Spacing Scale (Compact Density) */
   --space-xs: 2px;
@@ -144,6 +147,74 @@ regenerate it with `--persist`.
   --z-modal: 2000;
   --z-dialog: 2500;            /* confirm and name dialogs, which can open over a modal */
   --z-toast: 3000;
+}
+```
+
+### Dark Theme
+
+The Theme setting (Settings pane > Global: Light, Dark or System, default Light) sets `data-theme="dark"` or
+`"light"` on `<html>`; System follows the operating system and switches live. Only colour tokens change, so every
+component that uses tokens is themed for free; a hex or rgb colour in a component breaks dark mode and is not
+allowed. Kept from the light theme: `--color-primary` (orange), the `--color-brand-dark*` fills with
+`--color-text-inverse` on them, and `--color-border-active`. Use `--color-brand-ink`, never `--color-brand-dark`,
+for teal text, icons, pipes and symbol lines. The canvas follows the theme (React Flow `colorMode`, canvas dots
+from `--color-canvas-grid`). Text tokens keep at least 4.5:1 on `--color-surface` in both themes. The menu bar
+logo has a dark variant (`assets/Logo_WalFlow_Dark.svg`): the same artwork with the teal set to the dark
+`--color-brand-ink` (#9CC3C4) and the orange unchanged; any other place that shows the logo uses it in dark mode too.
+
+```css
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-primary-hover: #FB9A33;
+  --color-primary-active: #E07600;
+  --color-primary-text: #FDA448; /* orange as text: 8.3:1 on surface */
+  --color-primary-tint: rgba(250, 133, 7, 0.16);
+  --color-primary-glow: rgba(250, 133, 7, 0.40);
+  --color-signal: #8FA6A7;
+
+  --color-brand-ink: #9CC3C4; /* 8.9:1 on surface */
+
+  --color-bg-canvas: #0F1A1B;
+  --color-surface: #172324;
+  --color-surface-hover: #1E2C2D;
+  --color-surface-muted: #1B2829;
+  --color-surface-dark: #0B1415;
+
+  --color-border: #2C3D3E;
+  --color-border-hover: #3E5455;
+
+  --color-text-primary: #E3ECEC;  /* 13.6:1 on surface */
+  --color-text-secondary: #A3B7B8; /* 8.0:1 on surface */
+  --color-text-muted: #80979A;     /* 5.2:1 on surface, 4.7:1 on surface-hover */
+
+  --color-success: #34D399;
+  --color-success-text: #6EE7B7;
+  --color-success-tint: rgba(16, 185, 129, 0.14);
+  --color-success-border: rgba(16, 185, 129, 0.35);
+  --color-warning: #FBBF24;
+  --color-warning-text: #FCD34D;
+  --color-warning-text-strong: #FDE68A;
+  --color-warning-bg: rgba(245, 158, 11, 0.14);
+  --color-warning-border: rgba(245, 158, 11, 0.38);
+  --color-danger: #F87171;
+  --color-danger-text: #FCA5A5;
+  --color-danger-tint: rgba(239, 68, 68, 0.14);
+  --color-danger-border: rgba(239, 68, 68, 0.35);
+  --color-info: #38BDF8;
+  --color-info-text: #7DD3FC;
+  --color-info-tint: rgba(2, 132, 199, 0.16);
+  --color-info-border: rgba(56, 189, 248, 0.35);
+  --color-inlet: #38BDF8;
+  --color-outlet: #FB7185;
+  --color-port-neutral: #8FA6A7;
+  --color-canvas-grid: #33484A;
+  --color-backdrop: rgba(0, 0, 0, 0.6);
+
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.45), 0 2px 4px -2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+  --shadow-xl: 0 20px 35px -5px rgba(0, 0, 0, 0.6);
 }
 ```
 
@@ -432,7 +503,7 @@ regenerate it with `--persist`.
 /* Activity rail: icon buttons with a visible active marker */
 .shell-rail            { width: var(--shell-rail-w); background: var(--color-surface-muted); border-right: 1px solid var(--color-border); }
 .rail-button           { width: 40px; height: 40px; border-radius: var(--radius-sm); color: var(--color-text-secondary); }
-.rail-button[aria-pressed="true"] { color: var(--color-brand-dark); box-shadow: inset 2px 0 0 var(--color-primary); background: var(--color-surface); }
+.rail-button[aria-pressed="true"] { color: var(--color-brand-ink); box-shadow: inset 2px 0 0 var(--color-primary); background: var(--color-surface); }
 
 /* Status bar: quiet, one line, small text; items are buttons when they open a flyout */
 .shell-statusbar { height: var(--shell-statusbar-h); background: var(--color-surface-muted); border-top: 1px solid var(--color-border); font-size: var(--fs-xs); color: var(--color-text-secondary); gap: var(--space-xl); padding: 0 var(--space-lg); }
@@ -453,7 +524,7 @@ themselves.
 ```css
 .node-readout        { font-family: var(--font-sans); text-align: center; line-height: 1.1; }
 .node-readout-name   { font-size: var(--fs-canvas-meta); font-weight: 700; color: var(--color-text-primary); }
-.node-readout-value  { font-size: var(--fs-canvas-value); font-weight: 600; color: var(--color-brand-dark); font-variant-numeric: tabular-nums; }
+.node-readout-value  { font-size: var(--fs-canvas-value); font-weight: 600; color: var(--color-brand-ink); font-variant-numeric: tabular-nums; }
 .node-readout-unit   { font-weight: 500; }
 .node-readout-meta   { font-size: var(--fs-canvas-meta); font-weight: 500; color: var(--color-text-secondary); }
 

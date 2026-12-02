@@ -49,14 +49,14 @@ export default function ThreeWayTCVNode({ id, data, selected }) {
       }
     >
       <svg width="60" height="60" viewBox="0 0 60 60">
-        <path d="M 10 20 L 30 35 L 10 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <path d="M 17 60 L 30 35 L 43 60 Z" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <path d="M 50 20 L 30 35 L 50 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <path d="M 10 20 L 30 35 L 10 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <path d="M 17 60 L 30 35 L 43 60 Z" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <path d="M 50 20 L 30 35 L 50 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
         
-        <circle cx="30" cy="35" r="2.5" fill="var(--color-brand-dark)" />
+        <circle cx="30" cy="35" r="2.5" fill="var(--color-brand-ink)" />
         
-        <rect x="24" y="5" width="12" height="12" fill="var(--color-surface-hover)" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-        <line x1="30" y1="17" x2="30" y2="35" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
+        <rect x="24" y="5" width="12" height="12" fill="var(--color-surface-hover)" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+        <line x1="30" y1="17" x2="30" y2="35" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
         <text x="30" y="14" textAnchor="middle" className="symbol-text-meta">T</text>
 
         <text

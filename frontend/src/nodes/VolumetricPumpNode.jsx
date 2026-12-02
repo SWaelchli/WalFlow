@@ -38,11 +38,11 @@ export default function VolumetricPumpNode({ id, data, selected }) {
       }
     >
       <svg width="60" height="60" viewBox="0 0 60 60">
-        <circle cx="30" cy="35" r="20" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <path d="M30 20 L40 35 L30 50 L20 35 Z" fill="none" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-        <line x1="30" y1="15" x2="30" y2="55" stroke="var(--color-brand-dark)" strokeWidth="1" strokeDasharray="2,2" />
-        <line x1="10" y1="35" x2="50" y2="35" stroke="var(--color-brand-dark)" strokeWidth="1" strokeDasharray="2,2" />
-        <line x1="30" y1="15" x2="60" y2="15" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <circle cx="30" cy="35" r="20" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <path d="M30 20 L40 35 L30 50 L20 35 Z" fill="none" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+        <line x1="30" y1="15" x2="30" y2="55" stroke="var(--color-brand-ink)" strokeWidth="1" strokeDasharray="2,2" />
+        <line x1="10" y1="35" x2="50" y2="35" stroke="var(--color-brand-ink)" strokeWidth="1" strokeDasharray="2,2" />
+        <line x1="30" y1="15" x2="60" y2="15" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
       </svg>
 
       <Handle 

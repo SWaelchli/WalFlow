@@ -8,7 +8,7 @@ import { useUnits } from '../context/UnitContext';
 /* eslint-disable-next-line react-refresh/only-export-components */
 export function getHeatmapColor(edgeData, heatmapMode = 'default', activeRange) {
   if (!heatmapMode || heatmapMode === 'default') {
-    return edgeData?.selected ? 'var(--color-primary)' : 'var(--color-brand-dark)';
+    return edgeData?.selected ? 'var(--color-primary)' : 'var(--color-brand-ink)';
   }
 
   const telemetry = edgeData?.telemetry || {};
@@ -129,7 +129,7 @@ export default function PipeEdge({
       <path
         d={edgePath}
         fill="none"
-        stroke="#000"
+        stroke="var(--color-surface)"
         strokeOpacity={0}
         strokeWidth={18}
         className="react-flow__edge-interaction"
@@ -140,7 +140,7 @@ export default function PipeEdge({
         <path
           d={edgePath}
           fill="none"
-          stroke="#ffffff"
+          stroke="var(--color-surface)"
           strokeWidth={2.4}
           strokeLinecap="round"
           strokeDasharray="3 13"
@@ -160,8 +160,8 @@ export default function PipeEdge({
           textAnchor="middle"
           dominantBaseline="central"
           style={{
-            fontSize: 'var(--fs-canvas-value)', fontWeight: 600, fill: 'var(--color-brand-dark)', fontVariantNumeric: 'tabular-nums',
-            stroke: '#fff', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round', pointerEvents: 'none'
+            fontSize: 'var(--fs-canvas-value)', fontWeight: 600, fill: 'var(--color-brand-ink)', fontVariantNumeric: 'tabular-nums',
+            stroke: 'var(--color-surface)', strokeWidth: 4, paintOrder: 'stroke', strokeLinejoin: 'round', pointerEvents: 'none'
           }}
         >
           {formatFlowM3s(Math.abs(flowRateM3s))} {labels.flow}

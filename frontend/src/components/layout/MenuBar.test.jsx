@@ -7,12 +7,14 @@ import { makeCommandCtx, makePageState } from '../../test/commandCtx';
 
 const auth = vi.hoisted(() => ({ value: null }));
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => auth.value }));
+const theme = vi.hoisted(() => ({ value: 'light' }));
+vi.mock('../../context/ThemeContext', () => ({ useTheme: () => ({ resolvedTheme: theme.value }) }));
 
 const signedIn = (over = {}) => ({
   currentUser: { id: 'u1', username: 'me' }, isAuthenticated: true, isAdmin: false, adminStatus: {}, logout: vi.fn(), ...over,
 });
 
-afterEach(() => { cleanup(); auth.value = null; });
+afterEach(() => { cleanup(); auth.value = null; theme.value = 'light'; });
 
 const setup = ({ user = signedIn(), ...props } = {}, ctxOver = {}) => {
   auth.value = user;
@@ -229,6 +231,16 @@ describe('MenuBar header', () => {
     const ctx = setup();
     fireEvent.click(screen.getByRole('button', { name: /^About/ }));
     expect(ctx.actions.openHelp).toHaveBeenCalledWith('about');
+  });
+
+  it.each([
+    ['light by default', 'light', 'Logo_WalFlow.svg'],
+    ['dark theme', 'dark', 'Logo_WalFlow_Dark.svg'],
+  ])('brand logo asset follows the resolved theme: %s', (_n, resolvedTheme, file) => {
+    theme.value = resolvedTheme;
+    setup();
+    const src = screen.getByRole('button', { name: /^About/ }).querySelector('img.menubar-logo').getAttribute('src');
+    expect(src.split('/').pop()).toBe(file);
   });
 
   it('brand button name contains its visible version text, with the stage only when set', () => {

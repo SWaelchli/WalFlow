@@ -110,7 +110,7 @@ const PumpDetails = memo(function PumpDetails({ node }) {
   const legendPayload = [
     { value: 'Pump Curve', type: 'plainline', color: 'var(--color-primary)' },
     ...(hasSystem ? [{ value: 'System (estimate)', type: 'plainline', color: 'var(--color-success)' }] : []),
-    ...(telemetry ? [{ value: 'Operating Point', type: 'cross', color: 'var(--color-brand-dark)' }] : []),
+    ...(telemetry ? [{ value: 'Operating Point', type: 'cross', color: 'var(--color-brand-ink)' }] : []),
   ];
 
   const hydraulicPowerKW = (currentDpPa * Math.abs(currentQ)) / 1000;
@@ -179,7 +179,7 @@ const PumpDetails = memo(function PumpDetails({ node }) {
                 label={chartAxisLabel(isHead ? `Head (${labels.length})` : labels.pressureDiff, true)} />
               <Line dataKey="pump" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} name="Pump Curve" legendType="plainline" activeDot={false} isAnimationActive={false} />
               {hasSystem && <Line dataKey="system" stroke="var(--color-success)" strokeWidth={2} dot={false} name="System (estimate)" legendType="plainline" activeDot={false} isAnimationActive={false} />}
-              {telemetry && <Scatter name="Operating Point" dataKey="p" data={opPoint} fill="var(--color-brand-dark)" isAnimationActive={false} shape="cross" legendType="cross" />}
+              {telemetry && <Scatter name="Operating Point" dataKey="p" data={opPoint} fill="var(--color-brand-ink)" isAnimationActive={false} shape="cross" legendType="cross" />}
             </ComposedChart>
           </ResponsiveContainer>
         </ResultChart>

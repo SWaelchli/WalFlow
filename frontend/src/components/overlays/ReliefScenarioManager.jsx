@@ -117,7 +117,7 @@ export default function ReliefScenarioManager({
 
       {/* Panel Header */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 'var(--fs-base)', fontWeight: 700, color: 'var(--color-brand-dark)' }}>
+        <span style={{ fontSize: 'var(--fs-base)', fontWeight: 700, color: 'var(--color-brand-ink)' }}>
           Relief scenario manager
         </span>
       </div>

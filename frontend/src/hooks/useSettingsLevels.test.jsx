@@ -6,7 +6,7 @@ import useSettingsLevels from './useSettingsLevels';
 
 vi.mock('axios', () => ({ default: { get: vi.fn(), put: vi.fn() } }));
 
-const setters = () => ({ setUnitSystem: vi.fn(), setPressureBasis: vi.fn(), setFlowUnit: vi.fn() });
+const setters = () => ({ setUnitSystem: vi.fn(), setPressureBasis: vi.fn(), setFlowUnit: vi.fn(), setTheme: vi.fn() });
 const stored = (extra) => ({ stored: true, unit_system: 'metric', solver: {}, ...extra });
 
 beforeEach(() => {
@@ -28,23 +28,24 @@ describe('display preferences of the user settings', () => {
     expect(s.setFlowUnit).toHaveBeenCalledWith(flow);
   });
 
-  it('moves the local preferences to the database on the first login, with all four keys', async () => {
+  it('moves the local preferences to the database on the first login, with all five keys', async () => {
     axios.get.mockResolvedValue({ data: { stored: false } });
-    renderHook(() => useSettingsLevels({ isAuthenticated: true, unitSystem: 'imperial', pressureBasis: 'gauge', flowUnit: 'm3h', ...setters() }));
+    renderHook(() => useSettingsLevels({ isAuthenticated: true, unitSystem: 'imperial', pressureBasis: 'gauge', flowUnit: 'm3h', theme: 'dark', ...setters() }));
     await waitFor(() => expect(axios.put).toHaveBeenCalled());
-    expect(Object.keys(axios.put.mock.calls[0][1]).sort()).toEqual(['flow_unit', 'pressure_basis', 'solver', 'unit_system']);
-    expect(axios.put.mock.calls[0][1]).toMatchObject({ unit_system: 'imperial', pressure_basis: 'gauge', flow_unit: 'm3h' });
+    expect(Object.keys(axios.put.mock.calls[0][1]).sort()).toEqual(['flow_unit', 'pressure_basis', 'solver', 'theme', 'unit_system']);
+    expect(axios.put.mock.calls[0][1]).toMatchObject({ unit_system: 'imperial', pressure_basis: 'gauge', flow_unit: 'm3h', theme: 'dark' });
   });
 
   it.each([
-    ['pressureBasis', 'gauge', { pressure_basis: 'gauge', flow_unit: 'lmin' }],
-    ['flowUnit', 'm3h', { pressure_basis: 'absolute', flow_unit: 'm3h' }],
+    ['pressureBasis', 'gauge', { pressure_basis: 'gauge', flow_unit: 'lmin', theme: 'light' }],
+    ['flowUnit', 'm3h', { pressure_basis: 'absolute', flow_unit: 'm3h', theme: 'light' }],
+    ['theme', 'dark', { pressure_basis: 'absolute', flow_unit: 'lmin', theme: 'dark' }],
   ])('sends a PUT with the new value when %s changes', async (prop, value, expected) => {
-    axios.get.mockResolvedValue({ data: stored({ pressure_basis: 'absolute', flow_unit: 'lmin' }) });
+    axios.get.mockResolvedValue({ data: stored({ pressure_basis: 'absolute', flow_unit: 'lmin', theme: 'light' }) });
     const s = setters();
-    const base = { isAuthenticated: true, unitSystem: 'metric', pressureBasis: 'absolute', flowUnit: 'lmin', ...s };
+    const base = { isAuthenticated: true, unitSystem: 'metric', pressureBasis: 'absolute', flowUnit: 'lmin', theme: 'light', ...s };
     const { rerender } = renderHook((p) => useSettingsLevels(p), { initialProps: base });
-    await waitFor(() => expect(s.setFlowUnit).toHaveBeenCalled());
+    await waitFor(() => expect(s.setTheme).toHaveBeenCalled());
     await act(async () => { await Promise.resolve(); });
     rerender({ ...base, [prop]: value });
     await waitFor(() => expect(axios.put).toHaveBeenCalledTimes(1));
@@ -63,6 +64,25 @@ describe('display preferences of the user settings', () => {
     });
     await waitFor(() => expect(result.current).toEqual({ pressureBasis: 'gauge', flowUnit: 'm3h' }));
     await act(async () => { await Promise.resolve(); });
+    expect(axios.put).not.toHaveBeenCalled();
+  });
+});
+
+describe('theme of the user settings', () => {
+  it('applies the stored theme on login', async () => {
+    axios.get.mockResolvedValue({ data: stored({ theme: 'dark' }) });
+    const s = setters();
+    renderHook(() => useSettingsLevels({ isAuthenticated: true, unitSystem: 'metric', pressureBasis: 'absolute', flowUnit: 'lmin', theme: 'light', ...s }));
+    await waitFor(() => expect(s.setTheme).toHaveBeenCalledWith('dark'));
+  });
+
+  it('keeps the local theme when the stored settings predate it, and writes nothing back', async () => {
+    axios.get.mockResolvedValue({ data: stored({}) });
+    const s = setters();
+    renderHook(() => useSettingsLevels({ isAuthenticated: true, unitSystem: 'metric', pressureBasis: 'absolute', flowUnit: 'lmin', theme: 'dark', ...s }));
+    await waitFor(() => expect(axios.get).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    expect(s.setTheme).not.toHaveBeenCalled();
     expect(axios.put).not.toHaveBeenCalled();
   });
 });

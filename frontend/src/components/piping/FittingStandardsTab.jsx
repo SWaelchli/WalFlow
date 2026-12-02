@@ -126,7 +126,7 @@ function dimensionError(type, rows) {
 const thStyle = { padding: '8px 12px' };
 const cellStyle = { padding: '6px 8px' };
 const smallInput = (width) => ({ width, height: '28px', fontSize: 'var(--fs-sm)' });
-const fieldLabel = { display: 'block', fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-brand-dark)', marginBottom: '4px' };
+const fieldLabel = { display: 'block', fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-brand-ink)', marginBottom: '4px' };
 const toolbarBtn = { height: '32px', padding: '0 12px', fontSize: 'var(--fs-xs)', fontWeight: '700', gap: '4px' };
 
 const VALVE_COLUMNS = ['Code', 'Valve type', 'Trim', 'Flow direction'];
@@ -162,7 +162,7 @@ function ValveStyleTable({ rows, isEditing, onChange, onNumber, onRemove }) {
       if (!group) { group = { type, rows: [] }; byType.push(group); }
       group.rows.push(row);
     });
-    const factorStyle = { ...thStyle, fontWeight: '700', color: 'var(--color-brand-dark)', fontVariantNumeric: 'tabular-nums', textAlign: 'right' };
+    const factorStyle = { ...thStyle, fontWeight: '700', color: 'var(--color-brand-ink)', fontVariantNumeric: 'tabular-nums', textAlign: 'right' };
     return (
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-sm)' }}>
         {head}
@@ -170,7 +170,7 @@ function ValveStyleTable({ rows, isEditing, onChange, onNumber, onRemove }) {
           {byType.map(group => (
             <React.Fragment key={group.type}>
               <tr style={{ backgroundColor: 'var(--color-surface-muted)' }}>
-                <td colSpan={7} style={{ ...thStyle, fontWeight: '800', color: 'var(--color-brand-dark)' }}>{group.type}</td>
+                <td colSpan={7} style={{ ...thStyle, fontWeight: '800', color: 'var(--color-brand-ink)' }}>{group.type}</td>
               </tr>
               {group.rows.map(row => (
                 <tr key={row.code} style={{ borderBottom: '1px solid var(--color-border)' }}>
@@ -772,21 +772,21 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
           gap: '8px',
           padding: '10px 16px',
           borderRadius: '8px',
-          backgroundColor: toastMessage.type === 'error' ? '#FEF2F2' : '#F0FDF4',
-          border: `1px solid ${toastMessage.type === 'error' ? '#FEE2E2' : '#DCFCE7'}`,
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+          backgroundColor: toastMessage.type === 'error' ? 'var(--color-danger-tint)' : 'var(--color-success-tint)',
+          border: `1px solid ${toastMessage.type === 'error' ? 'var(--color-danger-border)' : 'var(--color-success-border)'}`,
+          boxShadow: 'var(--shadow-md)',
           maxWidth: '520px',
           animation: 'walflowFadeIn 0.2s ease-out'
         }}>
           {toastMessage.type === 'error' ? (
-            <WarningIcon size={16} color="#DC2626" />
+            <WarningIcon size={16} color="var(--color-danger-text)" />
           ) : (
-            <CheckCircleIcon size={16} color="#16A34A" />
+            <CheckCircleIcon size={16} color="var(--color-success-text)" />
           )}
           <span style={{
             fontSize: 'var(--fs-sm)',
             fontWeight: '600',
-            color: toastMessage.type === 'error' ? '#DC2626' : '#16A34A'
+            color: toastMessage.type === 'error' ? 'var(--color-danger-text)' : 'var(--color-success-text)'
           }}>
             {toastMessage.text}
           </span>
@@ -890,7 +890,7 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                     padding: '10px 12px',
                     borderRadius: '8px',
                     marginBottom: '6px',
-                    backgroundColor: isSelected ? 'rgba(250, 133, 7, 0.08)' : 'transparent',
+                    backgroundColor: isSelected ? 'var(--color-primary-tint)' : 'transparent',
                     border: isSelected ? '1px solid var(--color-primary)' : '1px solid transparent',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease'
@@ -911,8 +911,8 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                       fontWeight: '700',
                       padding: '2px 6px',
                       borderRadius: '4px',
-                      backgroundColor: item.is_builtin ? '#E2E8F0' : 'rgba(16, 185, 129, 0.15)',
-                      color: item.is_builtin ? 'var(--color-text-secondary)' : '#059669'
+                      backgroundColor: item.is_builtin ? 'var(--color-border)' : 'var(--color-success-tint)',
+                      color: item.is_builtin ? 'var(--color-text-secondary)' : 'var(--color-success-text)'
                     }}>
                       {item.is_builtin ? 'Built-in' : 'Custom'}
                     </span>
@@ -940,10 +940,10 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
             {/* Card 1: Standard Header */}
             <div style={{
               borderRadius: '12px',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: 'var(--color-surface)',
               border: isEditing ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
               padding: '20px 24px',
-              boxShadow: isEditing ? '0 0 0 3px rgba(250, 133, 7, 0.1)' : '0 1px 3px rgba(0,0,0,0.05)',
+              boxShadow: isEditing ? '0 0 0 3px var(--color-primary-tint)' : 'var(--shadow-sm)',
               transition: 'border 0.2s, box-shadow 0.2s'
             }}>
               {!isEditing && (
@@ -1051,7 +1051,7 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
               ) : (
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '6px' }}>
-                    <h2 style={{ margin: 0, fontSize: 'var(--fs-2xl)', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                    <h2 style={{ margin: 0, fontSize: 'var(--fs-2xl)', fontWeight: '800', color: 'var(--color-brand-ink)' }}>
                       {shown.name}
                     </h2>
                     <span style={{
@@ -1059,8 +1059,8 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                       fontWeight: '600',
                       padding: '3px 8px',
                       borderRadius: '6px',
-                      backgroundColor: shown.is_builtin ? '#F1F5F9' : 'rgba(16, 185, 129, 0.12)',
-                      color: shown.is_builtin ? 'var(--color-text-secondary)' : '#059669',
+                      backgroundColor: shown.is_builtin ? 'var(--color-surface-muted)' : 'var(--color-success-tint)',
+                      color: shown.is_builtin ? 'var(--color-text-secondary)' : 'var(--color-success-text)',
                       border: '1px solid var(--color-border)'
                     }}>
                       {shown.is_builtin ? 'Built-in' : 'Custom'}
@@ -1090,16 +1090,16 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
             {/* Card 2: Dimensional Table Card */}
             <div style={{
               borderRadius: '12px',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: 'var(--color-surface)',
               border: '1px solid var(--color-border)',
               padding: '20px 24px',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+              boxShadow: 'var(--shadow-sm)',
               display: 'flex',
               flexDirection: 'column',
               gap: '16px'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-                <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-ink)' }}>
                   {isValve ? `Valve styles (${dims.length})` : isReducer ? `Reducer size combinations (${dims.length})` : `Pipe dimensions & schedules (${dims.length})`}
                 </h3>
                 {isEditing && (
@@ -1176,7 +1176,7 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                               <td style={{ ...thStyle, fontWeight: '700' }}>DN{row.dn_small}</td>
                               <td style={{ ...thStyle, color: 'var(--color-text-secondary)' }}>{npsText(row.nps_small)}</td>
                               <td style={thStyle}>{units.lengthOut(row.od_small_mm)}</td>
-                              <td style={{ ...thStyle, fontWeight: '700', color: 'var(--color-brand-dark)' }}>{units.lengthOut(row.length_mm)}</td>
+                              <td style={{ ...thStyle, fontWeight: '700', color: 'var(--color-brand-ink)' }}>{units.lengthOut(row.length_mm)}</td>
                               <td style={{ ...thStyle, color: 'var(--color-text-secondary)' }}>{angle > 0 ? `${angle.toFixed(1)}°` : '—'}</td>
                             </tr>
                           );
@@ -1423,11 +1423,11 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(57, 82, 83, 0.08)',
+                  backgroundColor: 'var(--color-surface-muted)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--color-brand-dark)'
+                  color: 'var(--color-brand-ink)'
                 }}>
                   <CopyIcon size={16} />
                 </div>
@@ -1498,11 +1498,11 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(57, 82, 83, 0.08)',
+                  backgroundColor: 'var(--color-surface-muted)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--color-brand-dark)'
+                  color: 'var(--color-brand-ink)'
                 }}>
                   <PlusIcon size={16} />
                 </div>

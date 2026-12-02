@@ -3,6 +3,7 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import axios from 'axios';
 import Sidebar from './Sidebar';
 import { UnitProvider } from '../../context/UnitContext';
+import { ThemeProvider } from '../../context/ThemeContext';
 
 vi.mock('axios', () => {
   const api = { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() };
@@ -39,6 +40,23 @@ describe('Sidebar settings request', () => {
     expect(globalOnly()).toBeNull();
     rerender(sidebar({ n: 1, tab: 'global' }));
     expect(globalOnly()).toBeTruthy();
+  });
+});
+
+describe('Sidebar theme setting', () => {
+  it('the Global tab shows the Theme control and clicking Dark switches the theme', () => {
+    localStorage.clear();
+    const { rerender } = render(<ThemeProvider>{sidebar(null)}</ThemeProvider>);
+    rerender(<ThemeProvider>{sidebar({ n: 1, tab: 'global' })}</ThemeProvider>);
+    const group = screen.getByRole('group', { name: 'Theme' });
+    expect(Array.from(group.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Light', 'Dark', 'System']);
+    expect(screen.getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(screen.getByRole('button', { name: 'Dark' }).getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('walflow_theme')).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
   });
 });
 

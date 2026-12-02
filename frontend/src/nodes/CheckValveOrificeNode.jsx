@@ -46,13 +46,13 @@ export default function CheckValveOrificeNode({ id, data, selected }) {
       }
     >
       <svg width="60" height="60" viewBox="0 0 60 60">
-        <line x1="10" y1="20" x2="10" y2="50" stroke="var(--color-brand-dark)" strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="10" cy="20" r="3.5" fill="var(--color-brand-dark)" />
-        <line x1="50" y1="20" x2="50" y2="50" stroke="var(--color-brand-dark)" strokeWidth="2.5" strokeLinecap="round" />
-        <line x1="10" y1="20" x2="48" y2="46" stroke="var(--color-brand-dark)" strokeWidth="2.5" strokeLinecap="round" />
-        <polygon points="50,48 39,44 45,37" fill="var(--color-brand-dark)" stroke="var(--color-brand-dark)" strokeWidth="0.5" />
-        <circle cx="30" cy="35" r="4" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-        <circle cx="30" cy="35" r="1.5" fill="var(--color-brand-dark)" />
+        <line x1="10" y1="20" x2="10" y2="50" stroke="var(--color-brand-ink)" strokeWidth="2.5" strokeLinecap="round" />
+        <circle cx="10" cy="20" r="3.5" fill="var(--color-brand-ink)" />
+        <line x1="50" y1="20" x2="50" y2="50" stroke="var(--color-brand-ink)" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="10" y1="20" x2="48" y2="46" stroke="var(--color-brand-ink)" strokeWidth="2.5" strokeLinecap="round" />
+        <polygon points="50,48 39,44 45,37" fill="var(--color-brand-ink)" stroke="var(--color-brand-ink)" strokeWidth="0.5" />
+        <circle cx="30" cy="35" r="4" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+        <circle cx="30" cy="35" r="1.5" fill="var(--color-brand-ink)" />
       </svg>
 
       <Handle 

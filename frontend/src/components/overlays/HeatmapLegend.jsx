@@ -167,7 +167,7 @@ export default function HeatmapLegend({
 
       {/* Control Row: Title + Auto Toggle + Global Checkbox */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-        <span style={{ fontSize: 'var(--fs-base)', fontWeight: 700, color: 'var(--color-brand-dark)', whiteSpace: 'nowrap' }}>
+        <span style={{ fontSize: 'var(--fs-base)', fontWeight: 700, color: 'var(--color-brand-ink)', whiteSpace: 'nowrap' }}>
           {config.title}
         </span>
         
@@ -194,7 +194,7 @@ export default function HeatmapLegend({
           
           <label 
             title={globalAutoScale ? "Global auto-scaling considers all operating cases" : "Case-specific auto-scaling considers the active case only"}
-            style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', userSelect: 'none', color: 'var(--color-brand-dark)', fontSize: 'var(--fs-xs)', fontWeight: 600 }}
+            style={{ display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer', userSelect: 'none', color: 'var(--color-brand-ink)', fontSize: 'var(--fs-xs)', fontWeight: 600 }}
           >
             <input
               type="checkbox"
@@ -213,7 +213,7 @@ export default function HeatmapLegend({
         width: '100%',
         borderRadius: '5px',
         background: config.gradient,
-        boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.1)'
+        boxShadow: 'inset 0 1px 2px var(--color-border)'
       }} />
 
       {/* Range Footer: Auto Labels vs Manual Inputs */}

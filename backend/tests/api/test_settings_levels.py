@@ -49,6 +49,7 @@ class TestSettingsLevels(unittest.TestCase):
         self.assertEqual(r.json()["solver"]["solver_method"], "sparse_newton")
         self.assertFalse(r.json()["stored"])
         self.assertEqual((r.json()["pressure_basis"], r.json()["flow_unit"]), ("absolute", "lmin"))
+        self.assertEqual(r.json()["theme"], "light")
 
         body = {"unit_system": "imperial", "solver": {"tolerance": 1e-8, "control_iterations": 50}}
         r = self.client.put("/api/settings", json=body, headers=self.owner)
@@ -64,6 +65,9 @@ class TestSettingsLevels(unittest.TestCase):
             self.assertEqual(self.client.put("/api/settings", json=body, headers=self.owner).status_code, 200)
             got = self.client.get("/api/settings", headers=self.owner).json()
             self.assertEqual((got["pressure_basis"], got["flow_unit"]), (basis, flow))
+        for theme in ("light", "dark", "system"):
+            self.assertEqual(self.client.put("/api/settings", json={"theme": theme}, headers=self.owner).status_code, 200)
+            self.assertEqual(self.client.get("/api/settings", headers=self.owner).json()["theme"], theme)
         # A row stored before the two preferences existed falls back to the defaults
         db = SessionLocal()
         try:
@@ -72,7 +76,7 @@ class TestSettingsLevels(unittest.TestCase):
         finally:
             db.close()
         got = self.client.get("/api/settings", headers=self.owner).json()
-        self.assertEqual((got["unit_system"], got["pressure_basis"], got["flow_unit"]), ("imperial", "absolute", "lmin"))
+        self.assertEqual((got["unit_system"], got["pressure_basis"], got["flow_unit"], got["theme"]), ("imperial", "absolute", "lmin", "light"))
 
     def test_user_settings_are_per_user_and_need_login(self):
         self.client.put("/api/settings", json={"unit_system": "imperial"}, headers=self.owner)
@@ -84,7 +88,7 @@ class TestSettingsLevels(unittest.TestCase):
         for solver in ({"tolerance": 1.0}, {"inner_iterations": 0}, {"solver_method": "x"}, {"unknown": 1}):
             r = self.client.put("/api/settings", json={"solver": solver}, headers=self.owner)
             self.assertEqual(r.status_code, 422, solver)
-        for body in ({"pressure_basis": "relative"}, {"pressure_basis": "barg"}, {"flow_unit": "gpm"}, {"flow_unit": "m3s"}):
+        for body in ({"pressure_basis": "relative"}, {"pressure_basis": "barg"}, {"flow_unit": "gpm"}, {"flow_unit": "m3s"}, {"theme": "auto"}, {"theme": "Dark"}):
             r = self.client.put("/api/settings", json=body, headers=self.owner)
             self.assertEqual(r.status_code, 422, body)
 

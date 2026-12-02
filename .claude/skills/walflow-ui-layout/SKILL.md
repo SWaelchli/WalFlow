@@ -109,7 +109,10 @@ Left to right: Undo, Redo │ **Run Simulation** │ Case selector, New case │
 ### Activity rail and side pane (left)
 
 Rail items, top to bottom: **Components** (equipment palette and search), **Examples** (templates), **Drawings**
-(projects and drawings, Manage projects link), **Settings** (Drawing / Project / Global).
+(projects and drawings, Manage projects link), **Settings** (Drawing / Project / Global). The Global tab holds the
+per-user preferences: an Appearance group with Theme (Light / Dark / System, see MASTER.md "Dark Theme") at the
+top, then units and the global solver settings. Signed-out users keep the theme in localStorage `walflow_theme`, which
+`public/theme-init.js` also reads to set the theme before first paint.
 
 - One job per pane. The pane has a header (title, optional pane actions) and scrolls on its own.
 - Tabs at most two levels deep: rail item → tabs inside the pane (Settings uses this). Never a third level.

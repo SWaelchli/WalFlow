@@ -59,7 +59,7 @@ const OrificeDetails = memo(function OrificeDetails({ node }) {
 
   const legendPayload = [
     { value: 'Pressure Loss', type: 'plainline', color: 'var(--color-primary)' },
-    { value: 'Operating Point', type: 'cross', color: 'var(--color-brand-dark)' },
+    { value: 'Operating Point', type: 'cross', color: 'var(--color-brand-ink)' },
   ];
 
   return (
@@ -75,7 +75,7 @@ const OrificeDetails = memo(function OrificeDetails({ node }) {
               <YAxis type="number" domain={[0, maxY]} tick={CHART_TICK} tickCount={6} tickFormatter={formatTick} width={CHART_Y_WIDTH} allowDataOverflow
                 label={chartAxisLabel(labels.pressureDiff, true)} />
               <Line dataKey="dp" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} name="Pressure Loss" legendType="plainline" activeDot={false} isAnimationActive={false} />
-              {telemetry && <Scatter name="Operating Point" dataKey="dp" data={opPoint} fill="var(--color-brand-dark)" isAnimationActive={false} shape="cross" legendType="cross" />}
+              {telemetry && <Scatter name="Operating Point" dataKey="dp" data={opPoint} fill="var(--color-brand-ink)" isAnimationActive={false} shape="cross" legendType="cross" />}
             </ComposedChart>
           </ResponsiveContainer>
         </ResultChart>

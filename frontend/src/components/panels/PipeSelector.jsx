@@ -128,7 +128,7 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
             gap: '4px'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--color-border)', paddingBottom: '4px' }}>
-              <span style={{ fontWeight: '700', color: 'var(--color-brand-dark)' }}>
+              <span style={{ fontWeight: '700', color: 'var(--color-brand-ink)' }}>
                 {formatDnOption(currentDn, selectedClass.sizes.find(s => s.dn === currentDn)?.nps)} • {scheduleLabel(data.standardSch)}
               </span>
               <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>
@@ -145,8 +145,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
               Mat: <span style={{ color: 'var(--color-text-primary)' }}>{selectedClass.material_grade} (ε={selectedClass.roughness_mm}mm)</span>
             </div>
             <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '4px', paddingTop: '4px', borderTop: '1px dashed var(--color-border)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-              <span>Reducers: <strong style={{ color: 'var(--color-brand-dark)' }}>{classReducerCodes(selectedClass).map(reducerStandardName).join(', ')}</strong></span>
-              <span>Pipe dimensions: <strong style={{ color: 'var(--color-brand-dark)' }}>{classScheduleCodes(selectedClass).map(c => getScheduleStandardName(c, scheduleOptions)).join(', ')}</strong></span>
+              <span>Reducers: <strong style={{ color: 'var(--color-brand-ink)' }}>{classReducerCodes(selectedClass).map(reducerStandardName).join(', ')}</strong></span>
+              <span>Pipe dimensions: <strong style={{ color: 'var(--color-brand-ink)' }}>{classScheduleCodes(selectedClass).map(c => getScheduleStandardName(c, scheduleOptions)).join(', ')}</strong></span>
             </div>
           </div>
         </>
@@ -196,7 +196,7 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
                 borderRadius: '4px',
                 border: 'none',
                 backgroundColor: manualMode === 'preset' ? 'var(--color-brand-dark)' : 'transparent',
-                color: manualMode === 'preset' ? '#FFFFFF' : 'var(--color-text-secondary)',
+                color: manualMode === 'preset' ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
                 cursor: 'pointer'
               }}
             >
@@ -213,7 +213,7 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
                 borderRadius: '4px',
                 border: 'none',
                 backgroundColor: manualMode === 'free' ? 'var(--color-brand-dark)' : 'transparent',
-                color: manualMode === 'free' ? '#FFFFFF' : 'var(--color-text-secondary)',
+                color: manualMode === 'free' ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
                 cursor: 'pointer'
               }}
             >
@@ -296,7 +296,7 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
                         fontWeight: '700',
                         borderRadius: '4px',
                         border: isCurrent ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
-                        backgroundColor: isCurrent ? 'rgba(250, 133, 7, 0.12)' : 'var(--color-surface-muted)',
+                        backgroundColor: isCurrent ? 'var(--color-primary-tint)' : 'var(--color-surface-muted)',
                         color: isCurrent ? 'var(--color-primary)' : 'var(--color-text-secondary)',
                         cursor: projectRulesLoaded ? 'pointer' : 'not-allowed',
                         opacity: projectRulesLoaded ? 1 : 0.6

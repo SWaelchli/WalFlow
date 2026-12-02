@@ -92,7 +92,7 @@ function BatchStatus({ isLoading, error }) {
 function SortHeader({ label, sortKey, sortConfig, requestSort, align = 'left' }) {
   const isSorted = sortConfig.key === sortKey;
   return (
-    <th {...clickableRowProps} onClick={() => requestSort(sortKey)} style={{ padding: '8px', cursor: 'pointer', textAlign: align, userSelect: 'none', backgroundColor: isSorted ? '#e2e8f0' : 'inherit', transition: 'background 0.2s' }}>
+    <th {...clickableRowProps} onClick={() => requestSort(sortKey)} style={{ padding: '8px', cursor: 'pointer', textAlign: align, userSelect: 'none', backgroundColor: isSorted ? 'var(--color-border)' : 'inherit', transition: 'background 0.2s' }}>
       {label}{' '}
       {isSorted
         ? (sortConfig.direction === 'asc' ? <ArrowUpIcon size={11} /> : <ArrowDownIcon size={11} />)
@@ -142,9 +142,9 @@ const calculateMaxPressureBar = (telemetry) => {
 
 // Relief device result badge (status as text, colour is secondary)
 const RELIEF_BADGES = {
-  open: { color: '#B45309', bg: 'var(--color-warning-bg)', border: 'var(--color-warning-border)' },
-  overcapacity: { color: 'var(--color-danger-text)', bg: '#FEF2F2', border: '#FEE2E2' },
-  closed: { color: '#587071', bg: '#F4F7F6', border: '#D8E2E1' },
+  open: { color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)', border: 'var(--color-warning-border)' },
+  overcapacity: { color: 'var(--color-danger-text)', bg: 'var(--color-danger-tint)', border: 'var(--color-danger-border)' },
+  closed: { color: 'var(--color-text-secondary)', bg: 'var(--color-surface-muted)', border: 'var(--color-border)' },
 };
 
 const reliefBadge = (result) => {
@@ -293,8 +293,8 @@ const DataListRow = React.memo(function DataListRow({
           onUpdateEdge(item.id, { length_m: isImperial ? raw / 3.280839895 : raw });
         };
   
-        const baseBg = item.selected ? '#FFF4E5' : (idx % 2 === 0 ? '#ffffff' : '#F8FAFA');
-        const hoverBg = item.selected ? '#FFEAD1' : '#F0F4F4';
+        const baseBg = item.selected ? 'var(--color-primary-tint)' : (idx % 2 === 0 ? 'var(--color-surface)' : 'var(--color-surface-hover)');
+        const hoverBg = item.selected ? 'color-mix(in srgb, var(--color-primary) 18%, var(--color-surface))' : 'var(--color-bg-canvas)';
   
   const sizeOptionNodes = rowOptions.sizeOptionsFor(selectedClass, supportedSizes, scheduleStd);
   const classOptionNodes = rowOptions.classOptions;
@@ -311,7 +311,7 @@ const DataListRow = React.memo(function DataListRow({
             onMouseEnter={(e) => e.currentTarget.style.background = hoverBg}
             onMouseLeave={(e) => e.currentTarget.style.background = baseBg}
           >
-            <td style={{ padding: '8px', color: '#849A9B', fontSize: 'var(--fs-xs)' }} title={sortActive ? 'Clear sorting to reorder rows' : 'Drag to reorder'}>{sortActive ? "—" : <DragHandleIcon size={12} />}</td>
+            <td style={{ padding: '8px', color: 'var(--color-text-muted)', fontSize: 'var(--fs-xs)' }} title={sortActive ? 'Clear sorting to reorder rows' : 'Drag to reorder'}>{sortActive ? "—" : <DragHandleIcon size={12} />}</td>
             <td style={{ padding: '8px', color: 'var(--color-text-secondary)', fontWeight: '600' }}>{entry.displayType}</td>
             <td style={{ padding: '8px' }}>
               <input 
@@ -422,7 +422,7 @@ const DataListRow = React.memo(function DataListRow({
                   <DraftNumberInput
                     aria-label={`${rowLabel} length`}
                     step="0.1"
-                    style={{ width: '55px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', textAlign: 'right', fontWeight: '600', color: 'var(--color-brand-dark)', outline: 'none' }}
+                    style={{ width: '55px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', textAlign: 'right', fontWeight: '600', color: 'var(--color-brand-ink)', outline: 'none' }}
                     displayValue={isImperial ? ((item.data.length_m ?? 25) * 3.280839895).toFixed(1) : (item.data.length_m ?? 25)}
                     onCommit={handleLengthCommit}
                     onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
@@ -1005,7 +1005,7 @@ export default function DataList({
             ) : (
               <table style={{ width: '100%', height: 'max-content', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left', tableLayout: 'auto' }}>
                 <thead>
-                  <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-dark)', fontWeight: '700', height: '40px' }}>
+                  <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>Performance Metric</th>
                     {displayCases.map((c, colIdx) => {
                       const caseId = c.case_id || c.id;
@@ -1051,7 +1051,7 @@ export default function DataList({
                                 fontWeight: '700', 
                                 color: isActive ? 'var(--color-primary)' : 'var(--color-text-primary)', 
                                 outline: 'none', 
-                                background: '#ffffff',
+                                background: 'var(--color-surface)',
                                 transition: 'width 0.15s ease'
                               }}
                               value={caseName} 
@@ -1059,7 +1059,7 @@ export default function DataList({
                               onPointerDown={(e) => e.stopPropagation()} 
                               onMouseDown={(e) => e.stopPropagation()}
                             />
-                            {isBase && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '800', color: 'var(--color-brand-dark)' }}>(Base)</span>}
+                            {isBase && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '800', color: 'var(--color-brand-ink)' }}>(Base)</span>}
                             {!isBase && onDeleteCase && (
                               <button aria-label="Delete this operating case"
                                 onClick={async (e) => {
@@ -1073,13 +1073,13 @@ export default function DataList({
                                   if (ok) onDeleteCase(caseId);
                                 }}
                                 title="Delete this operating case"
-                                style={{ padding: '2px 6px', fontSize: 'var(--fs-xs)', borderRadius: '4px', border: '1px solid #fee2e2', background: '#fef2f2', cursor: 'pointer', color: 'var(--color-danger-text)', fontWeight: '600', whiteSpace: 'nowrap' }}
+                                style={{ padding: '2px 6px', fontSize: 'var(--fs-xs)', borderRadius: '4px', border: '1px solid var(--color-danger-border)', background: 'var(--color-danger-tint)', cursor: 'pointer', color: 'var(--color-danger-text)', fontWeight: '600', whiteSpace: 'nowrap' }}
                               >
                                 <TrashIcon size={12} style={{ color: 'var(--color-danger-text)' }} />
                               </button>
                             )}
                             {isCaseResultStale(c, caseInputHashes) && (
-                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: '#7A3E00', background: '#FFF7ED', border: '1px solid #FDE3C3', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
+                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-warning-text-strong)', background: 'var(--color-primary-tint)', border: '1px solid var(--color-warning-border)', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
                             )}
                           </div>
                         </th>
@@ -1105,7 +1105,7 @@ export default function DataList({
                     })}
                   </tr>
                   {/* Min Pressure */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: '#F8FAFA', height: '36px' }}>
+                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: 'var(--color-surface-hover)', height: '36px' }}>
                     <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>System Min Pressure [{labels.pressureAbs}]</td>
                     {displayCases.map((c, colIdx) => {
                       const baseKpis = displayCases.find(b => b.is_base)?.kpis;
@@ -1137,7 +1137,7 @@ export default function DataList({
                     })}
                   </tr>
                   {/* Total Pump Power */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: '#F8FAFA', height: '36px' }}>
+                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: 'var(--color-surface-hover)', height: '36px' }}>
                     <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>Total Pump Power [{labels.power}]</td>
                     {displayCases.map((c, colIdx) => {
                       const baseKpis = displayCases.find(b => b.is_base)?.kpis;
@@ -1162,11 +1162,11 @@ export default function DataList({
                           {!c.kpis ? (
                             <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>—</span>
                           ) : hasCav ? (
-                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-danger-text)', background: '#fef2f2', padding: '2px 8px', borderRadius: '10px', border: '1px solid #fee2e2' }}>
+                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-danger-text)', background: 'var(--color-danger-tint)', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--color-danger-border)' }}>
                               <WarningIcon size={11} style={{ marginRight: '3px', verticalAlign: '-1px' }} />Cavitation risk
                             </span>
                           ) : (
-                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: '#166534', background: '#f0fdf4', padding: '2px 8px', borderRadius: '10px', border: '1px solid #dcfce7' }}>
+                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-success-text)', background: 'var(--color-success-tint)', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--color-success-border)' }}>
                               <CheckIcon size={11} style={{ marginRight: '3px', verticalAlign: '-1px' }} />Normal
                             </span>
                           )}
@@ -1211,7 +1211,7 @@ export default function DataList({
               )}
               <table style={{ width: '100%', height: 'max-content', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left', tableLayout: 'auto' }}>
                 <thead>
-                  <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-dark)', fontWeight: '700', height: '40px' }}>
+                  <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', width: '180px', minWidth: '180px', whiteSpace: 'nowrap' }}>Relief Equipment Tag</th>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', width: '140px', minWidth: '140px', whiteSpace: 'nowrap' }}>Equipment Type</th>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', width: '120px', minWidth: '120px', whiteSpace: 'nowrap' }}>Set / Burst Rating</th>
@@ -1224,7 +1224,7 @@ export default function DataList({
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
                             <span>{c.name || c.case_name} {c.is_base ? '(Base)' : ''}</span>
                             {isCaseResultStale(c, caseInputHashes) && (
-                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: '#7A3E00', background: '#FFF7ED', border: '1px solid #FDE3C3', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
+                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-warning-text-strong)', background: 'var(--color-primary-tint)', border: '1px solid var(--color-warning-border)', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
                             )}
                           </div>
                         </th>
@@ -1242,7 +1242,7 @@ export default function DataList({
                     const ratingLabel = ratingBarg ? formatPressureGauge(Number(ratingBarg)) : 'missing';
 
                     return (
-                      <tr key={dev.id} style={{ borderBottom: '1px solid var(--color-border-hover)', background: idx % 2 === 0 ? '#FFFFFF' : '#F8FAFA', height: '36px' }}>
+                      <tr key={dev.id} style={{ borderBottom: '1px solid var(--color-border-hover)', background: idx % 2 === 0 ? 'var(--color-surface)' : 'var(--color-surface-hover)', height: '36px' }}>
                         <td {...clickableProps} 
                           onClick={() => onSelectNode && onSelectNode(dev.id)} 
                           style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-primary-text)', cursor: 'pointer', verticalAlign: 'middle' }}
@@ -1269,10 +1269,10 @@ export default function DataList({
                                   fontWeight: '700',
                                   borderRadius: '6px',
                                   border: `1px solid ${
-                                    forcedState === 'forced_closed' ? '#FEE2E2' : (forcedState === 'forced_open' ? '#FEF3C7' : 'var(--color-border)')
+                                    forcedState === 'forced_closed' ? 'var(--color-danger-border)' : (forcedState === 'forced_open' ? 'var(--color-warning-bg)' : 'var(--color-border)')
                                   }`,
-                                  background: forcedState === 'forced_closed' ? '#FEF2F2' : (forcedState === 'forced_open' ? 'var(--color-warning-bg)' : '#FFFFFF'),
-                                  color: forcedState === 'forced_closed' ? '#EF4444' : (forcedState === 'forced_open' ? 'var(--color-warning-text)' : 'var(--color-text-primary)'),
+                                  background: forcedState === 'forced_closed' ? 'var(--color-danger-tint)' : (forcedState === 'forced_open' ? 'var(--color-warning-bg)' : 'var(--color-surface)'),
+                                  color: forcedState === 'forced_closed' ? 'var(--color-danger-text)' : (forcedState === 'forced_open' ? 'var(--color-warning-text)' : 'var(--color-text-primary)'),
                                   cursor: 'pointer',
                                   outline: 'none',
                                   width: '100%'
@@ -1306,14 +1306,14 @@ export default function DataList({
                     3. Unmitigated: all relief devices held closed.
                   */}
                    {/* Relieved System Pressure */}
-                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px', background: telemetryMode === 'mitigated' ? '#ECFDF5' : '#ffffff' }}>
-                     <td colSpan={3} title="Steady-state maximum pressure with the relief devices in their final state" style={{ padding: '6px 12px', fontWeight: '700', color: '#047857', verticalAlign: 'middle' }}>
+                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px', background: telemetryMode === 'mitigated' ? 'var(--color-success-tint)' : 'var(--color-surface)' }}>
+                     <td colSpan={3} title="Steady-state maximum pressure with the relief devices in their final state" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-success-text)', verticalAlign: 'middle' }}>
                        Relieved system pressure [{labels.pressureAbs}]
                      </td>
                      {displayCases.map(c => {
                        const pRelieved = c.kpis?.relieved_pressure_bara ?? c.kpis?.max_pressure_bar ?? calculateMaxPressureBar(c.telemetry);
                        return (
-                         <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '700', color: '#047857', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
+                         <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-success-text)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
                            {pRelieved !== undefined ? caseFormatPressure(c)(pRelieved) : '—'}
                          </td>
                        );
@@ -1321,8 +1321,8 @@ export default function DataList({
                    </tr>
 
                    {/* Peak System Pressure */}
-                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px', background: telemetryMode === 'peak' ? 'var(--color-warning-bg)' : '#ffffff' }}>
-                     <td colSpan={3} title="Highest steady-state pressure at the moment a relief device reaches its set pressure (pumps and sources ramped up), or the relieved pressure if higher" style={{ padding: '6px 12px', fontWeight: '700', color: '#B45309', verticalAlign: 'middle' }}>
+                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px', background: telemetryMode === 'peak' ? 'var(--color-warning-bg)' : 'var(--color-surface)' }}>
+                     <td colSpan={3} title="Highest steady-state pressure at the moment a relief device reaches its set pressure (pumps and sources ramped up), or the relieved pressure if higher" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-warning-text)', verticalAlign: 'middle' }}>
                        Peak system pressure [{labels.pressureAbs}]
                      </td>
                      {displayCases.map(c => {
@@ -1340,7 +1340,7 @@ export default function DataList({
                        }
                        return (
                          <td key={caseId} title={title} style={{ padding: '6px 12px', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                           <div style={{ fontWeight: '700', color: '#B45309' }}>{value}</div>
+                           <div style={{ fontWeight: '700', color: 'var(--color-warning-text)' }}>{value}</div>
                            {note && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>{note}</div>}
                          </td>
                        );
@@ -1348,8 +1348,8 @@ export default function DataList({
                    </tr>
 
                    {/* Unmitigated Peak Pressure */}
-                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px', background: telemetryMode === 'unmitigated_global' ? '#FEF2F2' : '#ffffff' }}>
-                     <td colSpan={3} title="Steady-state maximum pressure with all relief devices held closed" style={{ padding: '6px 12px', fontWeight: '700', color: '#DC2626', verticalAlign: 'middle' }}>
+                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px', background: telemetryMode === 'unmitigated_global' ? 'var(--color-danger-tint)' : 'var(--color-surface)' }}>
+                     <td colSpan={3} title="Steady-state maximum pressure with all relief devices held closed" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-danger-text)', verticalAlign: 'middle' }}>
                        Unmitigated peak pressure [{labels.pressureAbs}]
                      </td>
                      {displayCases.map(c => {
@@ -1357,7 +1357,7 @@ export default function DataList({
                        const unmit = caseId === activeCaseId ? (telemetryUnmitigated || c.telemetry_unmitigated) : c.telemetry_unmitigated;
                        const pMaxUnmit = c.kpis?.unmitigated_peak_pressure_bara ?? calculateMaxPressureBar(unmit);
                        return (
-                         <td key={caseId} style={{ padding: '6px 12px', fontWeight: '700', color: '#DC2626', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
+                         <td key={caseId} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-danger-text)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
                            {pMaxUnmit !== undefined ? caseFormatPressure(c)(pMaxUnmit) : '—'}
                          </td>
                        );
@@ -1389,7 +1389,7 @@ export default function DataList({
                   </tr>
 
                   {/* Total Relief Flow */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: '#F8FAFA', height: '36px' }}>
+                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: 'var(--color-surface-hover)', height: '36px' }}>
                     <td colSpan={3} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle' }}>Total Relief Flow [{labels.flow}]</td>
                     {displayCases.map(c => {
                       const totalReliefFlow = reliefDevices.reduce((sum, dev) => {
@@ -1413,7 +1413,7 @@ export default function DataList({
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left' }}>
           <thead>
-            <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-dark)', fontWeight: '700', position: 'sticky', top: 0, zIndex: 1 }}>
+            <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', position: 'sticky', top: 0, zIndex: 1 }}>
 
               <th style={{ padding: '8px', width: '40px' }}></th>
               <SortHeader label="Type" sortKey="displayType" sortConfig={sortConfig} requestSort={requestSort} />

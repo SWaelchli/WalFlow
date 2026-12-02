@@ -37,8 +37,8 @@ export default function FilterNode({ id, data, selected }) {
       }
     >
       <svg width="60" height="40" viewBox="0 0 60 40">
-        <rect x="5" y="5" width="50" height="30" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <line x1="5" y1="35" x2="55" y2="5" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <rect x="5" y="5" width="50" height="30" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <line x1="5" y1="35" x2="55" y2="5" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
       </svg>
 
       <Handle 

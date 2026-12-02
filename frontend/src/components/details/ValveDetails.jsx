@@ -105,7 +105,7 @@ const ValveDetails = memo(function ValveDetails({ node }) {
   const headroom = flowing ? [{ q: toFlow(qOp), dp: toDp(dpOpPa) }, { q: toFlow(qFullM3s), dp: toDp(dpOpPa) }] : [];
 
   const dpLegend = [
-    { value: 'Current opening', type: 'plainline', color: 'var(--color-brand-dark)' },
+    { value: 'Current opening', type: 'plainline', color: 'var(--color-brand-ink)' },
     { value: 'Full open', type: 'plainline', color: 'var(--color-border-hover)' },
     ...(flowing ? [
       { value: 'Headroom', type: 'plainline', color: 'var(--color-text-secondary)' },
@@ -140,7 +140,7 @@ const ValveDetails = memo(function ValveDetails({ node }) {
   const opCv = flowing && cvOp != null ? [{ cv: cvOp, q: toFlow(qOp) }] : [];
 
   const cvLegend = [
-    { value: 'Flow at operating ΔP', type: 'plainline', color: 'var(--color-brand-dark)' },
+    { value: 'Flow at operating ΔP', type: 'plainline', color: 'var(--color-brand-ink)' },
     ...(opCv.length ? [{ value: 'Operating point', type: 'cross', color: opBand.mark }] : []),
     ...BANDS.map((b) => ({ value: b.label, type: 'swatch', color: 'var(--color-text-secondary)', fill: b.fill })),
   ];
@@ -174,7 +174,7 @@ const ValveDetails = memo(function ValveDetails({ node }) {
                   <YAxis type="number" domain={[0, dpMax]} tick={CHART_TICK} tickCount={6} tickFormatter={formatTick} width={CHART_Y_WIDTH} allowDataOverflow
                     label={chartAxisLabel(labels.pressureDiff, true)} />
                   <Line dataKey="full" stroke="var(--color-border-hover)" strokeWidth={1.5} dot={false} name="Full open" legendType="plainline" activeDot={false} isAnimationActive={false} />
-                  <Line dataKey="current" stroke="var(--color-brand-dark)" strokeWidth={2.5} dot={false} name="Current opening" legendType="plainline" activeDot={false} isAnimationActive={false} />
+                  <Line dataKey="current" stroke="var(--color-brand-ink)" strokeWidth={2.5} dot={false} name="Current opening" legendType="plainline" activeDot={false} isAnimationActive={false} />
                   {flowing && <Line data={headroom} dataKey="dp" stroke="var(--color-text-secondary)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} name="Headroom" legendType="plainline" activeDot={false} isAnimationActive={false} />}
                   {flowing && <Scatter name="Operating point" dataKey="dp" data={opDp} fill="var(--color-primary)" isAnimationActive={false} shape="cross" legendType="cross" />}
                 </ComposedChart>
@@ -196,7 +196,7 @@ const ValveDetails = memo(function ValveDetails({ node }) {
                   {cvLow != null && <ReferenceArea xAxisId="cv" x1={0} x2={cvLow} fill={BANDS[0].fill} fillOpacity={1} stroke="none" ifOverflow="hidden" />}
                   {cvLow != null && cvHigh != null && <ReferenceArea xAxisId="cv" x1={cvLow} x2={cvHigh} fill={BANDS[1].fill} fillOpacity={1} stroke="none" ifOverflow="hidden" />}
                   {cvHigh != null && <ReferenceArea xAxisId="cv" x1={cvHigh} x2={cvAxisMax} fill={BANDS[2].fill} fillOpacity={1} stroke="none" ifOverflow="hidden" />}
-                  <Line xAxisId="cv" dataKey="q" stroke="var(--color-brand-dark)" strokeWidth={2.5} dot={false} name="Flow at operating ΔP" legendType="plainline" activeDot={false} isAnimationActive={false} />
+                  <Line xAxisId="cv" dataKey="q" stroke="var(--color-brand-ink)" strokeWidth={2.5} dot={false} name="Flow at operating ΔP" legendType="plainline" activeDot={false} isAnimationActive={false} />
                   <Line xAxisId="opening" dataKey="q" stroke="none" dot={false} activeDot={false} legendType="none" isAnimationActive={false} tooltipType="none" />
                   {opCv.length > 0 && <Scatter xAxisId="cv" name="Operating point" dataKey="q" data={opCv} fill={opBand.mark} isAnimationActive={false} shape="cross" legendType="cross" />}
                 </ComposedChart>

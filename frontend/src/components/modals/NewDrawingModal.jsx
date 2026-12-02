@@ -117,7 +117,7 @@ const NewDrawingModal = ({ isOpen, onClose, onCreateNew }) => {
               color: 'var(--color-danger-text)',
               fontSize: 'var(--fs-sm)',
               padding: '10px 12px',
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              backgroundColor: 'var(--color-danger-tint)',
               borderRadius: '8px',
               border: '1px solid var(--color-danger)'
             }}>

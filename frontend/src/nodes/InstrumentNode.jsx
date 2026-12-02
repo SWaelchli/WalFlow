@@ -11,7 +11,7 @@ const handleStyle = {
   background: 'var(--color-warning)',
   width: '8px',
   height: '8px',
-  border: '1.5px solid var(--color-brand-dark)',
+  border: '1.5px solid var(--color-brand-ink)',
 };
 
 // Puts the 10px handle centre on the bubble outline, on whichever side the rotation moved it to
@@ -79,7 +79,7 @@ export default function InstrumentNode({ id, data, selected }) {
           position: 'relative', width: 'max-content', minWidth: D, height: D, padding: '0 12px',
           borderRadius: D / 2,
           background: 'var(--color-surface)',
-          border: '2px solid var(--color-brand-dark)',
+          border: '2px solid var(--color-brand-ink)',
           boxShadow: selected ? '0 0 0 3px var(--color-primary-glow)' : 'var(--shadow-sm)',
           display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
           lineHeight: 1.1, whiteSpace: 'nowrap', transition: 'box-shadow 0.15s ease',

@@ -437,9 +437,9 @@ export default function SetupPanel({
         ...style
       } : {
         position: 'absolute', top: heatmapActive ? '185px' : '16px', right: '16px', zIndex: 'var(--z-canvas-overlay)',
-        width: '280px', background: '#ffffff', padding: isCollapsed ? '12px 18px' : '20px',
-        borderRadius: '12px', border: '1px solid #D8E2E1',
-        boxShadow: '0 10px 25px -3px rgba(57, 82, 83, 0.15), 0 4px 6px -2px rgba(57, 82, 83, 0.05)',
+        width: '280px', background: 'var(--color-surface)', padding: isCollapsed ? '12px 18px' : '20px',
+        borderRadius: '12px', border: '1px solid var(--color-border)',
+        boxShadow: 'var(--shadow-lg)',
         boxSizing: 'border-box',
         transition: 'padding 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
         ...style
@@ -451,7 +451,7 @@ export default function SetupPanel({
           justifyContent: 'space-between', 
           alignItems: 'center', 
           marginBottom: isCollapsed ? '0px' : '16px',
-          borderBottom: isCollapsed ? 'none' : '1px solid #EBF0EF',
+          borderBottom: isCollapsed ? 'none' : '1px solid var(--color-border)',
           paddingBottom: isCollapsed ? '0px' : '12px'
         }}>
           <div {...clickableProps} 
@@ -462,7 +462,7 @@ export default function SetupPanel({
             <span style={{ 
               fontWeight: '700', 
               fontSize: 'var(--fs-base)', 
-              color: '#1C2B2C', 
+              color: 'var(--color-text-primary)', 
               letterSpacing: '-0.01em'
             }}>
               {componentLabel(type, { isEdge: !isNode })}
@@ -472,9 +472,9 @@ export default function SetupPanel({
           <button 
             onClick={handleDelete}
             style={{ 
-              background: 'rgba(239, 68, 68, 0.1)', 
+              background: 'var(--color-danger-tint)', 
               color: 'var(--color-danger-text)', 
-              border: '1px solid rgba(239, 68, 68, 0.2)', 
+              border: '1px solid var(--color-danger-border)', 
               borderRadius: '6px', 
               padding: '4px 10px', 
               fontSize: 'var(--fs-xs)', 
@@ -482,8 +482,8 @@ export default function SetupPanel({
               cursor: 'pointer',
               transition: 'all 0.2s'
             }}
-            onMouseEnter={(e) => e.currentTarget.style.background = '#ef4444'}
-            onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)'; e.currentTarget.style.color = '#ef4444'; }}
+            onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-danger)'}
+            onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--color-danger-tint)'; e.currentTarget.style.color = 'var(--color-danger-text)'; }}
           >
             Delete
           </button>
@@ -523,7 +523,7 @@ export default function SetupPanel({
 
           {/* a measurement tap always shows its pin and an instrument has none, so neither has sensing toggles */}
           {isNode && type !== 'text_bubble' && type !== 'measure_point' && type !== 'instrument' && (
-            <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '8px' }}>
+            <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '8px' }}>
               <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: 'bold' }}>Sensing nodes (yellow pin)</label>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
                 {sensingPorts.map(portId => (
@@ -534,7 +534,7 @@ export default function SetupPanel({
                     style={{
                       fontSize: 'var(--fs-xs)', padding: '4px 8px', borderRadius: '4px', cursor: 'pointer',
                       background: data.sensing?.[portId] ? 'var(--color-warning)' : 'var(--color-bg-canvas)',
-                      color: data.sensing?.[portId] ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
+                      color: data.sensing?.[portId] ? 'var(--color-surface)' : 'var(--color-text-secondary)',
                       border: '1px solid var(--color-border)'
                     }}
                   >
@@ -647,7 +647,7 @@ export default function SetupPanel({
                   onBlur={(e) => { if (e.target.value !== '' || effectiveData.head_rated_m) validateAndCommit('head_rated_m', e.target.value, true); }}
                 />
                 {!effectiveData.head_rated_m ? (
-                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: '#FEF3C7', border: '1px solid #FCD34D', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
+                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
                     <WarningIcon size={12} color="var(--color-warning-text-strong)" style={{ flexShrink: 0, marginTop: '1px' }} />
                     <span>
                       Rated head missing. Pumps are rated in head since v0.2; this pump{effectiveData.pressure_rated_bar ? ` had a rated pressure difference of ${effectiveData.pressure_rated_bar} bar` : ''}. Enter the head from the pump datasheet; the simulation will not run until then.
@@ -815,7 +815,7 @@ export default function SetupPanel({
           {isNode && type === 'flow_boundary' && (() => {
             const isDraw = effectiveData.flow_direction === 'draw';
             const telemetry = node?.data?.telemetry;
-            const alertStyle = { background: '#FEF2F2', border: '1px solid #FEE2E2', borderRadius: '4px', padding: '8px', fontSize: 'var(--fs-xs)', color: 'var(--color-danger-text)' };
+            const alertStyle = { background: 'var(--color-danger-tint)', border: '1px solid var(--color-danger-border)', borderRadius: '4px', padding: '8px', fontSize: 'var(--fs-xs)', color: 'var(--color-danger-text)' };
             const hintStyle = { fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', margin: '4px 0 0' };
             const pressureUnit = labels.pressureAbs;
             const pressureValue = (field, fallback) => (localDrafts[field] !== undefined
@@ -1153,7 +1153,7 @@ export default function SetupPanel({
                   onBlur={(e) => { if (e.target.value !== '' || effectiveData.set_pressure_barg) validateAndCommit('set_pressure_barg', e.target.value, true); }}
                 />
                 {!effectiveData.set_pressure_barg ? (
-                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: '#FEF3C7', border: '1px solid #FCD34D', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
+                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
                     <WarningIcon size={12} color="var(--color-warning-text-strong)" style={{ flexShrink: 0, marginTop: '1px' }} />
                     <span>
                       Set Pressure [{gaugeLabel}] missing. Relief devices are set in gauge pressure since v0.2; this device{effectiveData.set_pressure_bar ? ` had ${effectiveData.set_pressure_bar} bar(a)` : ''}. Enter the set pressure from the datasheet; the simulation will not run until then.
@@ -1298,7 +1298,7 @@ export default function SetupPanel({
                   onBlur={(e) => { if (e.target.value !== '' || effectiveData.burst_pressure_barg) validateAndCommit('burst_pressure_barg', e.target.value, true); }}
                 />
                 {!effectiveData.burst_pressure_barg ? (
-                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: '#FEF3C7', border: '1px solid #FCD34D', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
+                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
                     <WarningIcon size={12} color="var(--color-warning-text-strong)" style={{ flexShrink: 0, marginTop: '1px' }} />
                     <span>
                       Burst Pressure (Δp) [{labels.pressureDiff}] missing. Relief devices are set in gauge pressure since v0.2; this device{effectiveData.burst_pressure_bar ? ` had ${effectiveData.burst_pressure_bar} bar(a)` : ''}. Enter the burst pressure from the datasheet; the simulation will not run until then.
@@ -1668,7 +1668,7 @@ export default function SetupPanel({
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
                     <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Connected pipe diameter ({isImperial ? 'in' : 'mm'})</label>
                     {isTelemetryPipe && (
-                      <span style={{ fontSize: 'var(--fs-xs)', color: '#395253', background: '#EBF0EF', border: '1px solid #D8E2E1', borderRadius: '3px', padding: '1px 5px', fontWeight: '600' }}>
+                      <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-brand-ink)', background: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', borderRadius: '3px', padding: '1px 5px', fontWeight: '600' }}>
                         AUTO
                       </span>
                     )}
@@ -1677,10 +1677,10 @@ export default function SetupPanel({
                     width: '100%',
                     padding: '5px 8px',
                     borderRadius: '4px',
-                    background: '#F4F7F6',
-                    border: '1px solid #D8E2E1',
+                    background: 'var(--color-surface-muted)',
+                    border: '1px solid var(--color-border)',
                     fontSize: 'var(--fs-sm)',
-                    color: isTelemetryPipe ? '#1C2B2C' : 'var(--color-text-muted)',
+                    color: isTelemetryPipe ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
                     fontFamily: 'var(--font-mono, monospace)',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -1692,7 +1692,7 @@ export default function SetupPanel({
                       <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-muted)', fontFamily: 'inherit' }}>no pipe connected</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 'var(--fs-xs)', color: '#587071', marginTop: '3px' }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '3px' }}>
                     Auto-detected from the inlet pipe edge. Run simulation to update.
                   </div>
                 </div>
@@ -1715,7 +1715,7 @@ export default function SetupPanel({
                       padding: '5px 8px',
                       borderRadius: '4px',
                       background: 'var(--color-warning-bg)',
-                      border: '1px solid #FCD34D',
+                      border: '1px solid var(--color-warning-border)',
                       fontSize: 'var(--fs-xs)',
                       color: 'var(--color-warning-text-strong)',
                       display: 'flex',
@@ -1741,7 +1741,7 @@ export default function SetupPanel({
                     <option value="iso_5167" title="ISO 5167-2:2022 Reader-Harris/Gallagher discharge coefficient with §5.4 Formula (7) permanent pressure loss.">ISO 5167 (Reader-Harris/Gallagher)</option>
                     <option value="classic_cd" title="Legacy Reynolds-corrected discharge coefficient model.">Classic Cd (legacy)</option>
                   </select>
-                  <div style={{ fontSize: 'var(--fs-xs)', color: '#587071', marginTop: '4px', background: '#f4f7f6', padding: '6px', borderRadius: '4px', border: '1px solid #d8e2e1' }}>
+                  <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '4px', background: 'var(--color-surface-muted)', padding: '6px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
                     <span><strong>ISO 5167:</strong> Reader-Harris/Gallagher meter coefficient with ISO 5167-2 permanent pressure loss. <strong>Classic Cd:</strong> turbulent discharge coefficient with (1 − β²) loss.</span>
                   </div>
                 </div>
@@ -1763,7 +1763,7 @@ export default function SetupPanel({
                   <option value="laminar" title="Capillary/bearing clearance flow. dP scales with viscosity and flow rate.">Laminar/Linear Model</option>
                   <option value="quadratic" title="Fixed K-factor flow resistance. dP scales with density and flow squared.">Simple Quadratic Model</option>
                 </select>
-                <div style={{ fontSize: 'var(--fs-xs)', color: '#587071', marginTop: '4px', background: '#f4f7f6', padding: '6px', borderRadius: '4px', border: '1px solid #d8e2e1' }}>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '4px', background: 'var(--color-surface-muted)', padding: '6px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
                   {effectiveData.restriction_model === 'laminar' && (
                     <span><strong>Laminar Model:</strong> dP = K_lam * mu * q. Best for narrow viscous clearances, fluid film journal bearings, capillary lines, and leakage channels.</span>
                   )}

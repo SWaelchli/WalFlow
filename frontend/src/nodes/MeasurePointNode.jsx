@@ -30,8 +30,8 @@ export default function MeasurePointNode({ id, data, selected }) {
       }
     >
       <svg width="40" height="20" viewBox="0 0 40 20">
-        <line x1="0" y1="10" x2="40" y2="10" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <circle cx="20" cy="10" r="4" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2" />
+        <line x1="0" y1="10" x2="40" y2="10" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <circle cx="20" cy="10" r="4" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2" />
       </svg>
 
       <Handle

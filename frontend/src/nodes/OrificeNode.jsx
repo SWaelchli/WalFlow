@@ -33,9 +33,9 @@ export default function OrificeNode({ id, data, selected }) {
       }
     >
       <svg width="40" height="60" viewBox="0 0 40 60">
-        <line x1="20" y1="10" x2="20" y2="25" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <line x1="20" y1="35" x2="20" y2="50" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <line x1="0" y1="30" x2="40" y2="30" stroke="var(--color-brand-dark)" strokeWidth="1.5" strokeDasharray="4,4" />
+        <line x1="20" y1="10" x2="20" y2="25" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <line x1="20" y1="35" x2="20" y2="50" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <line x1="0" y1="30" x2="40" y2="30" stroke="var(--color-brand-ink)" strokeWidth="1.5" strokeDasharray="4,4" />
       </svg>
 
       <Handle 

@@ -106,7 +106,7 @@ export default function TextBubbleNode({ id, data, selected }) {
             paddingBottom: '4px',
             borderBottom: '1px dashed var(--color-border)',
             fontWeight: 600,
-            color: 'var(--color-brand-dark)',
+            color: 'var(--color-brand-ink)',
             userSelect: 'none',
             flexShrink: 0,
           }}

@@ -32,9 +32,9 @@ const AngledPin = ({ portId, offset, angle, length, rotation }) => {
           background: 'var(--color-warning)',
           width: '8px',
           height: '8px',
-          border: '1.5px solid var(--color-brand-dark)',
+          border: '1.5px solid var(--color-brand-ink)',
           pointerEvents: 'all',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
+          boxShadow: 'var(--shadow-sm)'
         }}
       />
     </div>
@@ -85,9 +85,9 @@ export const SensingPin = ({ portId, offset = { x: 0, y: 0 }, angle, length = 18
           background: 'var(--color-warning)', 
           width: '8px', 
           height: '8px',
-          border: '1.5px solid var(--color-brand-dark)',
+          border: '1.5px solid var(--color-brand-ink)',
           pointerEvents: 'all',
-          boxShadow: '0 1px 2px rgba(0,0,0,0.2)'
+          boxShadow: 'var(--shadow-sm)'
         }} 
       />
     </div>

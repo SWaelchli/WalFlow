@@ -31,9 +31,10 @@ class SolverSettings(BaseModel):
 
 
 class UserSettings(BaseModel):
-    """Global level: display unit preferences plus the always-active global solver settings."""
+    """Global level: display preferences (units, theme) plus the always-active global solver settings."""
     model_config = ConfigDict(extra="forbid")
 
+    theme: Literal["light", "dark", "system"] = "light"
     unit_system: Literal["metric", "imperial"] = "metric"
     pressure_basis: Literal["absolute", "gauge"] = "absolute"
     flow_unit: Literal["lmin", "m3h"] = "lmin"

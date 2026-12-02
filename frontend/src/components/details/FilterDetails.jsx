@@ -48,7 +48,7 @@ const FilterDetails = memo(function FilterDetails({ node }) {
     { value: 'Clean', type: 'plainline', color: 'var(--color-success)' },
     { value: 'Current', type: 'plainline', color: 'var(--color-primary)' },
     { value: 'Terminal', type: 'plainline', color: 'var(--color-danger)' },
-    { value: 'Operating Point', type: 'cross', color: 'var(--color-brand-dark)' },
+    { value: 'Operating Point', type: 'cross', color: 'var(--color-brand-ink)' },
   ];
 
   return (
@@ -66,7 +66,7 @@ const FilterDetails = memo(function FilterDetails({ node }) {
               <Line dataKey="clean" stroke="var(--color-success)" strokeWidth={1.5} dot={false} name="Clean" legendType="plainline" activeDot={false} isAnimationActive={false} />
               <Line dataKey="current" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} name="Current" legendType="plainline" activeDot={false} isAnimationActive={false} />
               <Line dataKey="terminal" stroke="var(--color-danger)" strokeWidth={1.5} dot={false} name="Terminal" legendType="plainline" activeDot={false} isAnimationActive={false} />
-              {telemetry && <Scatter name="Operating Point" dataKey="dp" data={opPoint} fill="var(--color-brand-dark)" isAnimationActive={false} shape="cross" legendType="cross" />}
+              {telemetry && <Scatter name="Operating Point" dataKey="dp" data={opPoint} fill="var(--color-brand-ink)" isAnimationActive={false} shape="cross" legendType="cross" />}
             </ComposedChart>
           </ResponsiveContainer>
         </ResultChart>

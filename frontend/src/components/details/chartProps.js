@@ -9,3 +9,10 @@ export const CHART_GRID = { strokeDasharray: '3 3', vertical: false, stroke: 'va
 export const chartAxisLabel = (value, y = false) => (y
   ? { value, angle: -90, position: 'insideLeft', offset: 0, fontSize: 'var(--fs-xs)', fill: 'var(--color-text-secondary)', style: { textAnchor: 'middle' } }
   : { value, position: 'insideBottomRight', offset: -2, fontSize: 'var(--fs-xs)', fill: 'var(--color-text-secondary)' });
+
+/** Tooltip box props: surface, text and border from tokens so the tooltip follows the theme. */
+export const CHART_TOOLTIP = {
+  contentStyle: { fontSize: 'var(--fs-xs)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)', backgroundColor: 'var(--color-surface)', color: 'var(--color-text-primary)' },
+  itemStyle: { color: 'var(--color-text-primary)' },
+  labelStyle: { color: 'var(--color-text-secondary)' },
+};

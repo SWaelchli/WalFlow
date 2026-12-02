@@ -16,7 +16,7 @@ export default function CanvasLoadingOverlay({ visible, label = 'Opening drawing
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: 'rgba(240, 244, 244, 0.72)',
+        backgroundColor: 'color-mix(in srgb, var(--color-bg-canvas) 72%, transparent)',
         backdropFilter: 'blur(2px)',
         WebkitBackdropFilter: 'blur(2px)',
         opacity: visible ? 1 : 0,

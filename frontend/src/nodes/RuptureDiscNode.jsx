@@ -47,13 +47,13 @@ export default function RuptureDiscNode({ id, data, selected }) {
     >
       <svg width="70" height="70" viewBox="0 0 70 70">
         {/* Inlet Stem (Left) */}
-        <line x1="10" y1="35" x2="28" y2="35" stroke="var(--color-brand-dark)" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="10" y1="35" x2="28" y2="35" stroke="var(--color-brand-ink)" strokeWidth="2.5" strokeLinecap="round" />
         {/* Outlet Stem (Right) */}
-        <line x1="42" y1="35" x2="60" y2="35" stroke="var(--color-brand-dark)" strokeWidth="2.5" strokeLinecap="round" />
+        <line x1="42" y1="35" x2="60" y2="35" stroke="var(--color-brand-ink)" strokeWidth="2.5" strokeLinecap="round" />
 
         {/* Flange Plates (Left & Right) */}
-        <rect x="26" y="22" width="3" height="26" fill="var(--color-brand-dark)" rx="1" />
-        <rect x="41" y="22" width="3" height="26" fill="var(--color-brand-dark)" rx="1" />
+        <rect x="26" y="22" width="3" height="26" fill="var(--color-brand-ink)" rx="1" />
+        <rect x="41" y="22" width="3" height="26" fill="var(--color-brand-ink)" rx="1" />
 
         {/* Rupture Diaphragm Dome */}
         {status === 'intact' ? (

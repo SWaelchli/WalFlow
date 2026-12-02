@@ -8,6 +8,8 @@ import { EquipmentSymbol } from '../symbols/SymbolLibrary';
 import { CrossIcon, FolderIcon, SearchIcon, TrashIcon, LockIcon, UnlockIcon, FolderOpenIcon, CaretDownIcon, CaretRightIcon, GearIcon, FileIcon, NoteEditIcon, DotIcon } from '../symbols/IconLibrary';
 import { FLUID_CATEGORIES, FLUID_LIBRARY } from '../../constants/fluid_library';
 import { useUnits } from '../../context/UnitContext';
+import { useTheme } from '../../context/ThemeContext';
+import { THEME_CHOICES, THEME_LABELS } from '../../utils/theme';
 import { PRESSURE_BASES, FLOW_UNITS, pressureBasisLabel, flowUnitLabel } from '../../utils/converters';
 import { FILE_FORMAT_VERSION, APP_VERSION } from '../../constants';
 import { blankDiagram } from '../../utils/diagramFile';
@@ -89,7 +91,7 @@ const categorizedEquipment = [
 const theme = {
   primary: 'var(--color-primary)',
   primaryHover: 'var(--color-primary-hover)',
-  brandDark: 'var(--color-brand-dark)',
+  brandDark: 'var(--color-brand-ink)',
   brandDarker: 'var(--color-brand-darker)',
   slate50: 'var(--color-surface-hover)',
   slate100: 'var(--color-border)',
@@ -210,7 +212,7 @@ function ProjectFolderRow({ project, isExpanded, onToggle, onManage }) {
     >
       <div {...clickableProps} onClick={onToggle} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexGrow: 1, overflow: 'hidden' }}>
         {isExpanded ? <CaretDownIcon size={10} color="var(--color-text-secondary)" /> : <CaretRightIcon size={10} color="var(--color-text-secondary)" />}
-        <FolderIcon size={14} color="var(--color-brand-dark)" />
+        <FolderIcon size={14} color="var(--color-brand-ink)" />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{project.title}</span>
       </div>
       {hovered && (
@@ -224,7 +226,7 @@ function ProjectFolderRow({ project, isExpanded, onToggle, onManage }) {
           style={{
             background: 'transparent',
             border: 'none',
-            color: 'var(--color-brand-dark)',
+            color: 'var(--color-brand-ink)',
             cursor: 'pointer',
             padding: '2px 4px',
             display: 'flex',
@@ -291,7 +293,7 @@ function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggl
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-dark)',
+                color: isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-ink)',
                 cursor: 'pointer',
                 padding: '2px 4px',
                 display: 'flex',
@@ -299,7 +301,7 @@ function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggl
                 borderRadius: '4px'
               }}
             >
-              <FolderOpenIcon size={12} color={isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-dark)'} />
+              <FolderOpenIcon size={12} color={isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-ink)'} />
             </button>
             <button
               onClick={(e) => {
@@ -366,7 +368,7 @@ function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggl
               transition: 'opacity 0.15s'
             }}
           >
-            {isLockedByMe ? <LockIcon size={12} color="var(--color-text-inverse)" /> : <UnlockIcon size={12} color="rgba(255,255,255,0.6)" />}
+            {isLockedByMe ? <LockIcon size={12} color="var(--color-text-inverse)" /> : <UnlockIcon size={12} color="color-mix(in srgb, var(--color-text-inverse) 60%, transparent)" />}
           </button>
         )}
       </div>
@@ -405,6 +407,7 @@ export default function Sidebar({
   activeTab = 'components'
 }) {
   const { unitSystem, setUnitSystem, isImperial, pressureBasis, setPressureBasis, flowUnit, setFlowUnit } = useUnits();
+  const { theme: themeChoice, setTheme: setThemeChoice } = useTheme();
   const [settingsSubTab, setSettingsSubTab] = useState('drawing'); // 'drawing' | 'project' | 'global'
   // A new request (the status bar units slot) switches the Settings tab; the initial value does nothing
   const [seenSettingsRequest, setSeenSettingsRequest] = useState(settingsRequest);
@@ -962,7 +965,7 @@ export default function Sidebar({
                       transition: 'all 0.15s ease',
                       backgroundColor: isActive ? 'var(--color-brand-dark)' : 'transparent',
                       color: isActive ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                      boxShadow: isActive ? '0 1px 3px rgba(57, 82, 83, 0.18)' : 'none'
+                      boxShadow: isActive ? 'var(--shadow-sm)' : 'none'
                     }}
                   >
                     {sub.label}
@@ -994,7 +997,7 @@ export default function Sidebar({
                       padding: '2px 6px',
                       borderRadius: '10px',
                       backgroundColor: 'var(--color-surface-muted)',
-                      color: 'var(--color-brand-dark)',
+                      color: 'var(--color-brand-ink)',
                       border: '1px solid var(--color-border)'
                     }}>
                       Format v{FILE_FORMAT_VERSION}
@@ -1152,7 +1155,7 @@ export default function Sidebar({
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <FolderIcon size={16} color="var(--color-brand-dark)" />
+                          <FolderIcon size={16} color="var(--color-brand-ink)" />
                           <span style={{ fontSize: 'var(--fs-base)', fontWeight: '700', color: 'var(--color-text-primary)' }}>
                             {activeProject.title}
                           </span>
@@ -1336,7 +1339,7 @@ export default function Sidebar({
                               cursor: isOwnerOfActiveProject ? 'pointer' : 'default',
                               backgroundColor: activeProject.allow_custom_pipes !== false ? 'var(--color-brand-dark)' : 'transparent',
                               color: activeProject.allow_custom_pipes !== false ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                              boxShadow: activeProject.allow_custom_pipes !== false ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
+                              boxShadow: activeProject.allow_custom_pipes !== false ? 'var(--shadow-sm)' : 'none',
                               transition: 'all 0.15s ease'
                             }}
                           >
@@ -1355,7 +1358,7 @@ export default function Sidebar({
                               cursor: isOwnerOfActiveProject ? 'pointer' : 'default',
                               backgroundColor: activeProject.allow_custom_pipes === false ? 'var(--color-brand-dark)' : 'transparent',
                               color: activeProject.allow_custom_pipes === false ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                              boxShadow: activeProject.allow_custom_pipes === false ? '0 1px 2px rgba(0,0,0,0.1)' : 'none',
+                              boxShadow: activeProject.allow_custom_pipes === false ? 'var(--shadow-sm)' : 'none',
                               transition: 'all 0.15s ease'
                             }}
                           >
@@ -1407,7 +1410,7 @@ export default function Sidebar({
                       alignItems: 'center',
                       justifyContent: 'center'
                     }}>
-                      <FolderIcon size={20} color="var(--color-brand-dark)" />
+                      <FolderIcon size={20} color="var(--color-brand-ink)" />
                     </div>
                     <div>
                       <h3 style={{ margin: '0 0 4px 0', fontSize: 'var(--fs-base)', fontWeight: '700', color: 'var(--color-text-primary)' }}>
@@ -1435,6 +1438,42 @@ export default function Sidebar({
             {/* SUB-TAB 3: GLOBAL SETTINGS */}
             {settingsSubTab === 'global' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* Colour theme */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  <h3 style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', textTransform: 'uppercase', color: theme.slate500, margin: 0, letterSpacing: '0.05em' }}>
+                    Appearance
+                  </h3>
+                  <div>
+                    <label style={labelStyle}>Theme</label>
+                    <div role="group" aria-label="Theme" style={{ display: 'flex', gap: '6px', background: 'var(--color-surface-muted)', padding: '4px', borderRadius: '8px', border: '1px solid var(--color-border)' }}>
+                      {THEME_CHOICES.map((choice) => (
+                        <button
+                          key={choice}
+                          type="button"
+                          aria-pressed={themeChoice === choice}
+                          onClick={() => setThemeChoice(choice)}
+                          style={{
+                            flex: 1,
+                            padding: '6px 8px',
+                            fontSize: 'var(--fs-sm)',
+                            fontWeight: '600',
+                            borderRadius: '6px',
+                            border: 'none',
+                            cursor: 'pointer',
+                            transition: 'all 0.15s ease',
+                            backgroundColor: themeChoice === choice ? 'var(--color-brand-dark)' : 'transparent',
+                            color: themeChoice === choice ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
+                            boxShadow: themeChoice === choice ? 'var(--shadow-sm)' : 'none'
+                          }}
+                        >
+                          {THEME_LABELS[choice]}
+                        </button>
+                      ))}
+                    </div>
+                    <p style={hintStyle}>System follows the operating system and switches with it.</p>
+                  </div>
+                </div>
+
                 {/* Engineering Unit System */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   <h3 style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', textTransform: 'uppercase', color: theme.slate500, margin: 0, letterSpacing: '0.05em' }}>
@@ -1460,7 +1499,7 @@ export default function Sidebar({
                           transition: 'all 0.15s ease',
                           backgroundColor: unitSystem === 'metric' ? 'var(--color-brand-dark)' : 'transparent',
                           color: unitSystem === 'metric' ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                          boxShadow: unitSystem === 'metric' ? '0 1px 3px rgba(57, 82, 83, 0.15)' : 'none'
+                          boxShadow: unitSystem === 'metric' ? 'var(--shadow-sm)' : 'none'
                         }}
                       >
                         Metric (SI)
@@ -1481,7 +1520,7 @@ export default function Sidebar({
                           transition: 'all 0.15s ease',
                           backgroundColor: unitSystem === 'imperial' ? 'var(--color-brand-dark)' : 'transparent',
                           color: unitSystem === 'imperial' ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                          boxShadow: unitSystem === 'imperial' ? '0 1px 3px rgba(57, 82, 83, 0.15)' : 'none'
+                          boxShadow: unitSystem === 'imperial' ? 'var(--shadow-sm)' : 'none'
                         }}
                       >
                         Imperial (US)
@@ -1514,7 +1553,7 @@ export default function Sidebar({
                             transition: 'all 0.15s ease',
                             backgroundColor: pressureBasis === basis ? 'var(--color-brand-dark)' : 'transparent',
                             color: pressureBasis === basis ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                            boxShadow: pressureBasis === basis ? '0 1px 3px rgba(57, 82, 83, 0.15)' : 'none'
+                            boxShadow: pressureBasis === basis ? 'var(--shadow-sm)' : 'none'
                           }}
                         >
                           {pressureBasisLabel(unitSystem, basis)}
@@ -1547,7 +1586,7 @@ export default function Sidebar({
                               transition: 'all 0.15s ease',
                               backgroundColor: flowUnit === unit ? 'var(--color-brand-dark)' : 'transparent',
                               color: flowUnit === unit ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                              boxShadow: flowUnit === unit ? '0 1px 3px rgba(57, 82, 83, 0.15)' : 'none'
+                              boxShadow: flowUnit === unit ? 'var(--shadow-sm)' : 'none'
                             }}
                           >
                             {flowUnitLabel(unitSystem, unit)}
@@ -1685,7 +1724,7 @@ export default function Sidebar({
                 {isAuthenticated && onOpenProjectsModal && (
                   <button 
                     onClick={() => onOpenProjectsModal(null)} 
-                    style={{ background: 'transparent', border: 'none', color: 'var(--color-brand-dark)', fontSize: 'var(--fs-xs)', fontWeight: '600', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                    style={{ background: 'transparent', border: 'none', color: 'var(--color-brand-ink)', fontSize: 'var(--fs-xs)', fontWeight: '600', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                   >
                     <GearIcon size={12} /> Manage projects
                   </button>

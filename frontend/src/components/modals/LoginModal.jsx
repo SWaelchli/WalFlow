@@ -83,7 +83,7 @@ const LoginModal = ({ isOpen, onClose }) => {
               justifyContent: 'center',
               boxShadow: '0 4px 12px var(--color-primary-glow)'
             }}>
-              {mode === 'login' ? <SignInIcon size={20} color="#ffffff" /> : <UserIcon size={20} color="#ffffff" /> }
+              {mode === 'login' ? <SignInIcon size={20} color="var(--color-text-inverse)" /> : <UserIcon size={20} color="var(--color-text-inverse)" /> }
             </div>
             <div>
               <h3 className="modal-title" style={{ fontSize: 'var(--fs-xl)' }}>
@@ -126,7 +126,7 @@ const LoginModal = ({ isOpen, onClose }) => {
         <form onSubmit={handleSubmit} style={{ padding: '24px 28px' }}>
           {infoMessage && (
             <div style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              backgroundColor: 'var(--color-success-tint)',
               border: '1px solid var(--color-success)',
               borderRadius: '10px',
               padding: '12px 14px',
@@ -141,7 +141,7 @@ const LoginModal = ({ isOpen, onClose }) => {
 
           {error && (
             <div style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              backgroundColor: 'var(--color-danger-tint)',
               border: '1px solid var(--color-danger)',
               borderRadius: '10px',
               padding: '12px 14px',

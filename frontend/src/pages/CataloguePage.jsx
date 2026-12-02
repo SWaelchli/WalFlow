@@ -944,7 +944,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   padding: '10px 12px',
                   borderRadius: '8px',
                   marginBottom: '6px',
-                  backgroundColor: 'rgba(250, 133, 7, 0.12)',
+                  backgroundColor: 'var(--color-primary-tint)',
                   border: '1px solid var(--color-primary)',
                   cursor: 'pointer'
                 }}
@@ -994,7 +994,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                     padding: '10px 12px',
                     borderRadius: '8px',
                     marginBottom: '6px',
-                    backgroundColor: isSelected ? 'rgba(250, 133, 7, 0.08)' : 'transparent',
+                    backgroundColor: isSelected ? 'var(--color-primary-tint)' : 'transparent',
                     border: isSelected ? '1px solid var(--color-primary)' : '1px solid transparent',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease'
@@ -1039,7 +1039,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                 data-testid="pipe-class-explainer"
                 style={{ backgroundColor: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', borderRadius: '12px', padding: '10px 16px', fontSize: 'var(--fs-sm)', color: 'var(--color-text-secondary)', lineHeight: 1.6 }}
               >
-                <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--color-brand-dark)' }}>What is a pipe class, and what does the solver use?</summary>
+                <summary style={{ cursor: 'pointer', fontWeight: 700, color: 'var(--color-brand-ink)' }}>What is a pipe class, and what does the solver use?</summary>
                 <div style={{ marginTop: '8px' }}>
                   <p style={{ margin: '0 0 6px' }}>
                     A pipe class describes the pipe, fittings and material approved for a service: the available sizes and schedules, the material group and the pressure rating. A drawing takes its pipe sizes from the class chosen in the project.
@@ -1062,7 +1062,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                 borderRadius: '12px',
                 border: isEditing ? '1.5px solid var(--color-primary)' : '1px solid var(--color-border)',
                 padding: '20px 24px',
-                boxShadow: isEditing ? '0 0 0 3px rgba(250, 133, 7, 0.1)' : '0 1px 3px rgba(0,0,0,0.05)',
+                boxShadow: isEditing ? '0 0 0 3px var(--color-primary-tint)' : 'var(--shadow-sm)',
                 transition: 'border 0.2s, box-shadow 0.2s'
               }}>
                 {!isEditing && (
@@ -1104,7 +1104,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   /* Read-Only Header View */
                   <div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '6px' }}>
-                      <h2 style={{ margin: 0, fontSize: 'var(--fs-2xl)', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                      <h2 style={{ margin: 0, fontSize: 'var(--fs-2xl)', fontWeight: '800', color: 'var(--color-brand-ink)' }}>
                         {activeClass.code} — {activeClass.name}
                       </h2>
                       <span title={activeClass.standard} style={{
@@ -1314,7 +1314,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                         <div style={{ fontSize: 'var(--fs-base)', fontWeight: '700', marginTop: '2px' }}>
                           {activeClass.material_group ? (
                             <span>
-                              <span style={{ color: 'var(--color-brand-dark)', fontWeight: '800' }}>{activeClass.material_group}</span>
+                              <span style={{ color: 'var(--color-brand-ink)', fontWeight: '800' }}>{activeClass.material_group}</span>
                               {activeClass.material_grade && (
                                 <span style={{ color: 'var(--color-text-primary)' }}> • {activeClass.material_grade}</span>
                               )}
@@ -1330,7 +1330,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                       </div>
                       <div>
                         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Surface Roughness (ε)</span>
-                        <div style={{ fontSize: 'var(--fs-base)', fontWeight: '700', marginTop: '2px', color: 'var(--color-brand-dark)' }}>{activeClass.roughness_mm} mm</div>
+                        <div style={{ fontSize: 'var(--fs-base)', fontWeight: '700', marginTop: '2px', color: 'var(--color-brand-ink)' }}>{activeClass.roughness_mm} mm</div>
                       </div>
                       <div>
                         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Design Temp Range</span>
@@ -1355,7 +1355,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                           <div>
                             <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600', display: 'block' }}>{label}</span>
                             {codes.map(code => (
-                              <strong key={code} title={code} style={{ fontSize: 'var(--fs-sm)', color: 'var(--color-brand-dark)', display: 'block' }}>
+                              <strong key={code} title={code} style={{ fontSize: 'var(--fs-sm)', color: 'var(--color-brand-ink)', display: 'block' }}>
                                 {catalogName(code, options)}
                               </strong>
                             ))}
@@ -1376,10 +1376,10 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                 borderRadius: '12px',
                 border: '1px solid var(--color-border)',
                 padding: '20px 24px',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                boxShadow: 'var(--shadow-sm)'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                  <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                  <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-ink)' }}>
                     Sizes ({currentSpec.sizes.length})
                   </h3>
                   {isEditing && (
@@ -1584,10 +1584,10 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                 borderRadius: '12px',
                 border: '1px solid var(--color-border)',
                 padding: '20px 24px',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                boxShadow: 'var(--shadow-sm)'
               }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                  <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-dark)' }}>
+                  <h3 style={{ margin: 0, fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-ink)' }}>
                     Temperature vs. Pressure (P-T) Ratings
                   </h3>
                   {isEditing && (
@@ -1667,7 +1667,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                       {activeClass.temp_pressures.map((tp, idx) => (
                         <div key={idx} style={{ padding: '10px 16px', borderRadius: '8px', backgroundColor: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', minWidth: '120px' }}>
                           <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>{units.temperatureOut(tp.temp_c)}{units.temperature}</div>
-                          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-dark)', marginTop: '2px' }}>{units.pressureOut(tp.press_bar)} {units.pressure}</div>
+                          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: '800', color: 'var(--color-brand-ink)', marginTop: '2px' }}>{units.pressureOut(tp.press_bar)} {units.pressure}</div>
                         </div>
                       ))}
                     </div>
@@ -1702,7 +1702,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(250, 133, 7, 0.12)',
+                  backgroundColor: 'var(--color-primary-tint)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1773,7 +1773,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  backgroundColor: 'rgba(250, 133, 7, 0.12)',
+                  backgroundColor: 'var(--color-primary-tint)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1794,7 +1794,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
 
             <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {tr2000Error && (
-                <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--fs-sm)', padding: '10px 14px', backgroundColor: 'rgba(239, 68, 68, 0.1)', borderRadius: '8px', border: '1px solid var(--color-danger)' }}>
+                <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--fs-sm)', padding: '10px 14px', backgroundColor: 'var(--color-danger-tint)', borderRadius: '8px', border: '1px solid var(--color-danger)' }}>
                   {tr2000Error}
                 </div>
               )}
@@ -1870,7 +1870,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <h4 style={{ margin: 0, fontSize: 'var(--fs-sm)', fontWeight: '700', color: 'var(--color-brand-dark)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    <h4 style={{ margin: 0, fontSize: 'var(--fs-sm)', fontWeight: '700', color: 'var(--color-brand-ink)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                       Available Pipe Classes ({tr2000Results.length} found)
                     </h4>
                     {selectedTr2000Codes.size > 0 && (
@@ -2009,7 +2009,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                               onClick={() => handleToggleSelectTr2000Spec(code)}
                               style={{
                                 borderBottom: '1px solid var(--color-border)',
-                                backgroundColor: isSelected ? 'rgba(250, 133, 7, 0.07)' : 'transparent',
+                                backgroundColor: isSelected ? 'var(--color-primary-tint)' : 'transparent',
                                 cursor: 'pointer',
                                 transition: 'background-color 0.15s ease'
                               }}
@@ -2095,7 +2095,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(250, 133, 7, 0.12)',
+                  backgroundColor: 'var(--color-primary-tint)',
                   color: 'var(--color-primary-text)',
                   display: 'flex',
                   alignItems: 'center',
@@ -2258,11 +2258,11 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   width: '32px',
                   height: '32px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(57, 82, 83, 0.12)',
+                  backgroundColor: 'var(--color-border)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: 'var(--color-brand-dark)'
+                  color: 'var(--color-brand-ink)'
                 }}>
                   <ImportIcon size={16} />
                 </div>
@@ -2283,8 +2283,8 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
               <div style={{
                 padding: '12px 14px',
                 borderRadius: '8px',
-                backgroundColor: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
+                backgroundColor: 'var(--color-success-tint)',
+                border: '1px solid var(--color-success-border)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px'
@@ -2307,8 +2307,8 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                 <div style={{
                   padding: '12px 14px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(245, 158, 11, 0.1)',
-                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  backgroundColor: 'var(--color-warning-bg)',
+                  border: '1px solid var(--color-warning-border)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '6px'
@@ -2349,8 +2349,8 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                 <div style={{
                   padding: '12px 14px',
                   borderRadius: '8px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  backgroundColor: 'var(--color-danger-tint)',
+                  border: '1px solid var(--color-danger-border)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '4px'

@@ -37,9 +37,9 @@ export default function SolverSettingsGroup({ values, onChange, toggle, inherite
             title={inForce ? 'The solver uses these settings for the open drawing' : 'Another level supplies the solver settings for the open drawing'}
             style={{
               fontSize: 'var(--fs-xs)', fontWeight: '600', padding: '2px 8px', borderRadius: '10px',
-              backgroundColor: inForce ? '#ECFDF5' : 'var(--color-surface-hover)',
-              color: inForce ? '#047857' : 'var(--color-text-secondary)',
-              border: `1px solid ${inForce ? '#A7F3D0' : 'var(--color-border)'}`,
+              backgroundColor: inForce ? 'var(--color-success-tint)' : 'var(--color-surface-hover)',
+              color: inForce ? 'var(--color-success-text)' : 'var(--color-text-secondary)',
+              border: `1px solid ${inForce ? 'var(--color-success-border)' : 'var(--color-border)'}`,
             }}
           >
             {inForce ? 'In force' : 'Not in force'}
@@ -51,7 +51,7 @@ export default function SolverSettingsGroup({ values, onChange, toggle, inherite
         <label
           style={{
             display: 'flex', alignItems: 'center', gap: '8px', minHeight: '32px', padding: '4px 10px',
-            border: '1px solid #D8E2E1', borderRadius: '6px', backgroundColor: '#F4F7F6',
+            border: '1px solid var(--color-border)', borderRadius: '6px', backgroundColor: 'var(--color-surface-muted)',
             cursor: toggle.disabled ? 'not-allowed' : 'pointer',
             opacity: toggle.disabled ? 0.7 : 1,
           }}
@@ -62,7 +62,7 @@ export default function SolverSettingsGroup({ values, onChange, toggle, inherite
             checked={toggle.checked}
             disabled={toggle.disabled}
             onChange={(e) => toggle.onChange(e.target.checked)}
-            style={{ width: '16px', height: '16px', accentColor: '#395253', cursor: 'inherit' }}
+            style={{ width: '16px', height: '16px', accentColor: 'var(--color-brand-ink)', cursor: 'inherit' }}
           />
           <span style={{ fontSize: 'var(--fs-sm)', fontWeight: '600', color: 'var(--color-text-primary)' }}>{toggle.label}</span>
         </label>

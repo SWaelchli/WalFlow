@@ -3,10 +3,10 @@ import { subscribeDialogs, getDialogState, dismissToast, resolveModal } from '..
 import { InfoIcon, CheckIcon, WarningIcon, CrossIcon } from '../symbols/IconLibrary';
 
 const TOAST_STYLE = {
-  info: { bar: '#395253', icon: <InfoIcon size={12} weight="bold" />, label: 'Info' },
-  success: { bar: '#047857', icon: <CheckIcon size={12} />, label: 'Done' },
-  warning: { bar: '#B45309', icon: <WarningIcon size={12} weight="bold" />, label: 'Warning' },
-  error: { bar: '#B91C1C', icon: <CrossIcon size={12} weight="bold" />, label: 'Error' },
+  info: { bar: 'var(--color-brand-ink)', icon: <InfoIcon size={12} weight="bold" />, label: 'Info' },
+  success: { bar: 'var(--color-success-text)', icon: <CheckIcon size={12} />, label: 'Done' },
+  warning: { bar: 'var(--color-warning-text)', icon: <WarningIcon size={12} weight="bold" />, label: 'Warning' },
+  error: { bar: 'var(--color-danger-text)', icon: <CrossIcon size={12} weight="bold" />, label: 'Error' },
 };
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
@@ -27,15 +27,15 @@ function Toasts({ toasts }) {
             key={t.id}
             role={t.type === 'error' ? 'alert' : 'status'}
             style={{
-              pointerEvents: 'auto', display: 'flex', alignItems: 'flex-start', gap: '10px', background: '#FFFFFF',
-              color: '#1C2B2C', border: '1px solid #D8E2E1', borderLeft: `4px solid ${s.bar}`, borderRadius: '10px',
-              padding: '10px 12px', fontSize: 'var(--fs-base)', lineHeight: 1.4, boxShadow: '0 8px 20px rgba(28, 43, 44, 0.16)',
+              pointerEvents: 'auto', display: 'flex', alignItems: 'flex-start', gap: '10px', background: 'var(--color-surface)',
+              color: 'var(--color-text-primary)', border: '1px solid var(--color-border)', borderLeft: `4px solid ${s.bar}`, borderRadius: '10px',
+              padding: '10px 12px', fontSize: 'var(--fs-base)', lineHeight: 1.4, boxShadow: 'var(--shadow-lg)',
             }}
           >
             <span
               aria-hidden="true"
               style={{
-                flex: '0 0 auto', width: '18px', height: '18px', borderRadius: '50%', background: s.bar, color: '#FFFFFF',
+                flex: '0 0 auto', width: '18px', height: '18px', borderRadius: '50%', background: s.bar, color: 'var(--color-surface)',
                 display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 'var(--fs-xs)', fontWeight: 800,
               }}
             >
@@ -49,8 +49,8 @@ function Toasts({ toasts }) {
                   type="button"
                   onClick={() => { t.action.onClick(); dismissToast(t.id); }}
                   style={{
-                    display: 'block', marginTop: '8px', background: '#F4F7F6', border: '1px solid #D8E2E1', borderRadius: '6px',
-                    color: '#1C2B2C', cursor: 'pointer', padding: '4px 10px', fontSize: 'var(--fs-sm)', fontWeight: 600,
+                    display: 'block', marginTop: '8px', background: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', borderRadius: '6px',
+                    color: 'var(--color-text-primary)', cursor: 'pointer', padding: '4px 10px', fontSize: 'var(--fs-sm)', fontWeight: 600,
                   }}
                 >
                   {t.action.label}
@@ -61,7 +61,7 @@ function Toasts({ toasts }) {
               type="button"
               onClick={() => dismissToast(t.id)}
               aria-label="Dismiss message"
-              style={{ background: 'transparent', border: 'none', color: '#587071', cursor: 'pointer', lineHeight: 1, padding: '2px 4px', display: 'inline-flex' }}
+              style={{ background: 'transparent', border: 'none', color: 'var(--color-text-secondary)', cursor: 'pointer', lineHeight: 1, padding: '2px 4px', display: 'inline-flex' }}
             >
               <CrossIcon size={14} />
             </button>
@@ -113,7 +113,7 @@ function ModalDialog({ modal }) {
     <div
       onMouseDown={(e) => { if (e.target === e.currentTarget) cancel(); }}
       style={{
-        position: 'fixed', inset: 0, background: 'rgba(28, 43, 44, 0.5)', zIndex: 'var(--z-dialog)',
+        position: 'fixed', inset: 0, background: 'var(--color-backdrop)', zIndex: 'var(--z-dialog)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px',
       }}
     >
@@ -125,14 +125,14 @@ function ModalDialog({ modal }) {
         aria-describedby={isName ? undefined : messageId}
         onKeyDown={onKeyDown}
         style={{
-          background: '#FFFFFF', color: '#1C2B2C', borderRadius: '14px', border: '1px solid #D8E2E1',
-          width: 'min(440px, 100%)', padding: '20px', boxShadow: '0 20px 45px rgba(28, 43, 44, 0.3)',
+          background: 'var(--color-surface)', color: 'var(--color-text-primary)', borderRadius: '14px', border: '1px solid var(--color-border)',
+          width: 'min(440px, 100%)', padding: '20px', boxShadow: 'var(--shadow-xl)',
         }}
       >
         <h2 id={titleId} style={{ margin: '0 0 10px', fontSize: 'var(--fs-lg)', fontWeight: 700 }}>{modal.title}</h2>
         {isName ? (
           <div style={{ marginBottom: '16px' }}>
-            <label htmlFor={inputId} style={{ display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 600, color: '#587071', marginBottom: '6px' }}>
+            <label htmlFor={inputId} style={{ display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--color-text-secondary)', marginBottom: '6px' }}>
               {modal.label}
             </label>
             <input
@@ -147,7 +147,7 @@ function ModalDialog({ modal }) {
             />
           </div>
         ) : (
-          <p id={messageId} style={{ margin: '0 0 18px', fontSize: 'var(--fs-base)', lineHeight: 1.5, color: '#1C2B2C', whiteSpace: 'pre-line' }}>
+          <p id={messageId} style={{ margin: '0 0 18px', fontSize: 'var(--fs-base)', lineHeight: 1.5, color: 'var(--color-text-primary)', whiteSpace: 'pre-line' }}>
             {modal.message}
           </p>
         )}
@@ -162,7 +162,7 @@ function ModalDialog({ modal }) {
             disabled={!canSubmit}
             data-autofocus=""
             style={modal.danger ? {
-              background: '#B91C1C', color: '#FFFFFF', border: 'none', borderRadius: '8px', padding: '0 16px',
+              background: 'var(--color-danger-text)', color: 'var(--color-surface)', border: 'none', borderRadius: '8px', padding: '0 16px',
               height: '34px', fontWeight: 700, fontSize: 'var(--fs-base)', cursor: 'pointer',
             } : undefined}
           >

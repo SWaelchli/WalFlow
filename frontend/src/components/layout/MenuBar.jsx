@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import walflowLogo from '../../assets/Logo_WalFlow.svg';
+import walflowLogoDark from '../../assets/Logo_WalFlow_Dark.svg'; // teal lightened to --color-brand-ink for dark surfaces
+import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../hooks/useAuth';
 import { APP_VERSION, RELEASE_STAGE } from '../../constants';
 import { describeLockState } from '../../utils/lockState';
@@ -116,6 +118,7 @@ export default function MenuBar({
   lockInfo = null,
 }) {
   const { currentUser, isAuthenticated, adminStatus } = useAuth();
+  const { resolvedTheme } = useTheme();
   // The open page's menus; a menu whose items are all hidden is left out (a read-only user has no Edit menu on a page)
   const definition = getPageDefinition(ctx.page);
   const pageName = definition.name;
@@ -309,7 +312,7 @@ export default function MenuBar({
           aria-label={`About WälFlow v${APP_VERSION}${RELEASE_STAGE ? ` • ${RELEASE_STAGE}` : ''}`}
           onClick={() => runCommand('help.about', ctx)}
         >
-          <img src={walflowLogo} alt="" className="menubar-logo" />
+          <img src={resolvedTheme === 'dark' ? walflowLogoDark : walflowLogo} alt="" className="menubar-logo" />
           <span className="menubar-version">v{APP_VERSION}{RELEASE_STAGE ? ` • ${RELEASE_STAGE}` : ''}</span>
         </button>
 

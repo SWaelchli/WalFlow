@@ -38,8 +38,8 @@ export default function HeatExchangerNode({ id, data, selected }) {
       }
     >
       <svg width="60" height="60" viewBox="0 0 60 60">
-        <circle cx="30" cy="30" r="25" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <path d="M 10 30 L 20 20 L 30 40 L 40 20 L 50 30" fill="none" stroke="var(--color-brand-dark)" strokeWidth="2" />
+        <circle cx="30" cy="30" r="25" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <path d="M 10 30 L 20 20 L 30 40 L 40 20 L 50 30" fill="none" stroke="var(--color-brand-ink)" strokeWidth="2" />
       </svg>
 
       <Handle 

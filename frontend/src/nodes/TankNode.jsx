@@ -58,7 +58,7 @@ export default function TankNode({ id, data, selected }) {
         </defs>
         <path d={TANK_OUTLINE} fill="var(--color-surface)" />
         <rect x={liquidRect.x} y={liquidRect.y} width={liquidRect.width} height={liquidRect.height} fill="var(--color-info)" fillOpacity="0.2" clipPath={`url(#tank-clip-${id})`} />
-        <path d={TANK_OUTLINE} fill="none" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <path d={TANK_OUTLINE} fill="none" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
       </svg>
 
       <BoundaryPorts id={id} layout={layout} numPorts={numPorts} rotation={rotation} sensing={sensing} />

@@ -29,7 +29,7 @@ export function LazyModal({ as, isOpen, ...props }) {
 /** Suspense wrapper for a lazy page (shows a plain placeholder while the chunk loads). */
 export function LazyPage({ children }) {
   return (
-    <Suspense fallback={<div role="status" style={{ padding: '24px', color: 'var(--color-text-muted, #587071)' }}>Loading…</div>}>
+    <Suspense fallback={<div role="status" style={{ padding: '24px', color: 'var(--color-text-muted, var(--color-text-secondary))' }}>Loading…</div>}>
       {children}
     </Suspense>
   );

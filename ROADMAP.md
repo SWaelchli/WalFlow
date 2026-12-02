@@ -20,10 +20,11 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 
 ### 🎨 Canvas & Overlays
 
-- [ ] **🌙 Dark Mode**
+- [x] **🌙 Dark Mode**
   * **Concept:** A light / dark / system theme setting for the whole app (shell, panes, inspector, results, dialogs and canvas).
   * **Implementation notes:** dark values for the colour tokens in `design-system/walflow/MASTER.md` and `src/index.css`; the canvas follows through the `colorMode` prop of `@xyflow/react` 12 and its `--xy-*` variables; equipment symbols, `NodeReadout` and `StatusBadge` keep their contrast; the setting lives in Settings and is remembered per user.
   * **Engineering Value:** Easier on the eyes in control rooms and during long sessions.
+  * **Done in 0.2.4:** Theme setting Light / Dark / System (default Light) in Settings > Global, stored per user; dark colour tokens in MASTER.md and `index.css`, all component colours on tokens (style guard), canvas via `colorMode`, dark logo variant, text contrast ≥ 4.5:1 on every background in both themes.
 
 - [ ] **💤 Stagnant Sections in the User Interface**
   * **Concept:** Mark ports and pipes that the solver flags `stagnant: true` (sections shut in by a stopped PD pump, a check valve without flow or a closed relief device, see Undefined Pressure in Stagnant Branches) with a "shut in" flag, and grey out their values in the data list, so an assumed zero-flow pressure and temperature do not read as calculated results.

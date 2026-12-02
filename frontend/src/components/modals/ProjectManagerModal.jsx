@@ -430,7 +430,7 @@ const ok = await confirmDialog({
               justifyContent: 'center',
               boxShadow: '0 4px 12px var(--color-primary-glow)'
             }}>
-              <CloudIcon size={20} color="#ffffff" />
+              <CloudIcon size={20} color="var(--color-text-inverse)" />
             </div>
             <div>
               <h3 className="modal-title" style={{ fontSize: 'var(--fs-xl)', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -462,7 +462,7 @@ const ok = await confirmDialog({
           )}
 
           {error && (
-            <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--fs-base)', padding: '12px', backgroundColor: 'rgba(239,68,68,0.12)', borderRadius: '10px', border: '1px solid var(--color-danger)' }}>{error}</div>
+            <div style={{ color: 'var(--color-danger-text)', fontSize: 'var(--fs-base)', padding: '12px', backgroundColor: 'var(--color-danger-tint)', borderRadius: '10px', border: '1px solid var(--color-danger)' }}>{error}</div>
           )}
 
           {/* VIEW 1: PROJECTS LIST */}
@@ -611,9 +611,9 @@ const ok = await confirmDialog({
                                     fontWeight: '700',
                                     padding: '2px 6px',
                                     borderRadius: '10px',
-                                    backgroundColor: isLockedByMe ? '#ECFDF5' : 'var(--color-warning-bg)',
-                                    color: isLockedByMe ? '#047857' : 'var(--color-warning-text)',
-                                    border: isLockedByMe ? '1px solid #A7F3D0' : '1px solid #FDE68A'
+                                    backgroundColor: isLockedByMe ? 'var(--color-success-tint)' : 'var(--color-warning-bg)',
+                                    color: isLockedByMe ? 'var(--color-success-text)' : 'var(--color-warning-text)',
+                                    border: isLockedByMe ? '1px solid var(--color-success-border)' : '1px solid var(--color-warning-border)'
                                   }}>
                                     {isLockedByMe ? 'Checked out by you' : `Locked by ${lock.username}`}
                                   </span>
@@ -643,7 +643,7 @@ const ok = await confirmDialog({
                               
                               {/* Override lock release button */}
                               {isLockedByOther && isOwnerOfActiveProject && (
-                                <button onClick={() => handleForceReleaseLock(d.id)} className="btn-secondary" style={{ height: '28px', padding: '0 8px', borderRadius: '6px', fontSize: 'var(--fs-xs)', color: 'var(--color-danger-text)', backgroundColor: '#FEF2F2', borderColor: '#FEE2E2' }} title="Force release user edit lock">
+                                <button onClick={() => handleForceReleaseLock(d.id)} className="btn-secondary" style={{ height: '28px', padding: '0 8px', borderRadius: '6px', fontSize: 'var(--fs-xs)', color: 'var(--color-danger-text)', backgroundColor: 'var(--color-danger-tint)', borderColor: 'var(--color-danger-border)' }} title="Force release user edit lock">
                                   Release Lock
                                 </button>
                               )}

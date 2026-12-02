@@ -231,7 +231,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
               justifyContent: 'center',
               boxShadow: '0 4px 12px var(--color-primary-glow)'
             }}>
-              <CrownIcon size={22} color="#ffffff" />
+              <CrownIcon size={22} color="var(--color-text-inverse)" />
             </div>
             <div>
               <h2 className="modal-title" style={{ fontSize: 'var(--fs-xl)' }}>
@@ -267,7 +267,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
             {pendingUsers.length > 0 && (
               <span style={{
                 backgroundColor: 'var(--color-danger)',
-                color: '#FFFFFF',
+                color: 'var(--color-surface)',
                 borderRadius: '12px',
                 padding: '2px 8px',
                 fontSize: 'var(--fs-xs)',
@@ -455,9 +455,9 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                           </td>
                           <td style={{ padding: '12px' }}>
                             <span style={{
-                              backgroundColor: user.status === 'approved' ? '#ECFDF5' : user.status === 'rejected' ? '#FEF2F2' : 'var(--color-warning-bg)',
-                              color: user.status === 'approved' ? '#047857' : user.status === 'rejected' ? 'var(--color-danger-text)' : 'var(--color-warning-text)',
-                              border: `1px solid ${user.status === 'approved' ? '#A7F3D0' : user.status === 'rejected' ? '#FEE2E2' : 'var(--color-warning-border)'}`,
+                              backgroundColor: user.status === 'approved' ? 'var(--color-success-tint)' : user.status === 'rejected' ? 'var(--color-danger-tint)' : 'var(--color-warning-bg)',
+                              color: user.status === 'approved' ? 'var(--color-success-text)' : user.status === 'rejected' ? 'var(--color-danger-text)' : 'var(--color-warning-text)',
+                              border: `1px solid ${user.status === 'approved' ? 'var(--color-success-border)' : user.status === 'rejected' ? 'var(--color-danger-border)' : 'var(--color-warning-border)'}`,
                               padding: '3px 10px',
                               borderRadius: '12px',
                               fontSize: 'var(--fs-xs)',
@@ -475,9 +475,9 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                                 onClick={() => handleReject(user.id)}
                                 title="Ends the user's access immediately; the account and its diagrams are kept"
                                 style={{
-                                  backgroundColor: '#FEF2F2',
+                                  backgroundColor: 'var(--color-danger-tint)',
                                   color: 'var(--color-danger-text)',
-                                  border: '1px solid #FEE2E2',
+                                  border: '1px solid var(--color-danger-border)',
                                   borderRadius: '6px',
                                   padding: '4px 10px',
                                   fontSize: 'var(--fs-sm)',
@@ -492,9 +492,9 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                               <button
                                 onClick={() => handleApprove(user.id)}
                                 style={{
-                                  backgroundColor: '#F4F7F6',
-                                  color: '#1C2B2C',
-                                  border: '1px solid #D8E2E1',
+                                  backgroundColor: 'var(--color-surface-muted)',
+                                  color: 'var(--color-text-primary)',
+                                  border: '1px solid var(--color-border)',
                                   borderRadius: '6px',
                                   padding: '4px 10px',
                                   fontSize: 'var(--fs-sm)',
@@ -704,7 +704,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
             maxWidth: '440px',
             padding: '24px',
             border: '1px solid var(--color-danger)',
-            boxShadow: '0 25px 50px -12px rgba(239, 68, 68, 0.15)',
+            boxShadow: 'var(--shadow-xl)',
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '14px' }}>
               <TrashIcon size={22} color="var(--color-danger-text)" />
@@ -728,7 +728,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                 data-autofocus=""
                 style={{
                   backgroundColor: 'var(--color-danger)',
-                  color: '#FFFFFF',
+                  color: 'var(--color-surface)',
                   border: 'none',
                   borderRadius: '10px',
                   padding: '9px 16px',
@@ -807,14 +807,14 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                 type="submit"
                 style={{
                   background: 'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%)',
-                  color: '#FFFFFF',
+                  color: 'var(--color-text-inverse)',
                   border: 'none',
                   borderRadius: '10px',
                   padding: '9px 16px',
                   fontSize: 'var(--fs-base)',
                   fontWeight: '700',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(250, 133, 7, 0.35)'
+                  boxShadow: 'var(--shadow-md)'
                 }}
               >
                 Save Changes

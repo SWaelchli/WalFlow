@@ -51,10 +51,10 @@ export default function LinearControlValveNode({ id, data, selected }) {
       }
     >
       <svg width="60" height="60" viewBox="0 0 60 60">
-        <line x1="30" y1="35" x2="30" y2="15" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-        <path d="M 20 15 Q 30 5 40 15 Z" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-        <path d="M 10 20 L 30 35 L 10 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <path d="M 50 20 L 30 35 L 50 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <line x1="30" y1="35" x2="30" y2="15" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+        <path d="M 20 15 Q 30 5 40 15 Z" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+        <path d="M 10 20 L 30 35 L 10 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <path d="M 50 20 L 30 35 L 50 50 Z" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
       </svg>
 
       <Handle 

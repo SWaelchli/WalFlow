@@ -229,14 +229,14 @@ export default function ReducerSetup({ ctx }) {
                   <div style={{
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    backgroundColor: 'rgba(57, 82, 83, 0.08)',
+                    backgroundColor: 'var(--color-surface-muted)',
                     border: '1px solid var(--color-border)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '6px'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-brand-dark)' }}>
+                      <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-brand-ink)' }}>
                         Connected Lines Spec
                       </span>
                       <button
@@ -263,13 +263,13 @@ export default function ReducerSetup({ ctx }) {
                     style={{
                       padding: '8px 10px',
                       borderRadius: '8px',
-                      backgroundColor: notice.kind === 'error' ? '#FEF2F2' : '#FEF3C7',
-                      border: `1px solid ${notice.kind === 'error' ? '#FEE2E2' : '#FCD34D'}`,
+                      backgroundColor: notice.kind === 'error' ? 'var(--color-danger-tint)' : 'var(--color-warning-bg)',
+                      border: `1px solid ${notice.kind === 'error' ? 'var(--color-danger-border)' : 'var(--color-warning-border)'}`,
                       display: 'flex',
                       alignItems: 'flex-start',
                       gap: '6px',
                       fontSize: 'var(--fs-xs)',
-                      color: notice.kind === 'error' ? '#B91C1C' : 'var(--color-warning-text-strong)'
+                      color: notice.kind === 'error' ? 'var(--color-danger-text)' : 'var(--color-warning-text-strong)'
                     }}
                   >
                     <WarningIcon size={12} style={{ flexShrink: 0, marginTop: '1px' }} />
@@ -290,13 +290,13 @@ export default function ReducerSetup({ ctx }) {
                   <div style={{
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    backgroundColor: '#F4F7F6',
-                    border: '1px solid #D8E2E1',
+                    backgroundColor: 'var(--color-surface-muted)',
+                    border: '1px solid var(--color-border)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '6px',
                     fontSize: 'var(--fs-xs)',
-                    color: '#1C2B2C'
+                    color: 'var(--color-text-primary)'
                   }}>
                     <span>
                       Pipe class <strong>{lineClass.code}</strong> specifies <strong>{classStandardName}</strong>; this reducer uses <strong>{standardName}</strong>.
@@ -317,8 +317,8 @@ export default function ReducerSetup({ ctx }) {
                   <div style={{
                     padding: '8px 10px',
                     borderRadius: '8px',
-                    backgroundColor: '#FEF3C7',
-                    border: '1px solid #FCD34D',
+                    backgroundColor: 'var(--color-warning-bg)',
+                    border: '1px solid var(--color-warning-border)',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '4px'
@@ -327,7 +327,7 @@ export default function ReducerSetup({ ctx }) {
                       <WarningIcon size={12} color="var(--color-warning-text-strong)" />
                       <strong style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>Pipe Size Mismatch Detected</strong>
                     </div>
-                    <div style={{ fontSize: 'var(--fs-xs)', color: '#B45309' }}>
+                    <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text)' }}>
                       {hasInletMismatch && <div>• Inlet: Pipe is {(pipeInletDiameterM * 1000).toFixed(1)}mm vs Reducer {(dInMeters * 1000).toFixed(1)}mm</div>}
                       {hasOutletMismatch && <div>• Outlet: Pipe is {(pipeOutletDiameterM * 1000).toFixed(1)}mm vs Reducer {(dOutMeters * 1000).toFixed(1)}mm</div>}
                     </div>
@@ -338,9 +338,9 @@ export default function ReducerSetup({ ctx }) {
                         marginTop: '4px',
                         padding: '3px 8px',
                         borderRadius: '4px',
-                        border: '1px solid #D97706',
+                        border: '1px solid var(--color-warning-text)',
                         backgroundColor: 'var(--color-warning-text)',
-                        color: '#FFFFFF',
+                        color: 'var(--color-surface)',
                         fontSize: 'var(--fs-xs)',
                         fontWeight: '700',
                         cursor: 'pointer'
@@ -390,14 +390,14 @@ export default function ReducerSetup({ ctx }) {
 
                 {!isCustom ? (
                   <>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#f8fafc', padding: '6px 8px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-surface-hover)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
                       <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '600', color: 'var(--color-text-primary)' }}>
                         Flow: {isExpanding ? 'Expander (Small → Large)' : 'Reducer (Large → Small)'}
                       </span>
                       <button
                         type="button"
                         onClick={() => applySizes({ dl: dnLarge, ds: dnSmall, expanding: !isExpanding })}
-                        style={{ fontSize: 'var(--fs-xs)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--color-border)', background: '#ffffff', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                        style={{ fontSize: 'var(--fs-xs)', padding: '2px 8px', borderRadius: '4px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                         title="Flip flow orientation between reducing and expanding"
                       >
                         <SwapIcon size={12} /> Invert
@@ -450,7 +450,7 @@ export default function ReducerSetup({ ctx }) {
                           ))}
                         </select>
                         {largeSchFromClass && (
-                          <div style={{ fontSize: 'var(--fs-xs)', color: '#587071', marginTop: '2px' }}>From {largeClass.code}</div>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>From {largeClass.code}</div>
                         )}
                       </div>
 
@@ -469,15 +469,15 @@ export default function ReducerSetup({ ctx }) {
                           ))}
                         </select>
                         {smallSchFromClass && (
-                          <div style={{ fontSize: 'var(--fs-xs)', color: '#587071', marginTop: '2px' }}>From {smallClass.code}</div>
+                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginTop: '2px' }}>From {smallClass.code}</div>
                         )}
                       </div>
                     </div>
 
-                    <div style={{ background: '#f4f7f6', padding: '8px', borderRadius: '4px', border: '1px solid #d8e2e1', fontSize: 'var(--fs-xs)', color: 'var(--color-text-primary)' }}>
+                    <div style={{ background: 'var(--color-surface-muted)', padding: '8px', borderRadius: '4px', border: '1px solid var(--color-border)', fontSize: 'var(--fs-xs)', color: 'var(--color-text-primary)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
                         <span>Catalog:</span>
-                        <strong style={{ color: activeEntry ? 'inherit' : '#B45309' }}>
+                        <strong style={{ color: activeEntry ? 'inherit' : 'var(--color-warning-text)' }}>
                           {activeEntry ? standardName : `Not listed in ${standardName}`}
                         </strong>
                       </div>
@@ -488,7 +488,7 @@ export default function ReducerSetup({ ctx }) {
                         </strong>
                       </div>
                       {(!largeBore || !smallBore) && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#B91C1C', marginBottom: '3px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--color-danger-text)', marginBottom: '3px' }}>
                           <WarningIcon size={10} />
                           <span>No bore data for {[!largeBore && `DN${dnLarge} Sch ${schLarge}`, !smallBore && `DN${dnSmall} Sch ${schSmall}`].filter(Boolean).join(' and ')}; diameters below are the last valid values.</span>
                         </div>
@@ -567,7 +567,7 @@ export default function ReducerSetup({ ctx }) {
                   </>
                 )}
 
-                <div style={{ fontSize: 'var(--fs-xs)', color: '#587071', background: '#f8fafc', padding: '6px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+                <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', background: 'var(--color-surface-hover)', padding: '6px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
                   <span><strong>Hydraulic Ratio (β):</strong> {betaRatio.toFixed(3)} | <strong>Loss Standard:</strong> Crane TP 410 conical transition with Bernoulli static pressure shift.</span>
                 </div>
               </>

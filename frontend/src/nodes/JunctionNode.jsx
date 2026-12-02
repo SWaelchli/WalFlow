@@ -57,9 +57,9 @@ export default function JunctionNode({ id, data, selected }) {
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         {ports.map((p) => (
-          <line key={p.id} x1={c} y1={c} x2={p.x} y2={p.y} stroke="var(--color-brand-dark)" strokeWidth="2.5" strokeLinecap="round" />
+          <line key={p.id} x1={c} y1={c} x2={p.x} y2={p.y} stroke="var(--color-brand-ink)" strokeWidth="2.5" strokeLinecap="round" />
         ))}
-        <circle cx={c} cy={c} r="5" fill="var(--color-surface)" stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <circle cx={c} cy={c} r="5" fill="var(--color-surface)" stroke="var(--color-brand-ink)" strokeWidth="2.5" />
       </svg>
 
       {ports.map((p) => (

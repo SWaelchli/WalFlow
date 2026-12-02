@@ -42,7 +42,7 @@ export default function SignalEdge({
       <path
         d={edgePath}
         fill="none"
-        stroke="#000"
+        stroke="var(--color-surface)"
         strokeOpacity={0}
         strokeWidth={16}
         className="react-flow__edge-interaction"

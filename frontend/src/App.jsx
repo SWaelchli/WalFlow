@@ -70,6 +70,7 @@ import ReliefScenarioManager from './components/overlays/ReliefScenarioManager';
 import { AuthProvider } from './context/AuthProvider';
 import { useAuth } from './hooks/useAuth';
 import { UnitProvider, useUnits } from './context/UnitContext';
+import { useTheme } from './context/ThemeContext';
 
 import { useWebSocketSimulation } from './hooks/useWebSocketSimulation';
 import { useCanvasHistory } from './hooks/useCanvasHistory';
@@ -296,6 +297,7 @@ function WalFlowContent() {
   } = useOperatingCases({ nodes });
 
   const { unitSystem, setUnitSystem, pressureBasis, setPressureBasis, flowUnit, setFlowUnit, setAtmosphericPressure } = useUnits();
+  const { theme, resolvedTheme, setTheme } = useTheme();
   const dragCounter = useRef(0);
   const [isFileDragging, setIsFileDragging] = useState(false);
 
@@ -314,7 +316,9 @@ function WalFlowContent() {
     pressureBasis,
     setPressureBasis,
     flowUnit,
-    setFlowUnit
+    setFlowUnit,
+    theme,
+    setTheme
   });
   // Solver settings in force (Drawing > Project > Global): what the solver and the result hash see
   const effectiveGlobalSettings = useMemo(
@@ -864,7 +868,7 @@ function WalFlowContent() {
         let style = {};
 
         if (e.selected && !isSignal) {
-          style = { stroke: '#3b82f6', strokeWidth: 3 };
+          style = { stroke: 'var(--color-info)', strokeWidth: 3 };
         }
 
         return { ...e, style };
@@ -1593,7 +1597,7 @@ function WalFlowContent() {
         },
         style: isSignal ? edge.style : {
           ...edge.style,
-          stroke: heatmapSettings.mode !== 'default' ? undefined : (hasFlow ? 'var(--color-primary)' : 'var(--color-brand-dark)'),
+          stroke: heatmapSettings.mode !== 'default' ? undefined : (hasFlow ? 'var(--color-primary)' : 'var(--color-brand-ink)'),
           strokeWidth: hasFlow ? 3.5 : 2.5,
         }
       };
@@ -1989,7 +1993,7 @@ function WalFlowContent() {
               left: 16,
               right: 16,
               bottom: 16,
-              backgroundColor: 'rgba(15, 23, 42, 0.88)',
+              backgroundColor: 'color-mix(in srgb, var(--color-surface-dark) 88%, transparent)',
               backdropFilter: 'blur(8px)',
               WebkitBackdropFilter: 'blur(8px)',
               zIndex: 'calc(var(--z-modal) - 1)',
@@ -1999,14 +2003,14 @@ function WalFlowContent() {
               justifyContent: 'center',
               border: '3px dashed var(--color-primary)',
               borderRadius: '16px',
-              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4)',
+              boxShadow: 'var(--shadow-xl)',
               pointerEvents: 'none',
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
             }}>
               <div style={{ marginBottom: '16px' }}>
                 <InboxIcon size={56} color="var(--color-primary)" />
               </div>
-              <h2 style={{ color: '#FFFFFF', margin: '0 0 8px 0', fontSize: 'var(--fs-2xl)', fontWeight: '700', letterSpacing: '-0.01em' }}>
+              <h2 style={{ color: 'var(--color-text-inverse)', margin: '0 0 8px 0', fontSize: 'var(--fs-2xl)', fontWeight: '700', letterSpacing: '-0.01em' }}>
                 Drop a .wlf file to open it
               </h2>
               <p style={{ color: 'var(--color-text-muted)', margin: 0, fontSize: 'var(--fs-md)', fontWeight: '500' }}>
@@ -2020,6 +2024,7 @@ function WalFlowContent() {
 
           <ReactFlow
             proOptions={PRO_OPTIONS}
+            colorMode={resolvedTheme}
             nodes={canvasNodes}
             edges={styledEdges} 
             nodeTypes={nodeTypes} 
@@ -2057,7 +2062,7 @@ function WalFlowContent() {
             elementsSelectable={canvasInteractive}
             minZoom={MIN_ZOOM}
           >
-            <Background color="#B8C9C8" gap={16} size={1} />
+            <Background gap={16} size={1} />
             <Controls onInteractiveChange={setCanvasInteractive}>
               <ControlButton 
                 onClick={() => runCommand('view.heatmap', commandCtx)}
@@ -2138,12 +2143,12 @@ function WalFlowContent() {
                 right: '24px',
                 backgroundColor: 'var(--color-brand-darkest)',
                 color: 'var(--color-text-inverse)',
-                border: '1px solid var(--color-brand-dark)',
+                border: '1px solid var(--color-brand-ink)',
                 borderRadius: '12px',
                 padding: '12px 18px',
                 fontSize: 'var(--fs-base)',
                 fontWeight: '600',
-                boxShadow: '0 10px 25px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--color-primary-tint)',
+                boxShadow: 'var(--shadow-lg)',
                 zIndex: 'var(--z-toast)',
                 display: 'flex',
                 alignItems: 'center',
@@ -2170,7 +2175,7 @@ function WalFlowContent() {
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: '#B8C9C8',
+                  color: 'var(--color-border-hover)',
                   cursor: 'pointer',
                   fontSize: 'var(--fs-md)',
                   padding: '2px 6px',

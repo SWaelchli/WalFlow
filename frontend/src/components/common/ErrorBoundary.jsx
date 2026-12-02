@@ -3,7 +3,7 @@ import { confirmDialog } from '../../utils/dialogs';
 import { readDraft, removeDraft } from '../../utils/draftStorage';
 
 const buttonStyle = {
-  background: '#F4F7F6', border: '1px solid #D8E2E1', borderRadius: '8px', color: '#1C2B2C',
+  background: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', borderRadius: '8px', color: 'var(--color-text-primary)',
   padding: '8px 14px', fontSize: 'var(--fs-base)', fontWeight: 600, cursor: 'pointer',
 };
 
@@ -52,22 +52,22 @@ export default class ErrorBoundary extends React.Component {
     if (!this.state.error) return this.props.children;
     const hasDraft = readDraft() != null;
     return (
-      <div role="alert" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#F4F7F6', color: '#1C2B2C', padding: '16px' }}>
-        <div style={{ maxWidth: 520, background: '#FFFFFF', border: '1px solid #D8E2E1', borderRadius: 12, padding: 24 }}>
+      <div role="alert" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-surface-muted)', color: 'var(--color-text-primary)', padding: '16px' }}>
+        <div style={{ maxWidth: 520, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 12, padding: 24 }}>
           <h1 style={{ fontSize: 'var(--fs-xl)', margin: '0 0 8px' }}>Something went wrong</h1>
-          <p style={{ fontSize: 'var(--fs-base)', color: '#587071', margin: '0 0 12px' }}>
+          <p style={{ fontSize: 'var(--fs-base)', color: 'var(--color-text-secondary)', margin: '0 0 12px' }}>
             WalFlow hit an unexpected error and could not draw this screen. {hasDraft ? 'Your last local draft is still stored in this browser.' : 'No local draft is stored in this browser.'}
           </p>
-          <pre style={{ fontSize: 'var(--fs-xs)', background: '#F4F7F6', border: '1px solid #EBF0EF', borderRadius: 8, padding: 8, whiteSpace: 'pre-wrap', margin: '0 0 16px' }}>
+          <pre style={{ fontSize: 'var(--fs-xs)', background: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', borderRadius: 8, padding: 8, whiteSpace: 'pre-wrap', margin: '0 0 16px' }}>
             {String(this.state.error?.message || this.state.error)}
           </pre>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" style={{ ...buttonStyle, background: '#395253', borderColor: '#395253', color: '#FFFFFF' }} onClick={() => window.location.reload()}>
+            <button type="button" style={{ ...buttonStyle, background: 'var(--color-brand-dark)', borderColor: 'var(--color-brand-dark)', color: 'var(--color-text-inverse)' }} onClick={() => window.location.reload()}>
               Reload{hasDraft ? ' and restore last draft' : ''}
             </button>
             {hasDraft && <button type="button" style={buttonStyle} onClick={this.exportDraft}>Export draft as file</button>}
             {hasDraft && (
-              <button type="button" style={{ ...buttonStyle, background: '#FEF2F2', borderColor: '#FEE2E2', color: 'var(--color-danger-text)' }} onClick={this.discardDraftAndReload}>
+              <button type="button" style={{ ...buttonStyle, background: 'var(--color-danger-tint)', borderColor: 'var(--color-danger-border)', color: 'var(--color-danger-text)' }} onClick={this.discardDraftAndReload}>
                 Discard draft and reload
               </button>
             )}

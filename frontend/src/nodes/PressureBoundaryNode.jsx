@@ -51,13 +51,13 @@ export default function PressureBoundaryNode({ id, data, selected }) {
         <circle
           cx="30" cy="30" r="20"
           fill="var(--color-surface)"
-          stroke="var(--color-brand-dark)"
+          stroke="var(--color-brand-ink)"
           strokeWidth="2.5"
         />
         {/* Inner solid circle (Constant pressure indicator) */}
         <circle
           cx="30" cy="30" r="7"
-          fill="var(--color-brand-dark)"
+          fill="var(--color-brand-ink)"
         />
       </svg>
 

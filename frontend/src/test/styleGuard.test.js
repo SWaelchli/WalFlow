@@ -105,3 +105,80 @@ describe('style guard: real source files', () => {
     expect(problems, problems.join('\n')).toEqual([]);
   });
 });
+
+// Dark theme (MASTER.md "Dark Theme"): no colour literals anywhere in components, and brand-dark is a fill only.
+const SRC_DIR = join(here, '..');
+const CSS_PATH = join(SRC_DIR, 'index.css');
+// The computed heatmap colours are the only literals allowed, and only as hsl()
+const HSL_ALLOWED = ['edges/PipeEdge.jsx', 'components/overlays/HeatmapLegend.jsx'];
+const ANY_COLOUR_RULES = [
+  ...COLOUR_RULES,
+  { name: 'hsl/hsla colour', re: /\bhsla?\s*\(/ },
+];
+// `#8209;` of an HTML entity is no colour
+const withoutEntities = (line) => line.replace(/&#x?[0-9a-fA-F]+;/g, '');
+const colourViolations = (line, file) => {
+  const text = withoutEntities(line);
+  return ANY_COLOUR_RULES
+    .filter((r) => !(r.name === 'hsl/hsla colour' && HSL_ALLOWED.includes(file)))
+    .filter((r) => r.re.test(text)).map((r) => r.name);
+};
+// brand-dark as the colour of text, icons or lines (property color, fill or stroke); fills and borders are fine
+const BRAND_DARK_TEXT = { name: 'brand-dark as text colour (use --color-brand-ink)', re: /(?<![-\w])(?:color|fill|stroke)\s*[:=]\s*\{?\s*['"`]?var\(--color-brand-dark\)/ };
+
+function sourceFiles(dir, base = '') {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const rel = base ? `${base}/${e.name}` : e.name;
+    if (e.isDirectory()) return e.name === 'test' ? [] : sourceFiles(join(dir, e.name), rel);
+    return /\.jsx?$/.test(e.name) && !/\.test\.jsx?$/.test(e.name) ? [rel] : [];
+  });
+}
+
+describe('style guard: colour literals in components', () => {
+  it.each([
+    ["color: '#fff'", 'a.jsx', ['hex colour']],
+    ['<path fill="rgba(0,0,0,.2)" />', 'a.jsx', ['rgb/rgba colour']],
+    ["color: 'hsl(10, 90%, 46%)'", 'a.jsx', ['hsl/hsla colour']],
+    ["return `hsl(${hue}, 90%, 46%)`;", 'edges/PipeEdge.jsx', []],
+    ["fill: '#fff'", 'edges/PipeEdge.jsx', ['hex colour']],
+    ['outside ISO 5167&#8209;2 range', 'a.jsx', []],
+    ["color: 'var(--color-text-primary)'", 'a.jsx', []],
+  ])('classifies %s in %s', (line, file, expected) => {
+    expect(colourViolations(line, file)).toEqual(expected);
+  });
+
+  it('no component or utility source file holds a hex, rgb(a) or hsl(a) colour literal', () => {
+    const files = sourceFiles(SRC_DIR);
+    expect(files.length, 'no source files found').toBeGreaterThan(50);
+    const problems = [];
+    for (const file of files) {
+      readFileSync(join(SRC_DIR, file), 'utf8').split(/\r?\n/).forEach((line, i) => {
+        for (const rule of colourViolations(line, file)) problems.push(`${file}:${i + 1}: ${rule}: ${line.trim()}`);
+      });
+    }
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+});
+
+describe('style guard: brand-dark is a fill, not a text colour', () => {
+  it.each([
+    ['color: var(--color-brand-dark);', 1],
+    ["style={{ color: 'var(--color-brand-dark)' }}", 1],
+    ['stroke="var(--color-brand-dark)"', 1],
+    ['background-color: var(--color-brand-dark);', 0],
+    ['border-color: var(--color-brand-dark);', 0],
+    ['color: var(--color-brand-ink);', 0],
+  ])('classifies %s', (line, count) => {
+    expect(BRAND_DARK_TEXT.re.test(line) ? 1 : 0).toBe(count);
+  });
+
+  it('no stylesheet rule or component sets colour, fill or stroke to brand-dark (node readouts and status badges included)', () => {
+    const problems = [];
+    const scan = (file, text) => text.split(/\r?\n/).forEach((line, i) => {
+      if (BRAND_DARK_TEXT.re.test(line)) problems.push(`${file}:${i + 1}: ${BRAND_DARK_TEXT.name}: ${line.trim()}`);
+    });
+    scan('index.css', readFileSync(CSS_PATH, 'utf8'));
+    for (const file of sourceFiles(SRC_DIR)) scan(file, readFileSync(join(SRC_DIR, file), 'utf8'));
+    expect(problems, problems.join('\n')).toEqual([]);
+  });
+});

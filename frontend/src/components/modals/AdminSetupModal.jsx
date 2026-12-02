@@ -62,7 +62,7 @@ const AdminSetupModal = ({ isOpen, onClose }) => {
               justifyContent: 'center',
               boxShadow: '0 4px 12px var(--color-primary-glow)'
             }}>
-              <CrownIcon size={22} color="#ffffff" />
+              <CrownIcon size={22} color="var(--color-text-inverse)" />
             </div>
             <div>
               <h3 className="modal-title" style={{ fontSize: 'var(--fs-xl)' }}>
@@ -82,7 +82,7 @@ const AdminSetupModal = ({ isOpen, onClose }) => {
         <form onSubmit={handleSubmit} style={{ padding: '24px 28px' }}>
           {error && (
             <div style={{
-              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              backgroundColor: 'var(--color-danger-tint)',
               border: '1px solid var(--color-danger)',
               borderRadius: '10px',
               padding: '12px 14px',

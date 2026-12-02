@@ -56,26 +56,26 @@ export default function PressureSafetyValveNode({ id, data, selected }) {
     >
       <svg width="60" height="60" viewBox="0 0 60 60">
         {/* Opposite Triangles (Valve Seat) */}
-        <polygon points="10,20 10,50 30,35" fill={status !== 'closed' ? 'var(--color-primary)' : 'var(--color-surface)'} stroke="var(--color-brand-dark)" strokeWidth="2.5" />
-        <polygon points="50,20 50,50 30,35" fill={status !== 'closed' ? 'var(--color-primary)' : 'var(--color-surface)'} stroke="var(--color-brand-dark)" strokeWidth="2.5" />
+        <polygon points="10,20 10,50 30,35" fill={status !== 'closed' ? 'var(--color-primary)' : 'var(--color-surface)'} stroke="var(--color-brand-ink)" strokeWidth="2.5" />
+        <polygon points="50,20 50,50 30,35" fill={status !== 'closed' ? 'var(--color-primary)' : 'var(--color-surface)'} stroke="var(--color-brand-ink)" strokeWidth="2.5" />
 
         {/* Top Bonnet / Spring Box */}
-        <line x1="30" y1="35" x2="30" y2="14" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-        <rect x="24" y="6" width="12" height="10" fill="var(--color-surface-hover)" stroke="var(--color-brand-dark)" strokeWidth="1.8" rx="2" />
+        <line x1="30" y1="35" x2="30" y2="14" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+        <rect x="24" y="6" width="12" height="10" fill="var(--color-surface-hover)" stroke="var(--color-brand-ink)" strokeWidth="1.8" rx="2" />
         {valveType === 'pilot' ? (
           // Pilot-operated: pilot box marked "P"
           <text x="30" y="14" textAnchor="middle" className="symbol-text-meta">P</text>
         ) : (
           <>
             {/* Spring Coil Lines */}
-            <line x1="27" y1="9" x2="33" y2="9" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-            <line x1="27" y1="11.5" x2="33" y2="11.5" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
-            <line x1="27" y1="14" x2="33" y2="14" stroke="var(--color-brand-dark)" strokeWidth="1.5" />
+            <line x1="27" y1="9" x2="33" y2="9" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+            <line x1="27" y1="11.5" x2="33" y2="11.5" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
+            <line x1="27" y1="14" x2="33" y2="14" stroke="var(--color-brand-ink)" strokeWidth="1.5" />
           </>
         )}
         {valveType === 'balanced_bellows' && (
           // Bellows on the stem
-          <polyline points="30,17 26,19 34,22 26,25 34,28 30,30" fill="none" stroke="var(--color-brand-dark)" strokeWidth="1.3" strokeLinejoin="round" />
+          <polyline points="30,17 26,19 34,22 26,25 34,28 30,30" fill="none" stroke="var(--color-brand-ink)" strokeWidth="1.3" strokeLinejoin="round" />
         )}
       </svg>
 
