@@ -130,7 +130,7 @@ const LoginModal = ({ isOpen, onClose }) => {
               border: '1px solid var(--color-success)',
               borderRadius: '10px',
               padding: '12px 14px',
-              color: 'var(--color-success)',
+              color: 'var(--color-success-text)',
               fontSize: 'var(--fs-base)',
               marginBottom: '18px',
               lineHeight: '1.4'

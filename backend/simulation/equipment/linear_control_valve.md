@@ -2,7 +2,7 @@
 
 ## 1. Overview & Purpose
 
-A control valve with a fixed, user-set opening and a linear trim. It is a passive resistance: the pressure drop follows the liquid Cv equation for the effective Cv at that opening. Use it for a throttling valve, a hand valve or a control valve at a known position.
+Shown in the app as **Manual Valve**. A control valve with a fixed, user-set opening and a linear trim. It is a passive resistance: the pressure drop follows the liquid Cv equation for the effective Cv at that opening. Use it for a throttling valve, a hand valve or a control valve at a known position.
 
 The same valve equation is used by the [linear regulator](linear_regulator.md) and the [remote control valve](remote_control_valve.md); there the solver sets the opening instead of the user.
 

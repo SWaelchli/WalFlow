@@ -67,6 +67,14 @@ describe('Sidebar examples pane', () => {
   });
 });
 
+describe('Sidebar component palette', () => {
+  it('names the manual valve and tells it apart from the pressure regulator', () => {
+    render(sidebar(null, 'components'));
+    expect(screen.getByText('Manual Valve').parentElement.textContent).toContain('Fixed opening, set by hand');
+    expect(screen.getByText('Pressure Regulator').parentElement.textContent).toContain('PCV, holds a set pressure');
+  });
+});
+
 describe('Sidebar project pipe classes', () => {
   const ME = { id: 'u1', username: 'me' };
   const OWNER = [{ user_id: 'u1', role: 'owner' }];

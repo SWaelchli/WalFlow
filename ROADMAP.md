@@ -60,7 +60,7 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 ### ⚙️ Physics & Simulation
 
 - [ ] **📈 Pump Curve from Datasheet Points**
-  * **Concept:** Enter a centrifugal pump curve as several (flow, head) points in a table in the pump inspector, with paste from the clipboard (e.g. columns copied from a datasheet or spreadsheet), and fit the model curve through them. Today the curve cannot be entered point by point (UX audit 2026-10-28, deferred from the findings list).
+  * **Concept:** Enter a centrifugal pump curve as several (flow, head) points in a table in the pump inspector, with paste from the clipboard (e.g. columns copied from a datasheet or spreadsheet), and fit the model curve through them. Today the curve cannot be entered point by point (UX audits 2026-10-28 and 2026-12-02, deferred from the findings list).
   * **Implementation notes:** backend fit in the pump model and its `.md`; frontend point table and clipboard paste parser in the pump inspector. Tests: reference rows for the fitted curve through datasheet points in the pump's unit tests (keep the pump in `PUMP_DATA`), Vitest cases for the paste parser.
   * **Engineering Value:** Models a real pump from its vendor datasheet without hand-deriving curve coefficients.
 

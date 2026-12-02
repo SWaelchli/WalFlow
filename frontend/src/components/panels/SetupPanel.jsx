@@ -25,6 +25,77 @@ import InstrumentSetup from './InstrumentSetup';
 import { clickableProps } from '../../utils/a11yProps';
 import { portNumberLabel, sensingPortLabel, sensingPortsFor } from '../../utils/portLabels';
 
+// Field key -> label shown in the inspector (without unit), used in validation messages
+const FIELD_NAMES = {
+  npshr_m: 'NPSHr',
+  npsh_margin_m: 'NPSH margin',
+  length_m: 'Pipe Length',
+  diameter_m: 'Pipe Class & Dimensions',
+  level_m: 'Fluid Level',
+  elevation_m: 'Elevation',
+  temperature_k: 'Temp',
+  active: 'Operating Status',
+  flow_rated_lmin: 'Rated Flow',
+  head_rated_m: 'Rated Head',
+  rise_to_shutoff_pct: 'Rise to Shut-off',
+  efficiency_pct: 'Pump Efficiency',
+  drive_type: 'Drive',
+  max_discharge_pressure_bara: 'Max. Discharge Pressure',
+  motor_power_kw: 'Motor Rating',
+  set_pressure_bara: 'Set Pressure',
+  set_flow_lmin: 'Set Flow',
+  min_suction_pressure_bara: 'Min. Suction Pressure',
+  relief_ramp_enabled: 'Ramp during relief analysis',
+  max_cv: 'Max Cv',
+  set_pressure_pa: 'Set Point',
+  set_temperature_c: 'Set Temperature',
+  opening_pct: 'Opening',
+  set_pressure_barg: 'Set Pressure',
+  cv: 'Flow Coefficient',
+  valve_type: 'Valve Type',
+  design_superimposed_bp_barg: 'Design Superimposed Backpressure',
+  action_mode: 'Relief Action Mode',
+  blowdown_pct: 'Blowdown',
+  forced_state: 'Contingency Test Mode',
+  burst_pressure_barg: 'Burst Pressure',
+  bore_type: 'Bore Configuration',
+  orifice_diameter_m: 'Orifice Restriction Diameter',
+  cracking_pressure_bar: 'Cracking ΔP',
+  rating_method: 'Rating Method',
+  rated_flow_lmin: 'Rated Flow',
+  rated_cooling_kw: 'Rated Cooling',
+  design_inlet_temp_c: 'Design Inlet Temp',
+  design_outlet_temp_c: 'Design Outlet Temp',
+  ua_direct_w_k: 'Heat Transfer Coeff',
+  cooler_type: 'Cooler Type',
+  tube_side_share_pct: 'Tube-side Resistance Share',
+  medium_temp_c: 'Cooling Medium Temp',
+  design_air_temp_c: 'Design Air Inlet Temp',
+  rated_dp_bar: 'Rated ΔP',
+  dp_clean_bar: 'Clean ΔP',
+  dp_terminal_bar: 'Terminal ΔP',
+  flow_ref_lmin: 'Rated Flow',
+  clogging_pct: 'Clogging Level',
+  ref_viscosity_mpas: 'Reference viscosity',
+  standard: 'Standard',
+  restriction_model: 'Restriction Model',
+  fluid_type: 'Calibration Fluid',
+  flow_base_lmin: 'Baseline Flow',
+  inlet_pressure_base_bara: 'Baseline Inlet Pressure',
+  outlet_pressure_base_bara: 'Baseline Outlet Pressure',
+  temp_base_c: 'Baseline Temp',
+  reducer_type: 'Reducer Type',
+  diameter_in_m: 'Inlet Diameter',
+  diameter_out_m: 'Outlet Diameter',
+  cone_angle_deg: 'Included Angle',
+  fl: 'F_L',
+  fd: 'F_d',
+  label: 'Name tag',
+};
+
+// Pipes above this length are accepted but flagged next to the field
+const MAX_TYPICAL_PIPE_LENGTH_M = 10000;
+
 const FLOW_SPLIT_OPTIONS = [
   ['common_pressure', 'Calculate flow per port based on equal pressure'],
   ['total_split', 'Distribute flow equally between ports'],
@@ -81,9 +152,16 @@ export default function SetupPanel({
   const psvPilotLine = allEdges.find(e => e.target === id && e.targetHandle === 'signal-in');
   const psvPilotSource = psvPilotLine ? allNodes.find(n => n.id === psvPilotLine.source) : null;
 
-  const renderLabel = (labelStr, propKey) => (
+  // One id per field of the open component, shared by its label (htmlFor) and its control (id)
+  const fieldId = (key) => `field-${String(id).replace(/[^A-Za-z0-9_-]/g, '_')}-${key}`;
+
+  // `group` labels a block of several controls (no single control to point at): shown as text, not a label
+  const renderLabel = (labelStr, propKey, { group = false } = {}) => {
+    return (
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-      <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>{labelStr}</label>
+      {group
+        ? <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>{labelStr}</span>
+        : <label htmlFor={propKey ? fieldId(propKey) : undefined} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>{labelStr}</label>}
       {propKey && (
         <PropertyBadge
           propKey={propKey}
@@ -94,14 +172,23 @@ export default function SetupPanel({
         />
       )}
     </div>
-  );
+    );
+  };
+
+  // Name of a field in the user's words: the label on screen, else the key read as plain text
+  const fieldName = (key) => {
+    if (key === 'length_m' && isNode) return 'Transition Length';
+    if (FIELD_NAMES[key]) return FIELD_NAMES[key];
+    const words = key.replace(/_(m|k|c|pa|bar|barg|bara|lmin|pct|kw|w_k|deg|mpas)$/, '').replace(/_/g, ' ');
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
 
   // NPSH inputs shared by both pump types; lengths are shown in metres / feet
   const renderNpshFields = () => (
     <>
       <div>
         {renderLabel(`NPSHr [${isImperial ? 'ft' : 'm'}] (0 = not entered)`, 'npshr_m')}
-        <input
+        <input id={fieldId('npshr_m')}
           type="number" min="0" step="0.1" placeholder="0"
           className="form-input" style={{ width: '100%' }}
           value={localDrafts.npshr_m !== undefined ? localDrafts.npshr_m : (isImperial ? (Number(effectiveData.npshr_m ?? 0) * 3.280839895).toFixed(1) : (effectiveData.npshr_m ?? 0))}
@@ -111,7 +198,7 @@ export default function SetupPanel({
       </div>
       <div>
         {renderLabel(`NPSH margin [${isImperial ? 'ft' : 'm'}]`, 'npsh_margin_m')}
-        <input
+        <input id={fieldId('npsh_margin_m')}
           type="number" min="0" step="0.1"
           className="form-input" style={{ width: '100%' }}
           value={localDrafts.npsh_margin_m !== undefined ? localDrafts.npsh_margin_m : (isImperial ? (Number(effectiveData.npsh_margin_m ?? 0.5) * 3.280839895).toFixed(1) : (effectiveData.npsh_margin_m ?? 0.5))}
@@ -136,7 +223,7 @@ export default function SetupPanel({
     // Handle empty string
     if (finalValue === '' || finalValue === undefined || finalValue === null) {
       if (isCritical) {
-        notify(`${field} cannot be empty or zero. Reverting to previous value.`, 'error');
+        notify(`${fieldName(field)} cannot be empty or zero. Reverting to previous value.`, 'error');
         setLocalDrafts({}); 
         return;
       }
@@ -221,7 +308,7 @@ export default function SetupPanel({
           return;
         }
       } else if (isNaN(numericValue) || numericValue <= 0) {
-        notify(`${field} must be a positive number greater than zero.`, 'warning');
+        notify(`${fieldName(field)} must be greater than zero.`, 'warning');
         setLocalDrafts({});
         return;
       }
@@ -302,12 +389,14 @@ export default function SetupPanel({
     return (
       <div>
         <label
+          htmlFor={fieldId('valve_style_id')}
           title={styleHelp}
           style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}
         >
           Valve style
         </label>
         <select
+          id={fieldId('valve_style_id')}
           className="form-select"
           aria-label="Valve style"
           title={selectedLabel ? `${selectedLabel}\n\n${styleHelp}` : styleHelp}
@@ -342,7 +431,7 @@ export default function SetupPanel({
             {[['fl', 'F_L', fl, '0.01'], ['fd', 'F_d', fd, '0.01']].map(([field, name, value, step]) => (
               <div key={field} style={{ flex: 1 }}>
                 {renderLabel(name, field)}
-                <input
+                <input id={fieldId(field)}
                   type="number" min="0" step={step}
                   aria-label={name}
                   className="form-input" style={{ width: '100%' }}
@@ -494,8 +583,8 @@ export default function SetupPanel({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {type !== 'text_bubble' && (
             <div key="label">
-              <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Name tag</label>
-              <input 
+              <label htmlFor={fieldId('label')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Name tag</label>
+              <input id={fieldId('label')} 
                 className="form-input" style={{ width: '100%' }} 
                 value={localDrafts.label !== undefined ? localDrafts.label : (data.label || '')} 
                 onChange={(e) => handleDraftChange('label', e.target.value)}
@@ -524,7 +613,7 @@ export default function SetupPanel({
           {/* a measurement tap always shows its pin and an instrument has none, so neither has sensing toggles */}
           {isNode && type !== 'text_bubble' && type !== 'measure_point' && type !== 'instrument' && (
             <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '8px' }}>
-              <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: 'bold' }}>Sensing nodes (yellow pin)</label>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: 'bold' }}>Sensing nodes (yellow pin)</span>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
                 {sensingPorts.map(portId => (
                   <button
@@ -549,16 +638,21 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel(`Pipe Length [${isImperial ? 'ft' : 'm'}]`, 'length_m')}
-                <input 
+                <input id={fieldId('length_m')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.length_m !== undefined ? localDrafts.length_m : (isImperial ? (Number(data.length_m ?? 25.0) * 3.280839895).toFixed(2) : (data.length_m ?? 25.0))} 
                   onChange={(e) => handleDraftChange('length_m', e.target.value)}
                   onBlur={(e) => validateAndCommit('length_m', e.target.value, true)}
                 />
+                {Number(data.length_m) > MAX_TYPICAL_PIPE_LENGTH_M && (
+                  <p role="status" className="field-warning-hint">
+                    Longer than 10 km — check the value
+                  </p>
+                )}
               </div>
               <div>
-                {renderLabel('Pipe Class & Dimensions', 'diameter_m')}
+                {renderLabel('Pipe Class & Dimensions', 'diameter_m', { group: true })}
                 <PipeSelector 
                   data={data} 
                   availablePipeClasses={availablePipeClasses}
@@ -577,7 +671,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel(`Fluid Level [${isImperial ? 'ft' : 'm'}]`, 'level_m')}
-                <input 
+                <input id={fieldId('level_m')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.level_m !== undefined ? localDrafts.level_m : (isImperial ? (Number(effectiveData.level_m ?? 1.0) * 3.280839895).toFixed(2) : (effectiveData.level_m ?? 1.0))} 
@@ -587,7 +681,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Elevation [${isImperial ? 'ft' : 'm'}]`, 'elevation_m')}
-                <input 
+                <input id={fieldId('elevation_m')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.elevation_m !== undefined ? localDrafts.elevation_m : (isImperial ? (Number(effectiveData.elevation_m || 0) * 3.280839895).toFixed(2) : (effectiveData.elevation_m || 0))} 
@@ -597,7 +691,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Temp [${isImperial ? '°F' : '°C'}]`, 'temperature_k')}
-                <input 
+                <input id={fieldId('temperature_k')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.1" 
@@ -613,7 +707,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Operating Status', 'active')}
-                <select 
+                <select id={fieldId('active')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.active !== false ? "true" : "false"} 
                   onChange={(e) => {
@@ -627,7 +721,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Rated Flow [${labels.flow}]`, 'flow_rated_lmin')}
-                <input 
+                <input id={fieldId('flow_rated_lmin')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.flow_rated_lmin !== undefined ? localDrafts.flow_rated_lmin : toDisplayValue('flow_rated_lmin', effectiveData.flow_rated_lmin || 100)} 
@@ -637,7 +731,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Rated Head [${isImperial ? 'ft' : 'm'}]`, 'head_rated_m')}
-                <input
+                <input id={fieldId('head_rated_m')}
                   type="number"
                   step="0.1"
                   className="form-input" style={{ width: '100%' }}
@@ -662,7 +756,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Rise to Shut-off [%]', 'rise_to_shutoff_pct')}
-                <input 
+                <input id={fieldId('rise_to_shutoff_pct')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.rise_to_shutoff_pct !== undefined ? localDrafts.rise_to_shutoff_pct : (effectiveData.rise_to_shutoff_pct ?? 20.0)}
@@ -672,7 +766,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Pump Efficiency [%]', 'efficiency_pct')}
-                <input
+                <input id={fieldId('efficiency_pct')}
                   type="number"
                   min="1" max="100" step="1"
                   className="form-input" style={{ width: '100%' }}
@@ -697,7 +791,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Operating Status', 'active')}
-                <select 
+                <select id={fieldId('active')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.active !== false ? "true" : "false"} 
                   onChange={(e) => {
@@ -711,7 +805,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Rated Flow [${labels.flow}]`, 'flow_rated_lmin')}
-                <input 
+                <input id={fieldId('flow_rated_lmin')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.flow_rated_lmin !== undefined ? localDrafts.flow_rated_lmin : toDisplayValue('flow_rated_lmin', effectiveData.flow_rated_lmin || 0)} 
@@ -721,7 +815,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Drive', 'drive_type')}
-                <select
+                <select id={fieldId('drive_type')}
                   className="form-select"
                   style={{ width: '100%', height: '32px', fontSize: 'var(--fs-xs)' }}
                   value={effectiveData.drive_type || 'fixed_speed'}
@@ -738,7 +832,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Max. Discharge Pressure [${labels.pressureAbs}]`, 'max_discharge_pressure_bara')}
-                <input
+                <input id={fieldId('max_discharge_pressure_bara')}
                   type="number"
                   step="1"
                   className="form-input" style={{ width: '100%' }}
@@ -754,7 +848,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Motor Rating [${isImperial ? 'HP' : 'kW'}]`, 'motor_power_kw')}
-                <input 
+                <input id={fieldId('motor_power_kw')} 
                   type="number" 
                   step="0.1"
                   className="form-input" style={{ width: '100%' }} 
@@ -765,7 +859,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Pump Efficiency [%]', 'efficiency_pct')}
-                <input
+                <input id={fieldId('efficiency_pct')}
                   type="number"
                   className="form-input" style={{ width: '100%' }}
                   value={localDrafts.efficiency_pct !== undefined ? localDrafts.efficiency_pct : (effectiveData.efficiency_pct ?? 85)}
@@ -784,7 +878,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel(`Set Pressure [${labels.pressureAbs}]`, 'set_pressure_bara')}
-                <input
+                <input id={fieldId('set_pressure_bara')}
                   type="number"
                   className="form-input" style={{ width: '100%' }}
                   step="0.1"
@@ -798,7 +892,7 @@ export default function SetupPanel({
 
               <div>
                 {renderLabel(`Injected Temp [${isImperial ? '°F' : '°C'}]`, 'temperature_k')}
-                <input
+                <input id={fieldId('temperature_k')}
                   type="number"
                   className="form-input" style={{ width: '100%' }}
                   step="0.1"
@@ -880,7 +974,7 @@ export default function SetupPanel({
                 {!perPort && (
                 <div>
                   {renderLabel(`Set Flow [${labels.flow}]`, 'set_flow_lmin')}
-                  <input
+                  <input id={fieldId('set_flow_lmin')}
                     type="number"
                     min="0"
                     className="form-input" style={{ width: '100%' }}
@@ -923,9 +1017,9 @@ export default function SetupPanel({
 
                 {perPort && (
                   <div>
-                    <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>
+                    <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>
                       {`Flow per port [${labels.flow}]`}
-                    </label>
+                    </span>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '2px' }}>
                       {Array.from({ length: nPorts }, (_, k) => {
                         const draftKey = `port_flow_${k}`;
@@ -962,7 +1056,7 @@ export default function SetupPanel({
                 {!isDraw && (
                   <div>
                     {renderLabel(`Max. Discharge Pressure [${pressureUnit}]`, 'max_discharge_pressure_bara')}
-                    <input
+                    <input id={fieldId('max_discharge_pressure_bara')}
                       type="number"
                       className="form-input" style={{ width: '100%' }}
                       step="1"
@@ -977,7 +1071,7 @@ export default function SetupPanel({
                 {isDraw && (
                   <div>
                     {renderLabel(`Min. Suction Pressure [${pressureUnit}]`, 'min_suction_pressure_bara')}
-                    <input
+                    <input id={fieldId('min_suction_pressure_bara')}
                       type="number"
                       min="0"
                       className="form-input" style={{ width: '100%' }}
@@ -993,7 +1087,7 @@ export default function SetupPanel({
                 {!isDraw && (
                   <div>
                     {renderLabel(`Injected Temp [${isImperial ? '°F' : '°C'}]`, 'temperature_k')}
-                    <input
+                    <input id={fieldId('temperature_k')}
                       type="number"
                       className="form-input" style={{ width: '100%' }}
                       step="0.1"
@@ -1012,7 +1106,7 @@ export default function SetupPanel({
           {isNode && RELIEF_DRIVER_TYPES.includes(type) && !(type === 'flow_boundary' && effectiveData.flow_direction === 'draw') && (
             <div>
               {renderLabel('Ramp during relief analysis', 'relief_ramp_enabled')}
-              <select
+              <select id={fieldId('relief_ramp_enabled')}
                 className="form-select"
                 style={{ width: '100%', height: '32px', fontSize: 'var(--fs-xs)' }}
                 value={effectiveData.relief_ramp_enabled !== false ? 'true' : 'false'}
@@ -1031,7 +1125,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Max Cv', 'max_cv')}
-                <input 
+                <input id={fieldId('max_cv')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.max_cv !== undefined ? localDrafts.max_cv : (effectiveData.max_cv || 0)} 
@@ -1041,8 +1135,8 @@ export default function SetupPanel({
               </div>
               {renderValveStyle()}
               <div>
-                <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Regulation mode</label>
-                <select 
+                <label htmlFor={fieldId('backpressure')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Regulation mode</label>
+                <select id={fieldId('backpressure')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.backpressure ? "true" : "false"} 
                   onChange={(e) => {
@@ -1056,7 +1150,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Set Point [${labels.pressureAbs}]`, 'set_pressure_pa')}
-                <input 
+                <input id={fieldId('set_pressure_pa')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.1" 
@@ -1075,7 +1169,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Max Cv', 'max_cv')}
-                <input 
+                <input id={fieldId('max_cv')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.max_cv !== undefined ? localDrafts.max_cv : (effectiveData.max_cv || 0)} 
@@ -1086,7 +1180,7 @@ export default function SetupPanel({
               {renderValveStyle()}
               <div>
                 {renderLabel(`Set Temperature [${isImperial ? '°F' : '°C'}]`, 'set_temperature_c')}
-                <input 
+                <input id={fieldId('set_temperature_c')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.1" 
@@ -1096,8 +1190,8 @@ export default function SetupPanel({
                 />
               </div>
               <div>
-                <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Hot port selection</label>
-                <select 
+                <label htmlFor={fieldId('hot_port_idx')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Hot port selection</label>
+                <select id={fieldId('hot_port_idx')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.hot_port_idx || 0} 
                   onChange={(e) => onUpdate(id, { hot_port_idx: parseInt(e.target.value) })}
@@ -1113,7 +1207,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Max Cv', 'max_cv')}
-                <input 
+                <input id={fieldId('max_cv')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.max_cv !== undefined ? localDrafts.max_cv : (effectiveData.max_cv || 0)} 
@@ -1124,7 +1218,7 @@ export default function SetupPanel({
               {renderValveStyle()}
               <div>
                 {renderLabel('Opening [%]', 'opening_pct')}
-                <input 
+                <input id={fieldId('opening_pct')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   min="0" max="100" step="0.1" 
@@ -1144,7 +1238,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel(`Set Pressure [${gaugeLabel}]`, 'set_pressure_barg')}
-                <input
+                <input id={fieldId('set_pressure_barg')}
                   type="number" step="0.1" min="0.01"
                   className="form-input" style={{ width: '100%' }}
                   placeholder={effectiveData.set_pressure_barg ? undefined : 'Enter set pressure (gauge)'}
@@ -1167,7 +1261,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Flow Coefficient [Cv]', 'cv')}
-                <input 
+                <input id={fieldId('cv')} 
                   type="number" step="0.1" min="0.001"
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.cv !== undefined ? localDrafts.cv : (effectiveData.cv ?? 10.0)} 
@@ -1177,7 +1271,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Valve Type', 'valve_type')}
-                <select
+                <select id={fieldId('valve_type')}
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }}
                   value={psvValveType}
                   onChange={(e) => onUpdate(id, { valve_type: e.target.value })}
@@ -1197,7 +1291,7 @@ export default function SetupPanel({
               {psvValveType === 'conventional' && (
                 <div>
                   {renderLabel(`Design Superimposed Backpressure [${gaugeLabel}]`, 'design_superimposed_bp_barg')}
-                  <input
+                  <input id={fieldId('design_superimposed_bp_barg')}
                     type="number" step="0.1" min="0"
                     className="form-input" style={{ width: '100%' }}
                     value={localDrafts.design_superimposed_bp_barg !== undefined ? localDrafts.design_superimposed_bp_barg : toDisplayValue('design_superimposed_bp_barg', effectiveData.design_superimposed_bp_barg ?? 0)}
@@ -1213,7 +1307,7 @@ export default function SetupPanel({
               )}
               <div>
                 {renderLabel('Relief Action Mode', 'action_mode')}
-                <select
+                <select id={fieldId('action_mode')}
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }}
                   value={psvActionMode}
                   onChange={(e) => onUpdate(id, { action_mode: e.target.value })}
@@ -1231,7 +1325,7 @@ export default function SetupPanel({
               {psvActionMode === 'pop_action' && (
                 <div>
                   {renderLabel('Blowdown [% of set]', 'blowdown_pct')}
-                  <input 
+                  <input id={fieldId('blowdown_pct')} 
                     type="number" step="0.5" min="0" max="100"
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.blowdown_pct !== undefined ? localDrafts.blowdown_pct : (effectiveData.blowdown_pct ?? 7.0)} 
@@ -1272,7 +1366,7 @@ export default function SetupPanel({
               )}
               <div>
                 {renderLabel('Contingency Test Mode', 'forced_state')}
-                <select 
+                <select id={fieldId('forced_state')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.forced_state || 'auto'} 
                   onChange={(e) => onUpdate(id, { forced_state: e.target.value })}
@@ -1289,7 +1383,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel(`Burst Pressure (Δp) [${labels.pressureDiff}]`, 'burst_pressure_barg')}
-                <input
+                <input id={fieldId('burst_pressure_barg')}
                   type="number" step="0.1" min="0.01"
                   className="form-input" style={{ width: '100%' }}
                   placeholder={effectiveData.burst_pressure_barg ? undefined : 'Enter burst pressure (inlet − outlet)'}
@@ -1312,7 +1406,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Bore Configuration', 'bore_type')}
-                <select 
+                <select id={fieldId('bore_type')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.bore_type || 'full_bore'} 
                   onChange={(e) => onUpdate(id, { bore_type: e.target.value })}
@@ -1324,7 +1418,7 @@ export default function SetupPanel({
               {effectiveData.bore_type === 'reduced_bore' ? (
                 <div>
                   {renderLabel(`Orifice Restriction Diameter [${isImperial ? 'in' : 'mm'}]`, 'orifice_diameter_m')}
-                  <input 
+                  <input id={fieldId('orifice_diameter_m')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.orifice_diameter_m !== undefined ? localDrafts.orifice_diameter_m : (isImperial ? mToIn(effectiveData.orifice_diameter_m || 0.01) : mToMm(effectiveData.orifice_diameter_m || 0.01))} 
@@ -1338,7 +1432,7 @@ export default function SetupPanel({
               ) : (
                 <div>
                   {renderLabel('Flow Coefficient [Cv]', 'cv')}
-                  <input 
+                  <input id={fieldId('cv')} 
                     type="number" step="0.1" min="0.001"
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.cv !== undefined ? localDrafts.cv : (effectiveData.cv ?? 10.0)} 
@@ -1349,7 +1443,7 @@ export default function SetupPanel({
               )}
               <div>
                 {renderLabel('Contingency Test Mode', 'forced_state')}
-                <select 
+                <select id={fieldId('forced_state')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.forced_state || 'auto'} 
                   onChange={(e) => onUpdate(id, { forced_state: e.target.value })}
@@ -1366,7 +1460,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Flow Coefficient [Cv]', 'cv')}
-                <input 
+                <input id={fieldId('cv')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.1"
@@ -1377,7 +1471,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Cracking ΔP [${isImperial ? 'psi' : 'bar'}]`, 'cracking_pressure_bar')}
-                <input 
+                <input id={fieldId('cracking_pressure_bar')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.01" min="0"
@@ -1393,7 +1487,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Flow Coefficient [Cv]', 'cv')}
-                <input 
+                <input id={fieldId('cv')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.1"
@@ -1404,7 +1498,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Cracking ΔP [${isImperial ? 'psi' : 'bar'}]`, 'cracking_pressure_bar')}
-                <input 
+                <input id={fieldId('cracking_pressure_bar')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   step="0.01" min="0"
@@ -1415,7 +1509,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Orifice Diameter [${isImperial ? 'in' : 'mm'}]`, 'orifice_diameter_m')}
-                <input 
+                <input id={fieldId('orifice_diameter_m')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.orifice_diameter_m !== undefined ? localDrafts.orifice_diameter_m : (isImperial ? mToIn(effectiveData.orifice_diameter_m || 0.01) : mToMm(effectiveData.orifice_diameter_m || 0.01))} 
@@ -1442,7 +1536,7 @@ export default function SetupPanel({
               )}
               <div>
                 {renderLabel('Operating Status', 'active')}
-                <select 
+                <select id={fieldId('active')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.active !== false ? "true" : "false"} 
                   onChange={(e) => {
@@ -1456,7 +1550,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Rating Method', 'rating_method')}
-                <select 
+                <select id={fieldId('rating_method')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.rating_method || "rated_duty"} 
                   onChange={(e) => {
@@ -1471,7 +1565,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Rated Flow [${labels.flow}]`, 'rated_flow_lmin')}
-                <input 
+                <input id={fieldId('rated_flow_lmin')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.rated_flow_lmin !== undefined ? localDrafts.rated_flow_lmin : toDisplayValue('rated_flow_lmin', effectiveData.rated_flow_lmin || 500.0)} 
@@ -1482,7 +1576,7 @@ export default function SetupPanel({
               {(effectiveData.rating_method || "rated_duty") === "rated_duty" && (
                 <div>
                   {renderLabel(`Rated Cooling [${isImperial ? 'BTU/h' : 'kW'}]`, 'rated_cooling_kw')}
-                  <input 
+                  <input id={fieldId('rated_cooling_kw')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.rated_cooling_kw !== undefined ? localDrafts.rated_cooling_kw : (isImperial ? (Number(effectiveData.rated_cooling_kw ?? 300.0) * 3412.141633).toFixed(0) : (effectiveData.rated_cooling_kw ?? 300.0))} 
@@ -1494,7 +1588,7 @@ export default function SetupPanel({
               {((effectiveData.rating_method || "rated_duty") === "rated_duty" || (effectiveData.rating_method || "rated_duty") === "design_temps") && (
                 <div>
                   {renderLabel(`Design Inlet Temp [${isImperial ? '°F' : '°C'}]`, 'design_inlet_temp_c')}
-                  <input 
+                  <input id={fieldId('design_inlet_temp_c')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.design_inlet_temp_c !== undefined ? localDrafts.design_inlet_temp_c : (isImperial ? (Number(effectiveData.design_inlet_temp_c ?? 50.0) * 1.8 + 32).toFixed(1) : (effectiveData.design_inlet_temp_c ?? 50.0))} 
@@ -1506,7 +1600,7 @@ export default function SetupPanel({
               {(effectiveData.rating_method || "rated_duty") === "design_temps" && (
                 <div>
                   {renderLabel(`Design Outlet Temp [${isImperial ? '°F' : '°C'}]`, 'design_outlet_temp_c')}
-                  <input 
+                  <input id={fieldId('design_outlet_temp_c')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.design_outlet_temp_c !== undefined ? localDrafts.design_outlet_temp_c : (isImperial ? (Number(effectiveData.design_outlet_temp_c ?? 40.0) * 1.8 + 32).toFixed(1) : (effectiveData.design_outlet_temp_c ?? 40.0))} 
@@ -1518,7 +1612,7 @@ export default function SetupPanel({
               {(effectiveData.rating_method || "rated_duty") === "ua_direct" && (
                 <div>
                   {renderLabel('Heat Transfer Coeff [UA, W/K]', 'ua_direct_w_k')}
-                  <input 
+                  <input id={fieldId('ua_direct_w_k')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.ua_direct_w_k !== undefined ? localDrafts.ua_direct_w_k : (effectiveData.ua_direct_w_k || 1000.0)} 
@@ -1529,7 +1623,7 @@ export default function SetupPanel({
               )}
               <div>
                 {renderLabel('Cooler Type', 'cooler_type')}
-                <select 
+                <select id={fieldId('cooler_type')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.cooler_type || "water_cooled"} 
                   onChange={(e) => {
@@ -1543,7 +1637,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Tube-side Resistance Share [%]', 'tube_side_share_pct')}
-                <input
+                <input id={fieldId('tube_side_share_pct')}
                   type="number" min="0" max="100" step="1"
                   placeholder={(effectiveData.cooler_type || "water_cooled") === "air_cooled" ? '25 (default)' : '50 (default)'}
                   className="form-input" style={{ width: '100%' }}
@@ -1558,7 +1652,7 @@ export default function SetupPanel({
               {(effectiveData.cooler_type || "water_cooled") === "water_cooled" && (
                 <div>
                   {renderLabel(`Cooling Medium Temp [${isImperial ? '°F' : '°C'}]`, 'medium_temp_c')}
-                  <input 
+                  <input id={fieldId('medium_temp_c')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.medium_temp_c !== undefined ? localDrafts.medium_temp_c : (isImperial ? (Number(effectiveData.medium_temp_c ?? 10.0) * 1.8 + 32).toFixed(1) : (effectiveData.medium_temp_c ?? 10.0))} 
@@ -1570,7 +1664,7 @@ export default function SetupPanel({
               {(effectiveData.cooler_type || "water_cooled") === "air_cooled" && (effectiveData.rating_method || "rated_duty") !== "ua_direct" && (
                 <div>
                   {renderLabel(`Design Air Inlet Temp [${isImperial ? '°F' : '°C'}]`, 'design_air_temp_c')}
-                  <input
+                  <input id={fieldId('design_air_temp_c')}
                     type="number"
                     className="form-input" style={{ width: '100%' }}
                     value={localDrafts.design_air_temp_c !== undefined ? localDrafts.design_air_temp_c : (isImperial ? (Number(effectiveData.design_air_temp_c ?? 20.0) * 1.8 + 32).toFixed(1) : (effectiveData.design_air_temp_c ?? 20.0))}
@@ -1584,7 +1678,7 @@ export default function SetupPanel({
               )}
               <div>
                 {renderLabel(`Rated ΔP [${isImperial ? 'psi' : 'bar'}]`, 'rated_dp_bar')}
-                <input 
+                <input id={fieldId('rated_dp_bar')} 
                   type="number" step="0.01" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.rated_dp_bar !== undefined ? localDrafts.rated_dp_bar : toDisplayValue('rated_dp_bar', effectiveData.rated_dp_bar ?? 0.5)} 
@@ -1599,7 +1693,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel(`Clean ΔP [${isImperial ? 'psi' : 'bar'}]`, 'dp_clean_bar')}
-                <input 
+                <input id={fieldId('dp_clean_bar')} 
                   type="number" step="0.01" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.dp_clean_bar !== undefined ? localDrafts.dp_clean_bar : toDisplayValue('dp_clean_bar', effectiveData.dp_clean_bar || 0.2)} 
@@ -1609,7 +1703,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Terminal ΔP [${isImperial ? 'psi' : 'bar'}]`, 'dp_terminal_bar')}
-                <input 
+                <input id={fieldId('dp_terminal_bar')} 
                   type="number" step="0.1" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.dp_terminal_bar !== undefined ? localDrafts.dp_terminal_bar : toDisplayValue('dp_terminal_bar', effectiveData.dp_terminal_bar || 1.0)} 
@@ -1619,7 +1713,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Rated Flow [${labels.flow}]`, 'flow_ref_lmin')}
-                <input 
+                <input id={fieldId('flow_ref_lmin')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.flow_ref_lmin !== undefined ? localDrafts.flow_ref_lmin : toDisplayValue('flow_ref_lmin', effectiveData.flow_ref_lmin || 100.0)} 
@@ -1629,7 +1723,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Clogging Level [%]', 'clogging_pct')}
-                <input 
+                <input id={fieldId('clogging_pct')} 
                   type="number" 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.clogging_pct !== undefined ? localDrafts.clogging_pct : (effectiveData.clogging_pct ?? 0.0)} 
@@ -1639,7 +1733,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Reference viscosity [mPa·s] (0 = auto)', 'ref_viscosity_mpas')}
-                <input 
+                <input id={fieldId('ref_viscosity_mpas')} 
                   type="number" min="0" step="1" placeholder="auto"
                   className="form-input" style={{ width: '100%' }} 
                   title="Viscosity of the fluid the datasheet ΔP refers to. Auto: system fluid at 40 °C (oils, fuels) or 20 °C (aqueous)."
@@ -1666,7 +1760,7 @@ export default function SetupPanel({
               <>
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
-                    <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Connected pipe diameter ({isImperial ? 'in' : 'mm'})</label>
+                    <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Connected pipe diameter ({isImperial ? 'in' : 'mm'})</span>
                     {isTelemetryPipe && (
                       <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-brand-ink)', background: 'var(--color-surface-muted)', border: '1px solid var(--color-border)', borderRadius: '3px', padding: '1px 5px', fontWeight: '600' }}>
                         AUTO
@@ -1699,7 +1793,7 @@ export default function SetupPanel({
 
                 <div>
                   {renderLabel(`Orifice Restriction Diameter [${isImperial ? 'in' : 'mm'}]`, 'orifice_diameter_m')}
-                  <input 
+                  <input id={fieldId('orifice_diameter_m')} 
                     type="number" 
                     className="form-input" style={{ width: '100%' }} 
                     value={localDrafts.orifice_diameter_m !== undefined ? localDrafts.orifice_diameter_m : (isImperial ? mToIn(effectiveData.orifice_diameter_m || 0.07) : mToMm(effectiveData.orifice_diameter_m || 0.07))} 
@@ -1732,7 +1826,7 @@ export default function SetupPanel({
 
                 <div>
                   {renderLabel('Standard', 'standard')}
-                  <select 
+                  <select id={fieldId('standard')} 
                     style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                     value={_standard} 
                     onChange={(e) => onUpdate(id, { standard: e.target.value })}
@@ -1753,7 +1847,7 @@ export default function SetupPanel({
             <>
               <div>
                 {renderLabel('Restriction Model', 'restriction_model')}
-                <select 
+                <select id={fieldId('restriction_model')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.restriction_model || 'orifice'} 
                   onChange={(e) => onUpdate(id, { restriction_model: e.target.value })}
@@ -1777,7 +1871,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel('Calibration Fluid', 'fluid_type')}
-                <select 
+                <select id={fieldId('fluid_type')} 
                   style={{ width: '100%', fontSize: 'var(--fs-sm)', padding: '4px' }} 
                   value={effectiveData.fluid_type || 'system'} 
                   onChange={(e) => onUpdate(id, { fluid_type: e.target.value })}
@@ -1795,7 +1889,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Baseline Flow [${labels.flow}]`, 'flow_base_lmin')}
-                <input 
+                <input id={fieldId('flow_base_lmin')} 
                   type="number" 
                   step="0.1"
                   className="form-input" style={{ width: '100%' }} 
@@ -1806,7 +1900,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Baseline Inlet Pressure [${labels.pressureAbs}]`, 'inlet_pressure_base_bara')}
-                <input 
+                <input id={fieldId('inlet_pressure_base_bara')} 
                   type="number" 
                   step="0.05"
                   className="form-input" style={{ width: '100%' }} 
@@ -1817,7 +1911,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Baseline Outlet Pressure [${labels.pressureAbs}]`, 'outlet_pressure_base_bara')}
-                <input 
+                <input id={fieldId('outlet_pressure_base_bara')} 
                   type="number" 
                   step="0.05"
                   className="form-input" style={{ width: '100%' }} 
@@ -1828,7 +1922,7 @@ export default function SetupPanel({
               </div>
               <div>
                 {renderLabel(`Baseline Temp [${isImperial ? '°F' : '°C'}]`, 'temp_base_c')}
-                <input 
+                <input id={fieldId('temp_base_c')} 
                   type="number" 
                   step="0.5"
                   className="form-input" style={{ width: '100%' }} 
@@ -1840,7 +1934,7 @@ export default function SetupPanel({
             </>
           )}
 
-          {isNode && (type === 'reducer' || type === 'expander') && <ReducerSetup ctx={{ allEdges, availablePipeClasses, effectiveData, handleDraftChange, id, isImperial, localDrafts, onUpdate, reducerNotice, reducerStandards, scheduleStandards, renderLabel, setReducerNotice, smallLengthToM, validateAndCommit }} />}
+          {isNode && (type === 'reducer' || type === 'expander') && <ReducerSetup ctx={{ fieldId, allEdges, availablePipeClasses, effectiveData, handleDraftChange, id, isImperial, localDrafts, onUpdate, reducerNotice, reducerStandards, scheduleStandards, renderLabel, setReducerNotice, smallLengthToM, validateAndCommit }} />}
 
           {isNode && type === 'instrument' && (
             <InstrumentSetup id={id} data={data} allNodes={allNodes} allEdges={allEdges} isImperial={isImperial} onUpdate={onUpdate} />
@@ -1849,8 +1943,8 @@ export default function SetupPanel({
           {isNode && type === 'text_bubble' && (
             <>
               <div>
-                <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Title</label>
-                <input 
+                <label htmlFor={fieldId('title')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Title</label>
+                <input id={fieldId('title')} 
                   className="form-input" style={{ width: '100%' }} 
                   value={localDrafts.title !== undefined ? localDrafts.title : (data.title || 'NOTE')} 
                   onChange={(e) => handleDraftChange('title', e.target.value)}
@@ -1858,8 +1952,8 @@ export default function SetupPanel({
                 />
               </div>
               <div>
-                <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Note content</label>
-                <textarea 
+                <label htmlFor={fieldId('text')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Note content</label>
+                <textarea id={fieldId('text')} 
                   rows={4}
                   className="form-input"
                   style={{ width: '100%', height: 'auto', padding: '6px', resize: 'vertical' }} 
@@ -1869,8 +1963,8 @@ export default function SetupPanel({
                 />
               </div>
               <div>
-                <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Font size</label>
-                <select
+                <label htmlFor={fieldId('font_size')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>Font size</label>
+                <select id={fieldId('font_size')}
                   className="form-select"
                   style={{ width: '100%' }}
                   value={data.fontSize || 'md'}

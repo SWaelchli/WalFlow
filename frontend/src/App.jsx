@@ -530,12 +530,14 @@ function WalFlowContent() {
     return handleAddCase();
   }, [blockIfReadOnly, handleAddCase]);
 
-  const { requestSnapshot, resetHistory, hasEdits, undo, redo } = useCanvasHistory({
+  const { pushHistorySnapshot, requestSnapshot, resetHistory, hasEdits, undo, redo } = useCanvasHistory({
     nodes,
     edges,
+    cases,
     isReadOnly,
     setNodes,
     setEdges,
+    setCases,
     setSelectedNode,
     setSelectedEdge,
     handleRotation,
@@ -935,7 +937,7 @@ function WalFlowContent() {
       }
       setNodes(restoredNodes);
       setEdges(validEdges);
-      resetHistory(restoredNodes, validEdges);
+      resetHistory(restoredNodes, validEdges, clean.cases.length > 0 ? clean.cases : [DEFAULT_BASE_CASE]);
       fitViewPendingRef.current = true;
       // Settings of the loaded drawing replace the previous ones; old files keep their solver values as a
       // ticked drawing override, and their stored unit system is ignored (display preference of the user)
@@ -1210,7 +1212,7 @@ function WalFlowContent() {
   const updateNodeData = useCallback((nodeId, newData, targetCaseId = null) => {
     if (activeDiagram && !hasLock) {
       notifyReadOnly();
-      return;
+      return false;
     }
     const effectiveCaseId = targetCaseId || activeCaseId;
     const targetCaseObj = cases.find(c => c.id === effectiveCaseId) || DEFAULT_BASE_CASE;
@@ -1223,7 +1225,7 @@ function WalFlowContent() {
       const blocked = flipBlockedMessage(nodesRef.current, edgesRef.current, nodeId, newData.flow_direction);
       if (blocked) {
         notify(blocked, 'warning');
-        return;
+        return false;
       }
       // Pipes that turn around keep no results: their inlet and outlet values would show swapped until the next run
       const flipped = new Set(edgesRef.current
@@ -1274,6 +1276,7 @@ function WalFlowContent() {
         );
       }
     }
+    return true;
   }, [activeCaseId, cases, setNodes, setEdges, setCases, activeDiagram, hasLock, notifyReadOnly]);
 
   // Canvas valve slider: live-preview the opening on the backend, then store it case-aware
@@ -1289,7 +1292,7 @@ function WalFlowContent() {
   const updateEdgeData = useCallback((edgeId, newData) => {
     if (activeDiagram && !hasLock) {
       notifyReadOnly();
-      return;
+      return false;
     }
     // The selected pipe follows `edges` in an effect, so this updater stays free of side effects
     setEdges((eds) =>
@@ -1299,7 +1302,22 @@ function WalFlowContent() {
         data: { ...edge.data, ...newData }
       } : edge))
     );
+    return true;
   }, [setEdges, activeDiagram, hasLock, notifyReadOnly]);
+
+  // Inspector edits are committed one field at a time (blur, Enter, select, toggle): each is one undo step.
+  // The canvas valve slider calls updateNodeData directly, so a drag tick never records a step.
+  const commitNodeData = useCallback((nodeId, newData, targetCaseId = null) => {
+    const applied = updateNodeData(nodeId, newData, targetCaseId);
+    if (applied) requestSnapshot();
+    return applied;
+  }, [requestSnapshot, updateNodeData]);
+
+  const commitEdgeData = useCallback((edgeId, newData) => {
+    const applied = updateEdgeData(edgeId, newData);
+    if (applied) requestSnapshot();
+    return applied;
+  }, [requestSnapshot, updateEdgeData]);
 
   const onDragEnter = useCallback((event) => {
     event.preventDefault();
@@ -1420,7 +1438,7 @@ function WalFlowContent() {
     fitViewPendingRef.current = true;
     setNodes([]);
     setEdges([]);
-    resetHistory([], []);
+    resetHistory([], [], [DEFAULT_BASE_CASE]);
     setSelectedNode(null);
     setSelectedEdge(null);
     setCases([DEFAULT_BASE_CASE]);
@@ -1575,6 +1593,10 @@ function WalFlowContent() {
   const valveChangeRef = useRef(handleCanvasValveChange);
   useEffect(() => { valveChangeRef.current = handleCanvasValveChange; });
   const stableValveChange = useCallback((value, nodeId) => valveChangeRef.current(value, nodeId), []);
+  // One undo step when a slider drag ends: the state already holds the final opening, so record it directly
+  const valveCommitRef = useRef(null);
+  useEffect(() => { valveCommitRef.current = () => pushHistorySnapshot(nodes, edges, cases); });
+  const stableValveCommit = useCallback(() => valveCommitRef.current?.(), []);
 
   const styledEdges = useMemo(() => {
     const deps = [cases, activeCaseId, telemetryMode, isSimulating, heatmapSettings.mode, computedHeatmapRange.min, computedHeatmapRange.max];
@@ -1605,7 +1627,7 @@ function WalFlowContent() {
   }, [edges, edgeCache, cases, activeCaseId, telemetryMode, isSimulating, heatmapSettings.mode, computedHeatmapRange]);
 
   const interactiveNodes = useMemo(() => {
-    return mapCached(nodes, nodeCache, [cases, activeCaseId, telemetryMode, rotateNode, stableValveChange], (node) => {
+    return mapCached(nodes, nodeCache, [cases, activeCaseId, telemetryMode, rotateNode, stableValveChange, stableValveCommit], (node) => {
       const effectiveData = getEffectiveNodeData(node, cases, activeCaseId, telemetryMode);
       const hasOverrides = hasActiveOverrides(node.id, cases, activeCaseId);
       return {
@@ -1617,10 +1639,11 @@ function WalFlowContent() {
           hasCaseOverrides: hasOverrides,
           onRotate: rotateNode,
           onChange: (node.type === 'linear_control_valve' || node.type === 'remote_control_valve') ? stableValveChange : undefined,
+          onChangeEnd: node.type === 'linear_control_valve' ? stableValveCommit : undefined,
         }
       };
     });
-  }, [nodes, nodeCache, cases, activeCaseId, telemetryMode, rotateNode, stableValveChange]);
+  }, [nodes, nodeCache, cases, activeCaseId, telemetryMode, rotateNode, stableValveChange, stableValveCommit]);
 
   // Site atmospheric pressure of the active case: the offset of the gauge pressure basis
   const activeAtmosphericPa = getActiveCase(cases, activeCaseId)?.overrides?.global_settings?.atmospheric_pressure ?? effectiveGlobalSettings.atmospheric_pressure;
@@ -2008,7 +2031,7 @@ function WalFlowContent() {
               transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)'
             }}>
               <div style={{ marginBottom: '16px' }}>
-                <InboxIcon size={56} color="var(--color-primary)" />
+                <InboxIcon size={56} color="var(--color-primary-text)" />
               </div>
               <h2 style={{ color: 'var(--color-text-inverse)', margin: '0 0 8px 0', fontSize: 'var(--fs-2xl)', fontWeight: '700', letterSpacing: '-0.01em' }}>
                 Drop a .wlf file to open it
@@ -2175,7 +2198,7 @@ function WalFlowContent() {
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: 'var(--color-border-hover)',
+                  color: 'var(--color-text-muted)',
                   cursor: 'pointer',
                   fontSize: 'var(--fs-md)',
                   padding: '2px 6px',
@@ -2269,15 +2292,15 @@ function WalFlowContent() {
           edge={selectedEdge}
           effectiveNode={effectiveSelectedNode}
           effectiveEdge={effectiveSelectedEdge}
-          onUpdate={updateNodeData}
-          onUpdateEdge={updateEdgeData}
+          onUpdate={commitNodeData}
+          onUpdateEdge={commitEdgeData}
           onDelete={onDeleteNode}
           onDeleteEdge={onDeleteEdge}
           onCollapse={() => setInspectorCollapsed(true)}
           heatmapActive={heatmapActive}
           cases={cases}
           activeCaseId={activeCaseId}
-          onResetCaseOverride={handleResetCaseOverride}
+          onResetCaseOverride={(nodeId, propKey) => { requestSnapshot(); handleResetCaseOverride(nodeId, propKey); }}
           allNodes={nodes}
           allEdges={styledEdges}
           unmitigatedTelemetry={unmitigatedTelemetry}
@@ -2296,8 +2319,8 @@ function WalFlowContent() {
           edges={styledEdges} 
           rawNodes={nodes}
           rawEdges={edges}
-          onUpdateEdge={updateEdgeData} 
-          onUpdateNode={updateNodeData}
+          onUpdateEdge={commitEdgeData} 
+          onUpdateNode={commitNodeData}
           onSelectNode={selectNodeById}
           onSelectEdge={selectEdgeById}
           cases={cases}

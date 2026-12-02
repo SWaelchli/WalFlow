@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseColourRoles } from './colourRoles';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const NODES_DIR = join(here, '..', 'nodes');
@@ -109,6 +110,7 @@ describe('style guard: real source files', () => {
 // Dark theme (MASTER.md "Dark Theme"): no colour literals anywhere in components, and brand-dark is a fill only.
 const SRC_DIR = join(here, '..');
 const CSS_PATH = join(SRC_DIR, 'index.css');
+const MASTER_PATH = join(SRC_DIR, '..', '..', 'design-system', 'walflow', 'MASTER.md');
 // The computed heatmap colours are the only literals allowed, and only as hsl()
 const HSL_ALLOWED = ['edges/PipeEdge.jsx', 'components/overlays/HeatmapLegend.jsx'];
 const ANY_COLOUR_RULES = [
@@ -123,8 +125,14 @@ const colourViolations = (line, file) => {
     .filter((r) => !(r.name === 'hsl/hsla colour' && HSL_ALLOWED.includes(file)))
     .filter((r) => r.re.test(text)).map((r) => r.name);
 };
-// brand-dark as the colour of text, icons or lines (property color, fill or stroke); fills and borders are fine
-const BRAND_DARK_TEXT = { name: 'brand-dark as text colour (use --color-brand-ink)', re: /(?<![-\w])(?:color|fill|stroke)\s*[:=]\s*\{?\s*['"`]?var\(--color-brand-dark\)/ };
+// Custom properties declared in the `:root` blocks of a stylesheet
+const rootTokens = (css) => {
+  const tokens = new Map();
+  for (const block of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/:root\s*\{([^}]*)\}/g)) {
+    for (const decl of block[1].matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) tokens.set(decl[1], decl[2]);
+  }
+  return tokens;
+};
 
 function sourceFiles(dir, base = '') {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -160,22 +168,59 @@ describe('style guard: colour literals in components', () => {
   });
 });
 
-describe('style guard: brand-dark is a fill, not a text colour', () => {
+describe('style guard: fill and line tokens are not text colours', () => {
+  // The Fill and Line rows of the MASTER.md Colour Roles table
+  const declared = [...rootTokens(readFileSync(CSS_PATH, 'utf8')).keys()];
+  const roles = parseColourRoles(readFileSync(MASTER_PATH, 'utf8'), declared);
+  const NOT_TEXT = [...(roles.fill || []), ...(roles.line || [])];
+  const alternatives = NOT_TEXT.join('|');
+  // `color` (CSS property, style key or JSX prop) set to such a token; background-color and border-color do not match
+  const TEXT_ON_ROLE = { name: 'fill or line token as text colour', re: new RegExp(String.raw`(?<![-\w])color\s*[:=]\s*\{?\s*['"\u0060]?var\((?:${alternatives})\s*[,)]`) };
+  // brand-dark also must not colour an icon or a line (fill, stroke): that is --color-brand-ink
+  const BRAND_DARK_ICON = { name: 'brand-dark as icon or line colour (use --color-brand-ink)', re: /(?<![-\w])(?:fill|stroke)\s*[:=]\s*\{?\s*['"`]?var\(--color-brand-dark\)/ };
+  // A chart legend entry `{ value, type, color }` carries the colour of its chart line, not a text colour
+  const isLegendEntry = (line) => /\bvalue\s*:/.test(line) && /\btype\s*:/.test(line);
+  const lineViolations = (line) => [
+    ...(!isLegendEntry(line) && TEXT_ON_ROLE.re.test(line) ? [TEXT_ON_ROLE.name] : []),
+    ...(BRAND_DARK_ICON.re.test(line) ? [BRAND_DARK_ICON.name] : []),
+  ];
+
+  it('the role table yields the fill and line tokens', () => {
+    expect(roles.problems).toEqual([]);
+    expect(NOT_TEXT).toEqual(expect.arrayContaining([
+      '--color-primary', '--color-primary-hover', '--color-primary-active', '--color-success', '--color-warning', '--color-danger',
+      '--color-info', '--color-brand-dark', '--color-surface-dark', '--color-border', '--color-signal', '--color-inlet',
+      '--color-outlet', '--color-port-neutral', '--color-canvas-grid',
+    ]));
+  });
+
   it.each([
     ['color: var(--color-brand-dark);', 1],
     ["style={{ color: 'var(--color-brand-dark)' }}", 1],
     ['stroke="var(--color-brand-dark)"', 1],
+    ['color: var(--color-primary);', 1],
+    ['color: var(--color-primary-hover);', 1],
+    ["style={{ color: 'var(--color-danger)' }}", 1],
+    ['color: var(--color-border-active);', 1],
+    ['color: var(--color-signal, #000);', 1],
+    ['<Icon color="var(--color-success)" />', 1],
+    ['color: var(--color-primary-text);', 0],
+    ['color: var(--color-success-text);', 0],
+    ['color: var(--color-text-inverse);', 0],
+    ['background-color: var(--color-primary);', 0],
+    ['border-color: var(--color-border);', 0],
+    ['stroke: var(--color-primary);', 0],
     ['background-color: var(--color-brand-dark);', 0],
-    ['border-color: var(--color-brand-dark);', 0],
     ['color: var(--color-brand-ink);', 0],
+    ["{ value: 'Clean', type: 'plainline', color: 'var(--color-success)' }", 0],
   ])('classifies %s', (line, count) => {
-    expect(BRAND_DARK_TEXT.re.test(line) ? 1 : 0).toBe(count);
+    expect(lineViolations(line).length).toBe(count);
   });
 
-  it('no stylesheet rule or component sets colour, fill or stroke to brand-dark (node readouts and status badges included)', () => {
+  it('no stylesheet rule or component sets a text colour to a fill or line token', () => {
     const problems = [];
     const scan = (file, text) => text.split(/\r?\n/).forEach((line, i) => {
-      if (BRAND_DARK_TEXT.re.test(line)) problems.push(`${file}:${i + 1}: ${BRAND_DARK_TEXT.name}: ${line.trim()}`);
+      for (const rule of lineViolations(line)) problems.push(`${file}:${i + 1}: ${rule}: ${line.trim()}`);
     });
     scan('index.css', readFileSync(CSS_PATH, 'utf8'));
     for (const file of sourceFiles(SRC_DIR)) scan(file, readFileSync(join(SRC_DIR, file), 'utf8'));

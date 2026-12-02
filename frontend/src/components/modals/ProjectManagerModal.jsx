@@ -471,7 +471,7 @@ const ok = await confirmDialog({
               {/* Project Creation Form */}
               <div className="modal-metric-card" style={{ padding: '18px 20px' }}>
                 <h4 style={{ margin: '0 0 14px 0', color: 'var(--color-primary-text)', fontSize: 'var(--fs-base)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <PlusIcon size={14} color="var(--color-primary)" /> Create New Project
+                  <PlusIcon size={14} color="var(--color-primary-text)" /> Create New Project
                 </h4>
                 <form onSubmit={handleCreateProject} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.5fr', gap: '14px' }}>
@@ -705,7 +705,7 @@ const ok = await confirmDialog({
                     {projectDetail.members.map(m => (
                       <div key={m.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 8px', borderRadius: '6px', backgroundColor: 'var(--color-bg-canvas)', border: '1px solid var(--color-border)' }}>
                         <div>
-                          <span style={{ fontSize: 'var(--fs-sm)', fontWeight: '600', color: m.user_id === currentUser?.id ? 'var(--color-primary)' : 'var(--color-text-primary)' }}>
+                          <span style={{ fontSize: 'var(--fs-sm)', fontWeight: '600', color: m.user_id === currentUser?.id ? 'var(--color-primary-text)' : 'var(--color-text-primary)' }}>
                             {m.username} {m.user_id === currentUser?.id && "(You)"}
                           </span>
                           <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', marginLeft: '6px', fontWeight: '600' }}>

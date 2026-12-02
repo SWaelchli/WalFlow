@@ -114,6 +114,6 @@ def test_locked_up_regulator_pins_outlet_to_setpoint(p_in, expected_rise):
         assert reg.outlets[0].temperature == pytest.approx(300.0)
 
 
-@pytest.mark.parametrize("node_type", ["linear_control_valve", "remote_control_valve", "linear_regulator"])
+@pytest.mark.parametrize("node_type", ["linear_control_valve", "remote_control_valve", "linear_regulator", "three_way_tcv"])
 def test_missing_max_cv_defaults_to_50(node_type):
     assert build(node_type, {}).max_cv == 50.0

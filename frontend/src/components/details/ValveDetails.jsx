@@ -106,7 +106,7 @@ const ValveDetails = memo(function ValveDetails({ node }) {
 
   const dpLegend = [
     { value: 'Current opening', type: 'plainline', color: 'var(--color-brand-ink)' },
-    { value: 'Full open', type: 'plainline', color: 'var(--color-border-hover)' },
+    { value: 'Full open', type: 'plainline', color: 'var(--color-text-muted)' },
     ...(flowing ? [
       { value: 'Headroom', type: 'plainline', color: 'var(--color-text-secondary)' },
       { value: 'Operating point', type: 'cross', color: 'var(--color-primary)' },
@@ -173,7 +173,7 @@ const ValveDetails = memo(function ValveDetails({ node }) {
                     label={chartAxisLabel(labels.flow)} />
                   <YAxis type="number" domain={[0, dpMax]} tick={CHART_TICK} tickCount={6} tickFormatter={formatTick} width={CHART_Y_WIDTH} allowDataOverflow
                     label={chartAxisLabel(labels.pressureDiff, true)} />
-                  <Line dataKey="full" stroke="var(--color-border-hover)" strokeWidth={1.5} dot={false} name="Full open" legendType="plainline" activeDot={false} isAnimationActive={false} />
+                  <Line dataKey="full" stroke="var(--color-text-muted)" strokeWidth={1.5} dot={false} name="Full open" legendType="plainline" activeDot={false} isAnimationActive={false} />
                   <Line dataKey="current" stroke="var(--color-brand-ink)" strokeWidth={2.5} dot={false} name="Current opening" legendType="plainline" activeDot={false} isAnimationActive={false} />
                   {flowing && <Line data={headroom} dataKey="dp" stroke="var(--color-text-secondary)" strokeWidth={1.5} strokeDasharray="4 3" dot={false} name="Headroom" legendType="plainline" activeDot={false} isAnimationActive={false} />}
                   {flowing && <Scatter name="Operating point" dataKey="dp" data={opDp} fill="var(--color-primary)" isAnimationActive={false} shape="cross" legendType="cross" />}

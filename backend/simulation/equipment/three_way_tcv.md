@@ -65,7 +65,7 @@ For equal mass flows at 80 °C and 20 °C the enthalpy mix is 0.02 K above the m
 
 | Parameter (UI Label) | UI Unit | Backend Var | SI Unit | Default | Valid Range | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Max Cv | Cv | `self.max_cv` | Cv | 0.1 | $> 0$ | Cv of each path fully open |
+| Max Cv | Cv | `self.max_cv` | Cv | 50 | $> 0$ | Cv of each path fully open |
 | Set Temperature | °C (°F) | `self.set_temperature` | K | 40 °C | fluid validity range | Mixed outlet setpoint |
 | Hot port | index | `self.hot_port_idx` | - | 0 (Inlet 1, left) | 0, 1 | Which inlet is the hot port |
 | Valve style | catalogue entry or Custom | `valve_style_id` | – | IEC Table D.2 globe single port, contoured plug, flow to open | catalogue `control_valve` rows, `custom` | Sets $F_L$ and $F_d$ from the [catalogue](../../../frontend/src/pages/CataloguePage.jsx) (Control valve styles); Custom makes them editable |
@@ -103,7 +103,7 @@ Node type: `three_way_tcv`. Field names follow the naming rule in [base_node.md]
 
 | Field | Unit in file | Default |
 |---|---|---|
-| `max_cv` | Cv | 0.1 |
+| `max_cv` | Cv | 50 |
 | `set_temperature_c` | °C | 40 |
 | `hot_port_idx` | index (0 or 1) | 0 |
 | `fl` | factor $F_L$ (IEC 60534-2-1) | 0.9 |

@@ -1299,7 +1299,7 @@ const FittingStandardsTab = function FittingStandardsTab({ canManage, currentUse
                                   <td key={key} style={thStyle}>
                                     {entry
                                       ? <span>{units.lengthOut(entry.wt_mm)} / <strong>{units.lengthOut(entry.id_mm)}</strong></span>
-                                      : <span style={{ color: 'var(--color-border)' }}>—</span>}
+                                      : <span style={{ color: 'var(--color-text-muted)' }}>—</span>}
                                   </td>
                                 );
                               })}

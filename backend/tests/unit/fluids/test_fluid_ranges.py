@@ -51,3 +51,5 @@ def test_cold_oil_is_reported_out_of_range():
     stats = solve(nodes, [{"source": "t1", "target": "t2", "pipe": Pipe("p", 5.0, 0.1)}], fluid="iso_vg_220")
     reasons = {i["reason"] for i in stats["physical_validity"]["issues"]}
     assert "temperature_out_of_range" in reasons
+    issue = next(i for i in stats["physical_validity"]["issues"] if i["reason"] == "temperature_out_of_range")
+    assert issue["fluid"] == FP.get_fluid("iso_vg_220")["name"]

@@ -42,6 +42,38 @@ describe('summarizeStats', () => {
     expect(s.notes[0].nodeId).toBe('p1');
   });
 
+  const withIssues = (issues) => summarizeStats(okStats({ physical_validity: { valid: false, issues } }));
+  const hot = (id, name, extra = {}) => ({ node_id: id, node: name, port: '-', reason: 'temperature_out_of_range', temperature_c: 190, ...extra });
+
+  it.each([
+    ['fluid and range', { fluid: 'ISO VG 220 Oil', range_c: [-9, 120] }, 'Temperature outside the valid range of ISO VG 220 Oil (−9 to 120 °C) at: Pump 1, Valve 2.'],
+    ['no fluid', { range_c: [0, 150] }, 'Temperature outside the valid range (0 to 150 °C) at: Pump 1, Valve 2.'],
+    ['no range', { fluid: 'Water' }, 'Temperature outside the valid range of Water at: Pump 1, Valve 2.'],
+    ['neither', {}, 'Temperature outside the valid range at: Pump 1, Valve 2.'],
+  ])('temperature out of range names each component once, capitalised (%s)', (_name, extra, start) => {
+    const s = withIssues([hot('p1', 'Pump 1', extra), hot('p1', 'Pump 1', extra), hot('v2', 'Valve 2', extra)]);
+    expect(s.notes).toHaveLength(1);
+    expect(s.notes[0].text.startsWith(start)).toBe(true);
+    expect(s.notes[0].nodeId).toBe('p1');
+  });
+
+  it.each([
+    [3, 'Pump 1, Valve 2, Pipe 3.'],
+    [5, 'Pump 1, Valve 2, Pipe 3 and 2 more.'],
+  ])('temperature out of range with %i components names at most three', (count, tail) => {
+    const names = ['Pump 1', 'Valve 2', 'Pipe 3', 'Tank 4', 'Heater 5'];
+    const list = names.slice(0, count).map((n, i) => hot(`n${i}`, n));
+    const text = withIssues([...list, list[0]]).notes[0].text;
+    expect(text).toContain(`at: ${tail}`);
+    if (count <= 3) expect(text).not.toMatch(/more/);
+  });
+
+  it('other reasons list a component once per port', () => {
+    const issue = (port) => ({ node_id: 'o1', node: 'Orifice 1', port, reason: 'below_vapor_pressure' });
+    const s = withIssues([issue('port-0'), issue('port-0'), issue('port-1')]);
+    expect(s.notes[0].text).toMatch(/: Orifice 1 Port 1, Orifice 1 Port 2\./);
+  });
+
   it('flags unsettled loops, saturated regulators and non-finite values', () => {
     const s = summarizeStats(okStats({
       controls_converged: false, properties_converged: false, non_finite_count: 2,

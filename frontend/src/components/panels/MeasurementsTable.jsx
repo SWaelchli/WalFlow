@@ -101,7 +101,7 @@ export default function MeasurementsTable({
   return (
     <table style={{ width: '100%', height: 'max-content', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left', tableLayout: 'auto' }}>
       <thead>
-        <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
+        <tr style={{ background: 'var(--color-surface-muted)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
           <th style={{ ...th, minWidth: '120px' }}>Instrument Tag</th>
           <th style={{ ...th, minWidth: '140px' }}>Variable</th>
           <th style={{ ...th, minWidth: '160px' }}>Location</th>

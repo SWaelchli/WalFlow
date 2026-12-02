@@ -35,6 +35,8 @@ export default function LinearControlValveNode({ id, data, selected }) {
               step="1" 
               value={opening} 
               onChange={(e) => data.onChange && data.onChange(parseFloat(e.target.value), id)}
+              onPointerUp={() => data.onChangeEnd && data.onChangeEnd(id)}
+              onKeyUp={() => data.onChangeEnd && data.onChangeEnd(id)}
               onMouseDown={(e) => e.stopPropagation()}
               onPointerDown={(e) => e.stopPropagation()}
               style={{ width: '60px', cursor: 'pointer', display: 'block', margin: '0 auto' }} 

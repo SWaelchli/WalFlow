@@ -5,6 +5,8 @@ import { UnitProvider } from '../../context/UnitContext';
 import { UNIT_SYSTEMS } from '../../utils/converters';
 import { primeFittingStandards } from '../../hooks/useFittingStandards';
 import { notify } from '../../utils/dialogs';
+import { COMPONENT_LABELS } from '../../constants/componentLabels';
+import { defaultNodeData } from '../../utils/nodeDefaults';
 
 vi.mock('axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }));
 vi.mock('../../utils/dialogs', async (orig) => ({ ...(await orig()), notify: vi.fn() }));
@@ -512,5 +514,50 @@ describe('safety valve blowdown input', () => {
     fireEvent.change(input, { target: { value: '150' } });
     fireEvent.blur(input);
     expect(onUpdate).toHaveBeenCalledWith('psv1', { blowdown_pct: 100 });
+  });
+});
+
+describe('inspector labels', () => {
+  const ctx = { label: 'X', ambientTemperature: 300, onRotate: () => {}, onChange: () => {} };
+  const nodeOf = (type, data = {}) => ({ id: 'n/1', type, data: { ...defaultNodeData(type, ctx), ...data } });
+  const variants = [
+    ...Object.keys(COMPONENT_LABELS).map((type) => [type, nodeOf(type)]),
+    ['flow_boundary, flow set at every port', nodeOf('flow_boundary', { num_ports: 3, flow_split: 'per_port', port_flows_lmin: [10, 20, 30] })],
+    ['junction with sensing nodes', nodeOf('junction', { num_ports: 4 })],
+    ['reducer, custom', nodeOf('reducer', { standard: 'CUSTOM', diameter_in_m: 0.08, diameter_out_m: 0.05, length_m: 0.09, cone_angle_deg: 18 })],
+  ];
+
+  it.each(variants)('every label of %s points at one control and no id is used twice', (_name, node) => {
+    renderNodePanel(node);
+    const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i), 'duplicate ids').toEqual([]);
+    const loose = [...document.querySelectorAll('label')].filter((l) => {
+      const target = l.htmlFor && document.getElementById(l.htmlFor);
+      return !target || !/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(target.tagName);
+    }).map((l) => l.textContent.trim());
+    expect(loose, 'labels without a control').toEqual([]);
+  });
+
+  it('a rejected value is named as on screen, not by its key', () => {
+    const onUpdateEdge = renderPanel(pipeEdge({}), UNIT_SYSTEMS.METRIC);
+    const input = screen.getByDisplayValue('25');
+    fireEvent.change(input, { target: { value: '0' } });
+    fireEvent.blur(input);
+    expect(notify).toHaveBeenCalledWith('Pipe Length must be greater than zero.', 'warning');
+    expect(onUpdateEdge).not.toHaveBeenCalled();
+  });
+
+  it('a pipe longer than 10 km gets a hint and is still accepted', () => {
+    const onUpdateEdge = renderPanel(pipeEdge({ length_m: 25 }), UNIT_SYSTEMS.METRIC);
+    expect(screen.queryByText(/Longer than 10 km/)).toBeNull();
+    const input = screen.getByDisplayValue('25');
+    fireEvent.change(input, { target: { value: '12000' } });
+    fireEvent.blur(input);
+    expect(onUpdateEdge.mock.calls.at(-1)[1].length_m).toBe(12000);
+  });
+
+  it('shows the hint for a stored length above 10 km', () => {
+    renderPanel(pipeEdge({ length_m: 12000 }), UNIT_SYSTEMS.METRIC);
+    expect(screen.getByText('Longer than 10 km — check the value')).toBeTruthy();
   });
 });

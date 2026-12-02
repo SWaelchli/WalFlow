@@ -1001,7 +1001,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                    <span style={{ fontWeight: '800', fontSize: 'var(--fs-base)', color: isSelected ? 'var(--color-primary)' : 'var(--color-text-primary)' }}>
+                    <span style={{ fontWeight: '800', fontSize: 'var(--fs-base)', color: isSelected ? 'var(--color-primary-text)' : 'var(--color-text-primary)' }}>
                       {pc.code}
                     </span>
                     <span title={pc.standard} style={{
@@ -1525,7 +1525,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                                     <td style={numCell}>{dims ? units.lengthOut(dims.wt_mm) : '—'}</td>
                                   </>
                                 )}
-                                <td style={{ ...numCell, color: calcId > 0 ? 'var(--color-text-primary)' : 'var(--color-danger)', fontWeight: '600' }}>
+                                <td style={{ ...numCell, color: calcId > 0 ? 'var(--color-text-primary)' : 'var(--color-danger-text)', fontWeight: '600' }}>
                                   {units.lengthOut(calcId)}
                                 </td>
                                 <td style={{ padding: '6px 10px' }}>
@@ -1561,7 +1561,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                             <td style={{ padding: '10px 12px', fontWeight: '700' }}>DN {s.dn}</td>
                             <td style={{ padding: '10px 12px' }}>{s.nps ?? '—'}</td>
                             <td style={{ padding: '10px 12px' }}>{scheduleLabel(s.sch)}</td>
-                            <td style={{ padding: '10px 12px', fontSize: 'var(--fs-xs)', color: s.unresolved ? 'var(--color-danger)' : 'var(--color-text-secondary)' }}>
+                            <td style={{ padding: '10px 12px', fontSize: 'var(--fs-xs)', color: s.unresolved ? 'var(--color-danger-text)' : 'var(--color-text-secondary)' }}>
                               {s.custom ? 'Custom' : s.unresolved ? `Not in ${catalogName(s.catalog, scheduleStandardOptions)}` : catalogName(s.catalog, scheduleStandardOptions)}
                             </td>
                             <td style={{ padding: '10px 12px', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{s.unresolved ? '—' : units.lengthOut(s.od_mm)}</td>
@@ -2101,7 +2101,7 @@ const CataloguePage = ({ menuBar, ctx, leaveGuardRef }) => {
                   alignItems: 'center',
                   justifyContent: 'center'
                 }}>
-                  <WarningIcon size={18} color="var(--color-primary)" />
+                  <WarningIcon size={18} color="var(--color-primary-text)" />
                 </div>
 
                 <div>

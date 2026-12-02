@@ -1115,6 +1115,7 @@ class NetworkSolver:
         fluid = getattr(gs, 'fluid_type', 'water') if gs else 'water'
         issues = []
         t_lo, t_hi = FluidProperties.temperature_range_c(fluid)
+        fluid_name = FluidProperties.get_fluid(fluid)["name"]
         for nid in sorted(self.active_node_ids):
             node = self.network.nodes[nid]
             if isinstance(node, Pipe) or getattr(node, 'port_hubs', None):   # a flow boundary: on its port nodes
@@ -1136,7 +1137,8 @@ class NetworkSolver:
             if t_ports and (min(t_ports) < t_lo or max(t_ports) > t_hi):
                 t_bad = min(t_ports) if min(t_ports) < t_lo else max(t_ports)
                 issues.append({"node_id": node_id, "node": name, "port": "-", "temperature_c": t_bad,
-                               "range_c": [t_lo, t_hi], "reason": "temperature_out_of_range"})
+                               "range_c": [t_lo, t_hi], "fluid": fluid_name,
+                               "reason": "temperature_out_of_range"})
             for port_name, port in named_ports:
                 p = port.pressure
                 if p < 0.0:

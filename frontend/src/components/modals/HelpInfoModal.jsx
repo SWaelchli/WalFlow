@@ -214,7 +214,7 @@ export default function HelpInfoModal({ isOpen, onClose, initialTab = 'shortcuts
                     <span style={{ backgroundColor: 'var(--color-bg-canvas)', border: '1px solid var(--color-border)', color: 'var(--color-primary-text)', padding: '3px 8px', borderRadius: '6px', fontSize: 'var(--fs-xs)', fontWeight: '700' }}>
                       App v{APP_VERSION}
                     </span>
-                    <span style={{ backgroundColor: 'var(--color-bg-canvas)', border: '1px solid var(--color-border)', color: 'var(--color-info)', padding: '3px 8px', borderRadius: '6px', fontSize: 'var(--fs-xs)', fontWeight: '700' }}>
+                    <span style={{ backgroundColor: 'var(--color-bg-canvas)', border: '1px solid var(--color-border)', color: 'var(--color-info-text)', padding: '3px 8px', borderRadius: '6px', fontSize: 'var(--fs-xs)', fontWeight: '700' }}>
                       Format v{FILE_FORMAT_VERSION}
                     </span>
                   </div>

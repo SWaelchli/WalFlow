@@ -19,7 +19,7 @@ export default function ReliefScenarioManager({
       id: 'mitigated',
       label: `Relieved system pressure [${basisLabel}]`,
       desc: 'Steady state with the relief devices in their final state',
-      color: 'var(--color-success)',
+      dot: 'var(--color-success)',
       bgActive: 'var(--color-success-tint)',
       borderActive: 'var(--color-success)',
       textActive: 'var(--color-success-text)'
@@ -28,7 +28,7 @@ export default function ReliefScenarioManager({
       id: 'peak',
       label: `Peak system pressure [${basisLabel}]`,
       desc: 'Steady state at the moment the governing relief device reaches its set pressure (pumps and sources ramped up)',
-      color: 'var(--color-warning-text)',
+      dot: 'var(--color-warning)',
       bgActive: 'var(--color-warning-bg)',
       borderActive: 'var(--color-primary)',
       textActive: 'var(--color-warning-text-strong)'
@@ -37,7 +37,7 @@ export default function ReliefScenarioManager({
       id: 'unmitigated_global',
       label: `Unmitigated peak pressure [${basisLabel}]`,
       desc: 'Steady state with all relief devices held closed',
-      color: 'var(--color-danger)',
+      dot: 'var(--color-danger)',
       bgActive: 'var(--color-danger-tint)',
       borderActive: 'var(--color-danger)',
       textActive: 'var(--color-danger-text)'
@@ -148,7 +148,7 @@ export default function ReliefScenarioManager({
                   width: '8px',
                   height: '8px',
                   borderRadius: '50%',
-                  backgroundColor: mode.color,
+                  backgroundColor: mode.dot,
                   flexShrink: 0
                 }} />
                 

@@ -28,7 +28,7 @@ regenerate it with `--persist`.
   --color-primary: #FA8507;
   --color-primary-hover: #E07600;
   --color-primary-active: #C86900;
-  --color-primary-text: #B45309; /* orange as text on light surfaces: 5.0:1 on white (#FA8507 is 2.49:1) */
+  --color-primary-text: #AD4F08; /* orange as text: 5.4:1 on white, 4.8:1 on the orange tint (#FA8507 is 2.49:1) */
   --color-primary-tint: rgba(250, 133, 7, 0.12);
   --color-primary-glow: rgba(250, 133, 7, 0.35);
 
@@ -63,7 +63,7 @@ regenerate it with `--persist`.
   --color-success-tint: #F0FDF4;
   --color-success-border: #BBF7D0;
   --color-warning: #F59E0B;
-  --color-warning-text: #B45309; /* amber as text: 5.0:1 on white */
+  --color-warning-text: #AD4F08; /* amber as text: 5.4:1 on white, 4.8:1 on the tints */
   --color-warning-text-strong: #92400E;
   --color-warning-bg: #FFFBEB;
   --color-warning-border: #FDE68A;
@@ -158,7 +158,7 @@ component that uses tokens is themed for free; a hex or rgb colour in a componen
 allowed. Kept from the light theme: `--color-primary` (orange), the `--color-brand-dark*` fills with
 `--color-text-inverse` on them, and `--color-border-active`. Use `--color-brand-ink`, never `--color-brand-dark`,
 for teal text, icons, pipes and symbol lines. The canvas follows the theme (React Flow `colorMode`, canvas dots
-from `--color-canvas-grid`). Text tokens keep at least 4.5:1 on `--color-surface` in both themes. The menu bar
+from `--color-canvas-grid`). Text tokens keep at least 4.5:1 on every background token in both themes (see "Colour Roles" below). The menu bar
 logo has a dark variant (`assets/Logo_WalFlow_Dark.svg`): the same artwork with the teal set to the dark
 `--color-brand-ink` (#9CC3C4) and the orange unchanged; any other place that shows the logo uses it in dark mode too.
 
@@ -186,7 +186,7 @@ logo has a dark variant (`assets/Logo_WalFlow_Dark.svg`): the same artwork with 
 
   --color-text-primary: #E3ECEC;  /* 13.6:1 on surface */
   --color-text-secondary: #A3B7B8; /* 8.0:1 on surface */
-  --color-text-muted: #80979A;     /* 5.2:1 on surface, 4.7:1 on surface-hover */
+  --color-text-muted: #8CA3A5;     /* 6.1:1 on surface, 4.7:1 on the status tints */
 
   --color-success: #34D399;
   --color-success-text: #6EE7B7;
@@ -217,6 +217,35 @@ logo has a dark variant (`assets/Logo_WalFlow_Dark.svg`): the same artwork with 
   --shadow-xl: 0 20px 35px -5px rgba(0, 0, 0, 0.6);
 }
 ```
+
+### Colour Roles: Text on Background
+
+Every colour token has one role. Pick the text colour from the **text** column and the background from the
+**background** column; any text token may sit on any background token in the table. This holds in both themes,
+because each pair is checked there.
+
+| Role | Tokens | Use for |
+|---|---|---|
+| **Text** | `--color-text-primary`, `-secondary`, `-muted`, `--color-primary-text`, `--color-brand-ink`, `--color-success-text`, `--color-warning-text`, `--color-warning-text-strong`, `--color-danger-text`, `--color-info-text` | Text, numbers, small icons and glyphs that carry meaning |
+| **Background** | `--color-surface`, `-surface-hover`, `-surface-muted`, `--color-bg-canvas`, `--color-primary-tint`, `--color-success-tint`, `--color-warning-bg`, `--color-danger-tint`, `--color-info-tint` | Panels, rows, cells, badges, chips, banners, highlighted (active, selected) rows |
+| **Fill** | `--color-primary` (and `-hover`, `-active`), `--color-success`, `--color-warning`, `--color-danger`, `--color-info`, `--color-brand-dark*`, `--color-surface-dark` | Solid shapes: buttons, dots, bars, chart lines, progress, focus rings; text on a fill is `--color-text-inverse` |
+| **Line** | `--color-border*`, `--color-signal`, `--color-inlet`, `--color-outlet`, `--color-port-neutral`, `--color-canvas-grid` | Borders, dividers, pipes, ports, signal lines |
+
+Rules:
+
+1. **A fill or line token is never a text colour.** Orange text is `--color-primary-text`, amber text is
+   `--color-warning-text`, and so on. `--color-primary` as text is 2.5:1 on white and fails.
+2. **Text never sits on a fill**, except `--color-text-inverse` on `--color-primary` and `--color-brand-dark*`
+   (buttons, menu bar).
+3. **Contrast:** every text token reaches **4.5:1** on every background token, in both themes (tints measured over
+   `--color-surface`). Large text (≥ 18 px, or ≥ 14 px bold) and meaningful glyphs need 3:1; chart lines and
+   legend swatches are fills and need 3:1 against the chart background.
+4. **No opacity on text.** Fading text with `opacity` drops its contrast below the pair it was checked for; use
+   `--color-text-muted` instead. A disabled control may use opacity, because WCAG exempts disabled controls.
+5. **Emphasis is weight or a tint, not a fill colour.** An active case or selected row uses a background token
+   (`--color-primary-tint`) with normal text, or `--color-primary-text` with weight 600.
+6. **A new colour is a new token** with a value for each theme and a row in this table; components never hold a
+   hex, rgb or hsl value.
 
 ---
 
@@ -553,9 +582,13 @@ Rules:
 * Port identities are not values and may keep a colour, from tokens only: the diagram tokens (`--color-inlet`,
   `--color-outlet`, `--color-port-neutral`) for ports, `--color-danger-text` for a three-way valve's hot port letter.
 * Symbol strokes use tokens too (for example the rupture disc symbol).
+* **Badges never cover the symbol, a port, a pipe, the name or a readout.** Node badges live in the first row of
+  the label stack, above the name, side by side: the case-override marker (`.node-case-badge`), the warning icon
+  (`.node-warning-icon`) and the OFF badge. Nothing is absolutely positioned on or around the symbol, because ports and routed pipes can reach any
+  side of it.
 * Helper classes in `index.css` for the rest of the node text: `.node-readout-row/-label/-badges`,
   `.symbol-text-meta/-value` (SVG letters in symbols), `.port-letter-hot/-cold`, `.instrument-*`, `.note-*`
-  (text bubble sizes from `--fs-*`), `.node-warning-icon`, `.node-off-badge`.
+  (text bubble sizes from `--fs-*`), `.node-warning-icon`, `.node-off-badge`, `.node-case-badge`.
 * No hex literals, numeric `fontSize` or inline colour styles in `frontend/src/nodes/`; a static guard test
   (`src/test/styleGuard.test.js`) enforces it.
 

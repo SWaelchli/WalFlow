@@ -39,7 +39,7 @@ const DEFAULTS_BY_TYPE = {
   heat_exchanger: HEAT_EXCHANGER_DEFAULTS,
   remote_control_valve: { max_cv: 50.0, set_pressure_pa: 500000.0, ...CONTROL_VALVE_STYLE_DEFAULTS },
   junction: { num_ports: 3 },
-  three_way_tcv: { max_cv: 0.1, set_temperature_c: 40.0, hot_port_idx: 0, ...CONTROL_VALVE_STYLE_DEFAULTS },
+  three_way_tcv: { max_cv: 50.0, set_temperature_c: 40.0, hot_port_idx: 0, ...CONTROL_VALVE_STYLE_DEFAULTS },
   check_valve: { cv: 10.0, cracking_pressure_bar: 0.05 },
   pressure_safety_valve: { set_pressure_barg: 20.0, cv: 10.0, valve_type: 'conventional', design_superimposed_bp_barg: 0.0, action_mode: 'pop_action', blowdown_pct: 7.0, forced_state: 'auto' },
   psv: { set_pressure_barg: 20.0, cv: 10.0, valve_type: 'conventional', design_superimposed_bp_barg: 0.0, action_mode: 'pop_action', blowdown_pct: 7.0, forced_state: 'auto' },

@@ -40,13 +40,13 @@ const categorizedEquipment = [
   {
     name: 'Pressure & Flow Control',
     items: [
-      { type: 'linear_control_valve', label: 'Control Valve', description: '', keywords: ['cv', 'fcv', 'lcv', 'pcv', 'control'] },
+      { type: 'linear_control_valve', label: 'Manual Valve', description: 'Fixed opening, set by hand', keywords: ['cv', 'fcv', 'lcv', 'pcv', 'control', 'manual'] },
       { type: 'check_valve', label: 'Check Valve', description: '', keywords: ['nrv', 'non-return', 'nonreturn'] },
       { type: 'check_valve_orifice', label: 'Check Valve w/ Orifice', description: '', keywords: ['nrv', 'non-return', 'nonreturn'] },
       { type: 'pressure_safety_valve', label: 'Safety Relief Valve', description: '', keywords: ['psv', 'prv', 'srv', 'relief', 'safety'] },
       { type: 'rupture_disc', label: 'Rupture Disc', description: '', keywords: ['rd', 'bursting', 'burst'] },
       { type: 'remote_control_valve', label: 'Remote Control Valve', description: '', keywords: ['rcv', 'cv', 'fcv', 'lcv', 'pcv', 'control'] },
-      { type: 'linear_regulator', label: 'Pressure Regulator', description: '', keywords: ['pcv', 'prv', 'bpr', 'regulator'] },
+      { type: 'linear_regulator', label: 'Pressure Regulator', description: 'PCV, holds a set pressure', keywords: ['pcv', 'prv', 'bpr', 'regulator'] },
       { type: 'three_way_tcv', label: '3-Way Temperature Valve', description: '', keywords: ['tcv', 'temperature', 'mixing', 'diverting'] },
     ]
   },
@@ -313,7 +313,7 @@ function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggl
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: isActive ? 'var(--color-text-inverse)' : 'var(--color-danger)',
+                color: isActive ? 'var(--color-text-inverse)' : 'var(--color-danger-text)',
                 cursor: 'pointer',
                 padding: '2px 4px',
                 display: 'flex',
@@ -321,7 +321,7 @@ function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggl
                 borderRadius: '4px'
               }}
             >
-              <TrashIcon size={12} color={isActive ? 'var(--color-text-inverse)' : 'var(--color-danger)'} />
+              <TrashIcon size={12} color={isActive ? 'var(--color-text-inverse)' : 'var(--color-danger-text)'} />
             </button>
           </div>
         )}
@@ -1281,9 +1281,8 @@ export default function Sidebar({
                                     backgroundColor: isAllowed ? 'var(--color-surface-muted)' : 'transparent',
                                     border: `1px solid ${isAllowed ? 'var(--color-border)' : 'transparent'}`,
                                     fontSize: 'var(--fs-xs)',
-                                    color: isAllowed ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
-                                    cursor: isOwnerOfActiveProject ? 'pointer' : 'default',
-                                    opacity: isAllowed ? 1 : 0.6
+                                    color: isAllowed ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
+                                    cursor: isOwnerOfActiveProject ? 'pointer' : 'default'
                                   }}
                                 >
                                   <input

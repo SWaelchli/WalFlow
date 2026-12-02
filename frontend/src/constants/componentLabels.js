@@ -7,7 +7,7 @@ export const COMPONENT_LABELS = {
   centrifugal_pump: 'Centrifugal pump',
   pump: 'Centrifugal pump',
   volumetric_pump: 'Volumetric pump',
-  linear_control_valve: 'Control valve',
+  linear_control_valve: 'Manual valve',
   check_valve: 'Check valve',
   check_valve_orifice: 'Check valve with orifice',
   pressure_safety_valve: 'Safety relief valve',

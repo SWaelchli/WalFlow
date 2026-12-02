@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { confirmDialog } from '../../utils/dialogs';
+import { confirmDialog, notify } from '../../utils/dialogs';
 import { componentLabel } from '../../constants/componentLabels';
 import { NEUTRAL_TYPES } from '../../utils/networkValidation';
 import { BOUNDARY_PORT_TYPES } from '../../utils/boundaryLayout';
@@ -11,7 +11,7 @@ import { useFittingStandards } from '../../hooks/useFittingStandards';
 
 import { updateCaseOverride, effectiveForcedState } from '../../utils/case_resolver';
 import { useUnits } from '../../context/UnitContext';
-import { BAR_TO_PA, absPaToDisplayPressure, formatAbsPressureFromBar } from '../../utils/converters';
+import { BAR_TO_PA, FT_TO_M, mToFt, absPaToDisplayPressure, formatAbsPressureFromBar } from '../../utils/converters';
 import { resolvePipeSelection, findPipeClass, manualSelectionPatch, classSelectionPatch, classSizePatch, schedulePatch, matchScheduleByInnerDiameter, nearestDnByInnerDiameter, unavailablePipeClassLabel } from '../../utils/pipeDefaults';
 import DraftNumberInput from '../common/DraftNumberInput';
 import MeasurementsTable from './MeasurementsTable';
@@ -27,6 +27,10 @@ import { caseHeaderProps } from '../../utils/caseHeaderProps';
 // Short tab labels; the full title is the accessible name and the tooltip
 // Column highlight of the active operating case
 const ACTIVE_CASE_BG = 'var(--color-primary-tint)';
+
+// Same limit and hint as the inspector's Pipe Length field
+const MAX_TYPICAL_PIPE_LENGTH_M = 10000;
+const LONG_PIPE_HINT = 'Longer than 10 km — check the value';
 
 const RESULT_TABS = [
   { id: 'pipes', label: 'Pipes', title: 'Pipe Network List' },
@@ -287,10 +291,18 @@ const DataListRow = React.memo(function DataListRow({
           else { if (onUpdateEdge) onUpdateEdge(item.id, { label: newName }); }
         };
   
+        const lengthM = Number(item.data.length_m ?? 25);
+        const lengthLong = lengthM > MAX_TYPICAL_PIPE_LENGTH_M;
+
         const handleLengthCommit = (text) => {
           const raw = parseFloat(text);
-          if (isNode || !onUpdateEdge || isNaN(raw) || raw <= 0) return; // reverts to the stored length
-          onUpdateEdge(item.id, { length_m: isImperial ? raw / 3.280839895 : raw });
+          if (isNode || !onUpdateEdge) return;
+          if (isNaN(raw) || raw <= 0) {
+            // The input reverts to the stored length; say why
+            notify('Pipe length must be greater than zero.', 'warning');
+            return;
+          }
+          onUpdateEdge(item.id, { length_m: isImperial ? raw * FT_TO_M : raw });
         };
   
         const baseBg = item.selected ? 'var(--color-primary-tint)' : (idx % 2 === 0 ? 'var(--color-surface)' : 'var(--color-surface-hover)');
@@ -421,9 +433,11 @@ const DataListRow = React.memo(function DataListRow({
                 {!isNode && (
                   <DraftNumberInput
                     aria-label={`${rowLabel} length`}
+                    aria-description={lengthLong ? LONG_PIPE_HINT : undefined}
+                    title={lengthLong ? LONG_PIPE_HINT : undefined}
                     step="0.1"
-                    style={{ width: '55px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', textAlign: 'right', fontWeight: '600', color: 'var(--color-brand-ink)', outline: 'none' }}
-                    displayValue={isImperial ? ((item.data.length_m ?? 25) * 3.280839895).toFixed(1) : (item.data.length_m ?? 25)}
+                    style={{ width: '9.5em', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', textAlign: 'right', fontWeight: '600', color: lengthLong ? 'var(--color-warning-text)' : 'var(--color-brand-ink)', outline: 'none' }}
+                    displayValue={isImperial ? mToFt(lengthM, 2) : lengthM}
                     onCommit={handleLengthCommit}
                     onFocus={() => { handleRowClick(entry); setIsEditing(true); }}
                     onBlur={() => setIsEditing(false)}
@@ -1005,7 +1019,7 @@ export default function DataList({
             ) : (
               <table style={{ width: '100%', height: 'max-content', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left', tableLayout: 'auto' }}>
                 <thead>
-                  <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
+                  <tr style={{ background: 'var(--color-surface-muted)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>Performance Metric</th>
                     {displayCases.map((c, colIdx) => {
                       const caseId = c.case_id || c.id;
@@ -1049,7 +1063,7 @@ export default function DataList({
                                 padding: '3px 6px', 
                                 borderRadius: '5px', 
                                 fontWeight: '700', 
-                                color: isActive ? 'var(--color-primary)' : 'var(--color-text-primary)', 
+                                color: isActive ? 'var(--color-primary-text)' : 'var(--color-text-primary)', 
                                 outline: 'none', 
                                 background: 'var(--color-surface)',
                                 transition: 'width 0.15s ease'
@@ -1079,7 +1093,7 @@ export default function DataList({
                               </button>
                             )}
                             {isCaseResultStale(c, caseInputHashes) && (
-                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-warning-text-strong)', background: 'var(--color-primary-tint)', border: '1px solid var(--color-warning-border)', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
+                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-warning-text-strong)', background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
                             )}
                           </div>
                         </th>
@@ -1211,7 +1225,7 @@ export default function DataList({
               )}
               <table style={{ width: '100%', height: 'max-content', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left', tableLayout: 'auto' }}>
                 <thead>
-                  <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
+                  <tr style={{ background: 'var(--color-surface-muted)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', height: '40px' }}>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', width: '180px', minWidth: '180px', whiteSpace: 'nowrap' }}>Relief Equipment Tag</th>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', width: '140px', minWidth: '140px', whiteSpace: 'nowrap' }}>Equipment Type</th>
                     <th style={{ padding: '6px 12px', verticalAlign: 'middle', width: '120px', minWidth: '120px', whiteSpace: 'nowrap' }}>Set / Burst Rating</th>
@@ -1224,7 +1238,7 @@ export default function DataList({
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', whiteSpace: 'nowrap' }}>
                             <span>{c.name || c.case_name} {c.is_base ? '(Base)' : ''}</span>
                             {isCaseResultStale(c, caseInputHashes) && (
-                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-warning-text-strong)', background: 'var(--color-primary-tint)', border: '1px solid var(--color-warning-border)', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
+                              <span title="The diagram changed since this case was solved. Run the simulation again." style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-warning-text-strong)', background: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', padding: '1px 6px', borderRadius: '10px', whiteSpace: 'nowrap' }}>Out of date</span>
                             )}
                           </div>
                         </th>
@@ -1413,7 +1427,7 @@ export default function DataList({
         ) : (
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--fs-xs)', textAlign: 'left' }}>
           <thead>
-            <tr style={{ background: 'var(--color-border-hover)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', position: 'sticky', top: 0, zIndex: 1 }}>
+            <tr style={{ background: 'var(--color-surface-muted)', borderBottom: '2px solid var(--color-border)', color: 'var(--color-brand-ink)', fontWeight: '700', position: 'sticky', top: 0, zIndex: 1 }}>
 
               <th style={{ padding: '8px', width: '40px' }}></th>
               <SortHeader label="Type" sortKey="displayType" sortConfig={sortConfig} requestSort={requestSort} />

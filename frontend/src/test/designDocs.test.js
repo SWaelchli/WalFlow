@@ -2,7 +2,7 @@
 // Tokens: the `:root` custom properties in design-system/walflow/MASTER.md and frontend/src/index.css must match
 // in name and value, so the design system stays the single source of truth.
 // Dark theme: the `:root[data-theme="dark"]` block must match the same way, and may only override tokens the light `:root` declares.
-// Contrast: text tokens reach WCAG AA (4.5:1) on the surface in both themes.
+// Contrast: every Text token of the MASTER.md Colour Roles table reaches WCAG AA (4.5:1) on every Background token in both themes (tints over the surface).
 // Menus: the menu tables of the Drawing and the Catalogue page in the walflow-ui-layout skill must list the same menus
 // and item labels, in order, as the command list of that page (commands/commandList.js). A failure means fixing the doc or the code so they agree, never loosening this test.
 import { describe, it, expect } from 'vitest';
@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listCommandsByMenu } from '../commands';
+import { parseColourRoles } from './colourRoles';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MASTER_PATH = join(here, '..', '..', '..', 'design-system', 'walflow', 'MASTER.md');
@@ -115,35 +116,56 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+// #rrggbb or rgba(r, g, b, a) as [r, g, b, a]; null for anything else
+const parseColour = (value) => {
+  const v = (value || '').trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(v)) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).concat(1);
+  const m = v.match(/^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)\s*\)$/);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])] : null;
+};
+// The colour as #rrggbb once laid over a base colour (a tint over the surface)
+const overBase = (colour, baseHex) => {
+  const [r, g, b, a] = colour;
+  const base = parseColour(baseHex);
+  const mixed = [r, g, b].map((c, i) => Math.round(c * a + base[i] * (1 - a)));
+  return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+};
+
 describe('design docs sync: text contrast', () => {
   const css = readFileSync(CSS_PATH, 'utf8');
   const light = rootTokens(css);
-  const TEXT_TOKENS = [
-    '--color-text-primary', '--color-text-secondary', '--color-text-muted', '--color-primary-text', '--color-brand-ink',
-    '--color-success-text', '--color-warning-text', '--color-warning-text-strong', '--color-danger-text', '--color-info-text',
-  ];
+  const roles = parseColourRoles(readFileSync(MASTER_PATH, 'utf8'), [...light.keys()]);
 
   it('the contrast helper matches the known WCAG values', () => {
     expect(contrast('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     expect(contrast('#777777', '#FFFFFF')).toBeCloseTo(4.48, 2);
+    expect(overBase(parseColour('rgba(255, 0, 0, 0.5)'), '#000000')).toBe('#800000');
   });
 
-  const BACKGROUNDS = ['--color-surface', '--color-surface-hover', '--color-surface-muted', '--color-bg-canvas'];
+  it('the Colour Roles table of MASTER.md names only declared tokens, and every role is filled', () => {
+    expect(roles.problems).toEqual([]);
+    for (const role of ['text', 'background', 'fill', 'line']) expect(roles[role].length, role).toBeGreaterThan(2);
+    expect(roles.text).toContain('--color-text-muted');
+    expect(roles.background).toContain('--color-surface-hover');
+    expect(roles.background).toContain('--color-warning-bg');
+  });
 
-  it.each([['light', false], ['dark', true]])('text tokens reach 4.5:1 on every text background in the %s theme', (_theme, isDark) => {
+  it.each([['light', false], ['dark', true]])('every text token reaches 4.5:1 on every background token in the %s theme', (_theme, isDark) => {
     const tokens = isDark ? new Map([...light, ...darkTokens(css)]) : light;
+    const surface = tokens.get('--color-surface')?.trim();
+    const solid = (name, base) => {
+      const colour = parseColour(tokens.get(name));
+      return colour ? overBase(colour, base) : null;
+    };
     const problems = [];
-    for (const bgName of BACKGROUNDS) {
-      const bg = tokens.get(bgName)?.trim();
-      if (!/^#[0-9a-fA-F]{6}$/.test(bg || '')) {
-        problems.push(`${bgName} is not a #rrggbb colour: ${bg}`);
-        continue;
-      }
-      for (const name of TEXT_TOKENS) {
-        const value = tokens.get(name)?.trim();
-        if (!/^#[0-9a-fA-F]{6}$/.test(value || '')) continue; // rgba tints are skipped
-        const ratio = contrast(value, bg);
-        if (ratio < 4.5) problems.push(`${name} ${value} on ${bgName} ${bg}: ${ratio.toFixed(2)}:1`);
+    for (const bgName of roles.background) {
+      const bg = solid(bgName, surface);   // tints are measured over the surface
+      if (!bg) { problems.push(`${bgName} is not a #rrggbb or rgba colour: ${tokens.get(bgName)}`); continue; }
+      for (const name of roles.text) {
+        const fg = solid(name, bg);
+        if (!fg) { problems.push(`${name} is not a #rrggbb or rgba colour: ${tokens.get(name)}`); continue; }
+        const ratio = contrast(fg, bg);
+        if (ratio < 4.5) problems.push(`${name} ${fg} on ${bgName} ${bg}: ${ratio.toFixed(2)}:1`);
       }
     }
     expect(problems, problems.join('\n')).toEqual([]);

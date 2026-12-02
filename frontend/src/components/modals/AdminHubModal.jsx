@@ -298,7 +298,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
           <div style={{
             padding: '10px 28px',
             backgroundColor: 'var(--color-surface-hover)',
-            color: statusMessage.type === 'error' ? 'var(--color-danger)' : statusMessage.type === 'warning' ? 'var(--color-warning)' : 'var(--color-success)',
+            color: statusMessage.type === 'error' ? 'var(--color-danger-text)' : statusMessage.type === 'warning' ? 'var(--color-warning-text)' : 'var(--color-success-text)',
             fontSize: 'var(--fs-base)',
             fontWeight: '600',
             borderBottom: '1px solid var(--color-border)'
@@ -337,7 +337,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                   textAlign: 'center',
                   color: 'var(--color-text-secondary)'
                 }}>
-                  <CheckCircleIcon size={28} color="var(--color-success)" style={{ display: 'block', margin: '0 auto 8px' }} />
+                  <CheckCircleIcon size={28} color="var(--color-success-text)" style={{ display: 'block', margin: '0 auto 8px' }} />
                   No pending registration requests.
                 </div>
               ) : (
@@ -379,7 +379,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                               className="btn-secondary"
                               style={{ padding: '6px 12px', fontSize: 'var(--fs-sm)', marginRight: '8px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                             >
-                              <CheckIcon size={14} color="var(--color-success)" /> Approve
+                              <CheckIcon size={14} color="var(--color-success-text)" /> Approve
                             </button>
                             <button
                               onClick={() => handleReject(user.id)}
@@ -441,7 +441,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                               disabled={user.id === currentUser?.id}
                               className="form-select"
                               style={{
-                                color: user.role === 'admin' ? 'var(--color-primary)' : 'var(--color-text-primary)',
+                                color: user.role === 'admin' ? 'var(--color-primary-text)' : 'var(--color-text-primary)',
                                 height: '28px',
                                 padding: '0 8px',
                                 fontSize: 'var(--fs-sm)',
@@ -619,7 +619,7 @@ const AdminHubModal = ({ isOpen, onClose, onLoadDiagram }) => {
                                 onChange={(e) => handleReassignOwner(diagram.id, e.target.value)}
                                 className="form-select"
                                 style={{
-                                  color: 'var(--color-info)',
+                                  color: 'var(--color-info-text)',
                                   height: '28px',
                                   padding: '4px 8px',
                                   fontSize: 'var(--fs-xs)',

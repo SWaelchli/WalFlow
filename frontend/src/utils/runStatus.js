@@ -15,6 +15,31 @@ const portLabel = (port) => {
   return ` ${/^port-\d+$/.test(String(port)) ? portTitle(null, port) : String(port).replace('-', ' ')}`;
 };
 
+// A temperature in °C with the typographic minus and at most one decimal
+const formatCelsius = (t) => String(Math.round(Number(t) * 10) / 10).replace('-', '−');
+
+// One note for all components outside the fluid's valid range; each component is named once, the first three shown
+function temperatureNote(list) {
+  const seen = new Set();
+  const names = [];
+  list.forEach((i) => {
+    const key = i.node_id ?? i.node;
+    if (seen.has(key)) return;
+    seen.add(key);
+    names.push(i.node);
+  });
+  const more = names.length > 3 ? ` and ${names.length - 3} more` : '';
+  const withFluid = list.find((i) => i.fluid);
+  const withRange = list.find((i) => Array.isArray(i.range_c) && i.range_c.length === 2);
+  const fluid = withFluid ? ` of ${withFluid.fluid}` : '';
+  const range = withRange ? ` (${formatCelsius(withRange.range_c[0])} to ${formatCelsius(withRange.range_c[1])} °C)` : '';
+  return {
+    severity: 'warning',
+    text: `Temperature outside the valid range${fluid}${range} at: ${names.slice(0, 3).join(', ')}${more}. The result is not physical there.`,
+    nodeId: list[0].node_id || null,
+  };
+}
+
 /**
  * What a result means for the user.
  * level: 'failed' (no usable result), 'nothing' (nothing was solved), 'warning' (solved, with caveats), 'ok'.
@@ -63,8 +88,20 @@ export function summarizeStats(stats) {
     byReason.get(i.reason).push(i);
   });
   byReason.forEach((list, reason) => {
-    const shown = list.slice(0, 3).map((i) => `${i.node}${portLabel(i.port)}`).join(', ');
-    const more = list.length > 3 ? ` and ${list.length - 3} more` : '';
+    if (reason === 'temperature_out_of_range') {
+      notes.push(temperatureNote(list));
+      return;
+    }
+    // One entry per component and port, in the order the solver reported them
+    const seen = new Set();
+    const unique = list.filter((i) => {
+      const key = `${i.node_id ?? i.node}|${i.port ?? ''}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const shown = unique.slice(0, 3).map((i) => `${i.node}${portLabel(i.port)}`).join(', ');
+    const more = unique.length > 3 ? ` and ${unique.length - 3} more` : '';
     notes.push({
       severity: 'warning',
       text: `${REASON_TEXT[reason] || reason}: ${shown}${more}. The result is not physical there.`,

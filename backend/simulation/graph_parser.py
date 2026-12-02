@@ -661,7 +661,7 @@ class GraphParser:
         elif t == 'three_way_tcv':
             node = ThreeWayTCV(
                 name=name,
-                max_cv=float(d.get('max_cv', 0.1)),
+                max_cv=float(d.get('max_cv', 50.0)),
                 set_temperature=float(d.get('set_temperature_c', 40.0)) + 273.15,
                 hot_port_idx=int(d.get('hot_port_idx', 0)),
                 fl=float(d.get('fl', 0.9)),

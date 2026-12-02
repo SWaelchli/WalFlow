@@ -1,7 +1,7 @@
 // Readable default names for dropped components ("Centrifugal Pump 3"), numbered per type.
 
 const TYPE_NAMES = {
-  linear_control_valve: 'Control Valve',
+  linear_control_valve: 'Manual Valve',
   linear_regulator: 'Pressure Regulator',
   three_way_tcv: '3-Way Temp Valve',
   pressure_safety_valve: 'Safety Relief Valve',

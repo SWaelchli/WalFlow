@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import DataList from './DataList';
 import { UnitProvider } from '../../context/UnitContext';
-import { UNIT_SYSTEMS } from '../../utils/converters';
+import { UNIT_SYSTEMS, FT_TO_M } from '../../utils/converters';
 
 // The schedule catalogue request has no server in jsdom; the bundled datasets are used instead
 vi.mock('axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }));
@@ -692,6 +692,29 @@ describe('pipe rows', () => {
     fireEvent.change(input, { target: { value: '40' } });
     fireEvent.blur(input);
     expect(onUpdateEdge).toHaveBeenCalledWith('e1', { length_m: 40 });
+  });
+
+  it.each([
+    ['metric', UNIT_SYSTEMS.METRIC, '40', 40],
+    ['imperial converts feet to metres', UNIT_SYSTEMS.IMPERIAL, '100', 100 * FT_TO_M],
+  ])('a committed length calls the edge updater once in metres (%s)', (_name, system, typed, metres) => {
+    const onUpdateEdge = renderList(vi.fn(), system);
+    const input = document.querySelector('input[aria-label="Pipe 1 length"]');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(onUpdateEdge).toHaveBeenCalledTimes(1);
+    expect(onUpdateEdge.mock.calls[0][0]).toBe('e1');
+    expect(onUpdateEdge.mock.calls[0][1].length_m).toBeCloseTo(metres, 9);
+  });
+
+  it.each([['zero', '0'], ['negative', '-5']])('a %s length does not call the edge updater', (_name, typed) => {
+    const onUpdateEdge = renderList();
+    const input = document.querySelector('input[aria-label="Pipe 1 length"]');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(onUpdateEdge).not.toHaveBeenCalled();
   });
 });
 

@@ -35,7 +35,7 @@ describe('defaultNodeData', () => {
     }
   });
 
-  it.each(['linear_control_valve', 'linear_regulator', 'remote_control_valve'])('sizes a new %s with a Cv of 50', (type) => {
+  it.each(['linear_control_valve', 'linear_regulator', 'remote_control_valve', 'three_way_tcv'])('sizes a new %s with a Cv of 50', (type) => {
     expect(defaultNodeData(type, ctx).max_cv).toBe(50.0);
   });
 

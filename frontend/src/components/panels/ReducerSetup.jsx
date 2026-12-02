@@ -33,7 +33,7 @@ import { mToIn } from '../../utils/converters';
  */
 export default function ReducerSetup({ ctx }) {
   const {
-    allEdges, availablePipeClasses, effectiveData, handleDraftChange, id, isImperial, localDrafts, onUpdate,
+    allEdges, availablePipeClasses, fieldId, effectiveData, handleDraftChange, id, isImperial, localDrafts, onUpdate,
     reducerNotice, reducerStandards, scheduleStandards, renderLabel, setReducerNotice, smallLengthToM, validateAndCommit,
   } = ctx;
   return (() => {
@@ -354,6 +354,7 @@ export default function ReducerSetup({ ctx }) {
                 <div>
                   {renderLabel('Dimensional Standard', 'standard')}
                   <select
+                    id={fieldId('standard')}
                     className="form-select"
                     style={{ width: '100%', height: '32px', fontSize: 'var(--fs-xs)' }}
                     value={isCustom ? CUSTOM_REDUCER_STANDARD : standardCode}
@@ -377,6 +378,7 @@ export default function ReducerSetup({ ctx }) {
                 <div>
                   {renderLabel('Reducer Type', 'reducer_type')}
                   <select
+                    id={fieldId('reducer_type')}
                     className="form-select"
                     style={{ width: '100%', height: '32px', fontSize: 'var(--fs-xs)' }}
                     value={reducerType}
@@ -406,8 +408,9 @@ export default function ReducerSetup({ ctx }) {
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <div>
-                        <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Large end (NPS)</label>
+                        <label htmlFor={fieldId('reducer_large_nps')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Large end (NPS)</label>
                         <select
+                          id={fieldId('reducer_large_nps')}
                           className="form-select"
                           style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                           value={dnLarge}
@@ -420,8 +423,9 @@ export default function ReducerSetup({ ctx }) {
                       </div>
 
                       <div>
-                        <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Small end (NPS)</label>
+                        <label htmlFor={fieldId('reducer_small_nps')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Small end (NPS)</label>
                         <select
+                          id={fieldId('reducer_small_nps')}
                           className="form-select"
                           style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                           value={dnSmall}
@@ -436,8 +440,9 @@ export default function ReducerSetup({ ctx }) {
 
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <div>
-                        <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Large schedule</label>
+                        <label htmlFor={fieldId('reducer_large_schedule')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Large schedule</label>
                         <select
+                          id={fieldId('reducer_large_schedule')}
                           className="form-select"
                           style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                           value={schLarge}
@@ -455,8 +460,9 @@ export default function ReducerSetup({ ctx }) {
                       </div>
 
                       <div>
-                        <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Small schedule</label>
+                        <label htmlFor={fieldId('reducer_small_schedule')} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Small schedule</label>
                         <select
+                          id={fieldId('reducer_small_schedule')}
                           className="form-select"
                           style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                           value={schSmall}
@@ -516,6 +522,7 @@ export default function ReducerSetup({ ctx }) {
                     <div>
                       {renderLabel(`Inlet Diameter [${isImperial ? 'in' : 'mm'}]`, 'diameter_in_m')}
                       <input
+                        id={fieldId('diameter_in_m')}
                         type="number"
                         step="0.1"
                         className="form-input"
@@ -529,6 +536,7 @@ export default function ReducerSetup({ ctx }) {
                     <div>
                       {renderLabel(`Outlet Diameter [${isImperial ? 'in' : 'mm'}]`, 'diameter_out_m')}
                       <input
+                        id={fieldId('diameter_out_m')}
                         type="number"
                         step="0.1"
                         className="form-input"
@@ -542,6 +550,7 @@ export default function ReducerSetup({ ctx }) {
                     <div>
                       {renderLabel(`Transition Length [${isImperial ? 'in' : 'mm'}]`, 'length_m')}
                       <input
+                        id={fieldId('length_m')}
                         type="number"
                         step="1.0"
                         className="form-input"
@@ -555,6 +564,7 @@ export default function ReducerSetup({ ctx }) {
                     <div>
                       {renderLabel('Included Angle (deg)', 'cone_angle_deg')}
                       <input
+                        id={fieldId('cone_angle_deg')}
                         type="number"
                         step="0.5"
                         className="form-input"

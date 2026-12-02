@@ -17,37 +17,86 @@ ID prefixes: `D-` standard deviation · `U-` UX audit · `R-` physics review · 
 
 ## Overview
 
-The only place that holds the status.
+The only place that holds the status. Every finding was checked against the code on 2026-12-02 (column **Check**).
 
-| ID | Severity | Status | Finding | Proposed solution | Owner | Phase | Source |
-|---|---|---|---|---|---|---|---|
-| U-01 | High | Open | Undoing a canvas action (e.g. paste) silently reverts earlier inspector edits such as a regulator set point or Max Cv. | To decide: record a history snapshot after every inspector edit (nodes, edges and case overrides), so each edit is its own undo step. | fe, test | 1 | UX audit 2026-12-02 |
-| U-02 | High | Open | Inspector inputs and selects have no programmatic label (axe Critical: label, select-name). | To decide: give each field label an htmlFor and the control a matching id, in the shared label helper. | fe | 1 | UX audit 2026-12-02 |
-| U-03 | High | Open | Colour contrast below 4.5:1 in the Cases matrix header (active case name 2.49:1, active column 3.69:1) and the "Case variable" badge (4.48:1) (axe Serious). | To decide: darker text tokens for the active case name and the badge; lighter active header background. | fe | 1 | UX audit 2026-12-02 |
-| U-14 | Medium | Open | The 3-way temperature valve defaults to Max Cv 0.1 while other valves default to 50, so a new valve throttles its line. | To decide: default Max Cv 50, as for the control valve. | fe | 1 | UX audit 2026-12-02 |
-| U-10 | Medium | Open | The out-of-range temperature warning lists the same component twice, starts lower-case, and names neither the fluid nor its valid range. | To decide: de-duplicate the names; text "Temperature outside the valid range of <fluid> (<min> to <max> °C) at: …". | fe, test | 1 | UX audit 2026-12-02 |
-| U-11 | Medium | Open | Pipe length validation toasts use the internal key "length_m"; 1e9 m is accepted with no warning and the table Length cell shows it truncated as "1000". | To decide: use the visible field label in messages, warn above a plausibility limit, show the full value in the table. | fe, test | 1 | UX audit 2026-12-02 |
-| U-17 | Low | Review | The palette "Control Valve" is a fixed-opening throttle; the pressure-controlling valve (PCV) is "Pressure Regulator", and the palette does not say so. | To decide: palette subtitles "fixed opening (manual)" and "PCV, holds a set pressure". | fe | 1 | UX audit 2026-12-02 |
-| U-04 | High | Open | A pump at its discharge-pressure limit (internal relief) shows an alert only in its own Results tab; the run banner and Details list omit it. | To decide: add the pump discharge-limit alert to the run warnings, with a Show button. | fe, test | 2 | UX audit 2026-12-02 |
-| U-05 | Medium | Review | The Cases matrix has no per-case fluid temperature and no control valve or regulator opening, so cases cannot be compared without switching. | To decide: add a supply temperature row and one opening row per control valve or regulator. | fe | 2 | UX audit 2026-12-02 |
-| U-06 | Medium | Review | Fluid viscosity (and density) at the operating temperature is not shown anywhere, so a hand check of ΔP against viscosity cannot be done in the app. | To decide: density and dynamic viscosity rows in the pipe Results next to Reynolds. | orch, fe | 2 | UX audit 2026-12-02 |
-| U-08 | Medium | Review | The Pipes table and its CSV have no From/To columns; the CSV also drops NPS/size, schedule and pipe class. | To decide: From/To (component tags) in table and CSV; size, schedule and class in the CSV. | fe, test | 2 | UX audit 2026-12-02 |
-| U-09 | Medium | Open | Equipment table junction "Flow" is inconsistent: one junction shows total throughflow, another one outlet branch, differing from its canvas label. | To decide: total inflow for every junction, matching the canvas label. | fe, test | 2 | UX audit 2026-12-02 |
-| U-12 | Medium | Open | The status bar keeps the time of the last single run after Solve all cases, and shows "Converged" for a case that has no results. | To decide: run status per case, updated by Solve all; "Not run yet" for a case without results. | fe, test | 2 | UX audit 2026-12-02 |
-| U-13 | Medium | Review | Auto-routed pipes run through node labels, hiding values such as pump ΔP and the PSV set pressure. | To decide: canvas-coloured halo behind node label text (or route around label boxes). | fe | 2 | UX audit 2026-12-02 |
-| U-15 | Low | Open | Dragging a pipe from an orifice outlet to a junction port fails silently; the reverse direction works. | To decide: accept both directions for bidirectional ports; toast the reason when a connection is refused. | fe | 2 | UX audit 2026-12-02 |
-| U-16 | Low | Review | Small volumetric differences read like imbalances: a flow boundary set to 130 L/min reports 130.1 L/min, and the tank row shows a net 0.65 L/min from the density change. | To decide: show set vs delivered flow, and tank outflow/return (or mass flow) instead of a net volume. | phys, fe | 2 | UX audit 2026-12-02 |
-| U-07 | Medium | Review | The centrifugal pump has no multi-point curve entry (only rated flow, rated head, rise to shut-off); a datasheet curve cannot be entered. | To decide: optional curve points fitted to the model curve, with a paste table in the inspector (model change). | orch + phys, fe | 3 | UX audit 2026-12-02 |
+| ID | Severity | Status | Check | Finding | Proposed solution | Owner | Phase | Source |
+|---|---|---|---|---|---|---|---|---|
+| U-04 | High | Open | Real | A pump at its discharge-pressure limit (internal relief) shows an alert only in its own Results tab; the run banner and Details list omit it. | Collect all equipment alerts (pump pressure cap, power limit, motor overload, flow boundary limits, flashing, cavitation) into the run warnings, each with a Show button. | orch, fe, test | 2 | UX audit 2026-12-02 |
+| U-05 | Medium | Open | Real | The Cases matrix has no per-case fluid temperature and no control valve or regulator opening, so cases cannot be compared without switching. | Add a supply temperature row and one opening row per control valve / regulator, read from the stored per-case results. | fe | 2 | UX audit 2026-12-02 |
+| U-06 | Medium | Open | Partly | Fluid viscosity (and density) at the operating temperature is not shown anywhere, so a hand check of ΔP against viscosity cannot be done in the app. | Density, dynamic and kinematic viscosity rows in the pipe Results next to Reynolds (data is already sent). | fe | 2 | UX audit 2026-12-02 |
+| U-08 | Medium | Open | Real | The Pipes table and its CSV have no From/To columns; the CSV also drops NPS/size, schedule and pipe class. | From/To (component names) in table and CSV; size, schedule and class in the CSV. | fe, test | 2 | UX audit 2026-12-02 |
+| U-09 | Medium | Open | Real | Equipment table junction "Flow" is inconsistent: one junction shows total throughflow, another one outlet branch, differing from its canvas label. | One shared helper for junction throughflow, used by both the canvas label and the table. | fe, test | 2 | UX audit 2026-12-02 |
+| U-12 | Medium | Open | Real | The status bar keeps the time of the last single run after Solve all cases, and shows "Converged" for a case that has no results. | Status bar follows the active case: Solve all updates it; a case without results shows "Not run yet". | fe, test | 2 | UX audit 2026-12-02 |
+| U-13 | Medium | Open | Real | Auto-routed pipes run through node labels, hiding values such as pump ΔP and the PSV set pressure. | Canvas-coloured halo behind node value text (CSS); no router change. | fe | 2 | UX audit 2026-12-02 |
+| U-15 | Low | Review | Not seen in code | Dragging a pipe from an orifice outlet to a junction port fails silently; the reverse direction works. | Reproduce in the browser first to find the cause; in any case show a toast for every refused connection. | fe | 2 | UX audit 2026-12-02 |
+| U-16 | Low | Open | Not a bug (display only) | Small volumetric differences read like imbalances: a flow boundary set to 130 L/min reports 130.1 L/min, and the tank row shows a net 0.65 L/min from the density change. | Physics is correct (mass is conserved). Tank net flow as mass flow (0 when balanced); flow boundary shows "set 130 L/min at <T> °C". | phys, fe | 2 | UX audit 2026-12-02 |
 
 ## Roadmap
 
 | Phase | Entries | Why this order | Exit check |
 |---|---|---|---|
-| 1 | U-01, U-02, U-03, U-14, U-10, U-11, U-17 | Silent data loss and the axe gate first; the rest are small, local fixes | Undo test green; axe 0 Critical / 0 Serious on inspector + Cases; gate green |
 | 2 | U-04, U-05, U-06, U-08, U-09, U-12, U-13, U-15, U-16 | Results and warnings the engineer reads to trust and compare numbers | Re-walk steps 5, 6, 8 and 9 of the systems-engineer script; gate green |
-| 3 | U-07 | Model change: needs confirmed requirements and a physics review | Physics review; reference-table rows; gate green |
 
-Commit each phase only when the user asks.
+Commit each phase only when the user asks. The pump curve from datasheet points (audit finding U-07) is deferred to
+the ROADMAP.md item "Pump Curve from Datasheet Points" (0.2.5).
+
+## Plan
+
+What each fix does and what gets better, in plain words. Order follows the roadmap.
+
+### Phase 2: results you can trust and compare
+
+**U-04 Important equipment alerts are hidden.**
+- *Check:* Real, and wider than reported. Seven equipment alerts never reach the run banner:
+  - pump at its pressure limit
+  - pump power limit
+  - motor overload
+  - flow boundary limits
+  - flashing in valves
+  - cavitation
+  - PSV cycling
+- *Change:* The run summary collects all of these alerts. Each one has a "Show" button that selects the component.
+- *Better:* After a run, the top banner tells you about every problem. You no longer have to open each component to find one.
+
+**U-05 Cases cannot be compared side by side.**
+- *Check:* Real. The per-case results already hold the temperature and the valve openings.
+- *Change:* Add a temperature row and one opening row (%) per control valve or regulator to the Cases table.
+- *Better:* One look shows how the system reacts in each case (e.g. a regulator at 12.8 % at 10 °C and 18.3 % at 50 °C), without switching cases.
+
+**U-06 Density and viscosity are not shown.**
+- *Check:* Partly. The app computes and uses them (Reynolds number) but never displays them.
+- *Change:* Show density, dynamic viscosity and kinematic viscosity in the pipe results, next to the Reynolds number. No backend change.
+- *Better:* Engineers can check the pressure drop by hand and see how temperature changes the fluid.
+
+**U-08 Pipe list and export lack key information.**
+- *Check:* Real. The table already shows size, schedule and class, but the CSV export does not. Neither has From/To.
+- *Change:* Add "From" and "To" (component names) to the table and the CSV. Add size, schedule and class to the CSV.
+- *Better:* The exported file tells you where each pipe runs and what it is made of. It can go straight into a line list or a report.
+
+**U-09 Junction flow differs between table and drawing.**
+- *Check:* Real. The table shows one outlet; the drawing shows the total.
+- *Change:* Both use the same calculation (total flow through the junction).
+- *Better:* The table and the drawing show the same number for each junction.
+
+**U-12 Status bar shows old run information.**
+- *Check:* Real. "Solve all cases" never updates the status bar.
+- *Change:* The status bar shows the state of the case you are looking at. Solve all updates it, and a case that has not been solved says "Not run yet".
+- *Better:* The status bar never says "Converged" for results that do not exist.
+
+**U-13 Pipes hide values on the drawing.**
+- *Check:* Real. Value labels have no background, and the pipe router does not avoid them.
+- *Change:* Draw a thin background-coloured outline (halo) around label text. It keeps to the canvas value rules in the design system.
+- *Better:* Values such as pump ΔP or PSV set pressure stay readable even when a pipe runs behind them.
+
+**U-15 Connecting orifice to junction sometimes fails silently.**
+- *Check:* Not seen in the code. The connection rules allow it. It may be a "port already used" case or a drag hit-area problem, and it must be reproduced in the browser first.
+- *Change:* Find and fix the cause. In any case, every refused connection shows a short message with the reason.
+- *Better:* A connection either works or tells you why not. The user is never left guessing.
+
+**U-16 Small flow differences look like errors.**
+- *Check:* Not a bug. The water warms slightly through friction, so the same mass takes a little more volume (130.0 → 130.1 L/min). Mass balances to 0.03 %. A physics reviewer will confirm.
+- *Change:* Show the tank's net flow as mass flow, so a balanced tank shows 0. The flow boundary shows its set value with the temperature it applies at.
+- *Better:* Balanced systems look balanced. Users do not lose time chasing differences that are only thermal expansion.
 
 ## Details
 
@@ -55,20 +104,12 @@ Commit each phase only when the user asks.
 
 | ID | Details | Where | Test |
 |---|---|---|---|
-| U-01 | Reproduced three times: set point 2.5, paste a node, Ctrl+Z: set point 5.0; same for Max Cv 40 to 50. Undo restores the snapshot of the previous canvas action, which predates the inspector edit. | [App.jsx:1210](frontend/src/App.jsx#L1210) `updateNodeData` (no `requestSnapshot()`), [useCanvasHistory.js](frontend/src/hooks/useCanvasHistory.js) | New test: Vitest, inspector edit then canvas action then undo keeps the edit |
-| U-02 | 5 number inputs and 2 selects of the centrifugal pump inspector; the canvas page alone has 0 Critical / 0 Serious. | [SetupPanel.jsx:84](frontend/src/components/panels/SetupPanel.jsx#L84) `renderLabel` | Gate (axe re-run in the re-walk) |
-| U-03 | #fa8507 on #ffffff 2.49:1; #92400e on #c7ba9d 3.69:1; `.badge-case` #b45309 on #fef0e1 4.48:1 (11 px bold). | [DataList.jsx](frontend/src/components/panels/DataList.jsx) case header, [PropertyBadge.jsx](frontend/src/components/panels/PropertyBadge.jsx) | Gate |
-| U-04 | Volumetric pump at its 50 bar(a) internal relief delivering 1.45 of 100 L/min; the banner "Converged, 2 warnings" lists only the regulator and the remote control valve. | [runStatus.js](frontend/src/utils/runStatus.js), pump Results alert | Scenario: Vitest on the run-warning builder with pump telemetry at the limit |
-| U-05 | Rows today: system max/min pressure, sum of pump flows, total pump power, cavitation. Regulator opening seen only by switching cases: 12.8 % (10 °C), 11.3 % (20 °C), 18.3 % (50 °C). | [DataList.jsx:1123](frontend/src/components/panels/DataList.jsx#L1123) | Scenario: Vitest, rows present for a valve node |
-| U-06 | Density appears only in a pump help sentence after a run. | Pipe telemetry in [ResultsPanel.jsx](frontend/src/components/details/ResultsPanel.jsx); solver telemetry if μ is not sent | Reference row if the backend sends new fields; otherwise Gate |
-| U-07 | Current model: quadratic through the duty point (centrifugal_pump.md §3.1). | backend `centrifugal_pump.py` and `.md`, pump section of SetupPanel | Law / reference rows (pytest) |
-| U-08 | CSV header today: Type, Name, Flow, Velocity, ΔP, P Start, P End, Temp, Length. | Pipes columns and CSV builder in [DataList.jsx](frontend/src/components/panels/DataList.jsx) | Scenario: Vitest on the CSV builder |
-| U-09 | Junction 1 row 123.3 L/min (total); Junction 2 row 40.9 L/min (one branch), canvas label 122.6 L/min. | Equipment row flow for multi-port nodes in [DataList.jsx](frontend/src/components/panels/DataList.jsx) | Scenario: Vitest, junction row equals the canvas label value |
-| U-10 | Seen: "temperature outside the range where the fluid properties are valid: Filter 1, Filter 1, Cooler 1 and 6 more" (tank 150 °C, ISO VG 46 valid −21 to 120 °C). | [runStatus.js:9](frontend/src/utils/runStatus.js#L9) and its name-list builder | Scenario: Vitest, names de-duplicated and range in the text |
-| U-11 | Messages: "length_m must be a positive number greater than zero." and "length_m cannot be empty or zero. Reverting to previous value." | [SetupPanel.jsx:224](frontend/src/components/panels/SetupPanel.jsx#L224) | Scenario: Vitest, message uses the visible label |
-| U-12 | After Solve all at 08:09 the status bar still read "Converged · 08:05:27 AM", also on a new unsolved case. | Run-status state in App.jsx | Scenario: Vitest |
-| U-13 | The PSV return pipe crosses the Pump 1 "ΔP … bar" line and the PSV "Set 20.00 bar(g)". | Node label styles / edge router | Gate |
-| U-14 |  | Three-way valve node defaults | Gate |
-| U-15 | Failed twice from orifice port-1 to a junction port; junction to orifice worked. | React Flow connection validation in App.jsx | Scenario: Vitest on the connection check |
-| U-16 | Mass balances to 0.03 %, so within physics tolerance; a presentation question. Ask `walflow-physics-reviewer` about 130.1 vs 130 L/min first. | Flow boundary and tank telemetry | Review first |
-| U-17 |  | Palette definitions | Gate |
+| U-04 | Volumetric pump at its 50 bar(a) internal relief delivering 1.45 of 100 L/min; the banner "Converged, 2 warnings" lists only the regulator and the remote control valve. `summarizeStats` reads only `stats`; node alerts live in node telemetry (`pressure_cap_reached`, `power_limited`, `motor_overload`, flow boundary `pressure_cap_reached`/`suction_limit_reached`, `flashing_warning`, cavitation, PSV `cycling`). The warning count changes, so existing run-status tests change. | [runStatus.js:23](frontend/src/utils/runStatus.js#L23), [simulation_service.py:384](backend/services/simulation_service.py#L384) | Scenario: Vitest on the run-warning builder with pump telemetry at the limit |
+| U-05 | Rows today: system max/min pressure, sum of pump flows, total pump power, cavitation. Regulator opening seen only by switching cases: 12.8 % (10 °C), 11.3 % (20 °C), 18.3 % (50 °C). `displayCases` keeps full per-case telemetry. | [DataList.jsx:1091](frontend/src/components/panels/DataList.jsx#L1091), `displayCases` [DataList.jsx:544](frontend/src/components/panels/DataList.jsx#L544) | Scenario: Vitest, rows present for a valve node |
+| U-06 | Density appears only in a pump help sentence after a run. Port telemetry already carries density and viscosity; Reynolds is computed from them in the pipe block. | [GenericDetails.jsx:125](frontend/src/components/details/GenericDetails.jsx#L125) | Gate |
+| U-08 | CSV header today: Type, Name, Flow, Velocity, ΔP, P Start, P End, Temp, Length. NPS string logic is inline in the row component; extract it for the CSV. | Rows [DataList.jsx:779](frontend/src/components/panels/DataList.jsx#L779), CSV [DataList.jsx:892](frontend/src/components/panels/DataList.jsx#L892) | Scenario: Vitest on the CSV builder |
+| U-09 | Junction 1 row 123.3 L/min (total); Junction 2 row 40.9 L/min (one branch), canvas label 122.6 L/min. Table uses `outlets[0].flow_rate`; canvas sums positive port flows. | [DataList.jsx:758](frontend/src/components/panels/DataList.jsx#L758), [JunctionNode.jsx:41](frontend/src/components/nodes/JunctionNode.jsx#L41) | Scenario: Vitest, junction row equals the canvas label value |
+| U-12 | After Solve all at 08:09 the status bar still read "Converged · 08:05:27 AM", also on a new unsolved case. Only the single-run path sets `lastStats`/`lastRunAt`; the batch path fills `batchResults`/`batchStats`. | [useWebSocketSimulation.js:114](frontend/src/hooks/useWebSocketSimulation.js#L114), [DataList.jsx:506](frontend/src/components/panels/DataList.jsx#L506), [App.jsx:491](frontend/src/App.jsx#L491) | Scenario: Vitest |
+| U-13 | The PSV return pipe crosses the Pump 1 "ΔP … bar" line and the PSV "Set 20.00 bar(g)". `.node-readout` has no background or halo; edges use `getSmoothStepPath` without obstacle awareness. | [index.css:2096](frontend/src/index.css#L2096), [NodeReadout.jsx](frontend/src/components/nodes/NodeReadout.jsx) | Gate |
+| U-15 | Failed twice from orifice port-1 to a junction port; junction to orifice worked. Code allows it (both neutral, loose mode); suspects: junction port already taken, or handle hit-test source-to-source. Only same-role and port-taken refusals produce a message. | [networkValidation.js:154](frontend/src/utils/networkValidation.js#L154), [App.jsx:1166](frontend/src/App.jsx#L1166) | Scenario: Vitest on the connection check |
+| U-16 | Mass balances to 0.03 %, so within physics tolerance; a presentation question. Set flow is volumetric at the boundary temperature; friction heating changes density downstream. Tank net sums volumetric port flows. Ask `walflow-physics-reviewer` to confirm 130.1 vs 130 L/min. | [flow_boundary.py](backend/simulation/equipment/flow_boundary.py), [nodeReadouts.js:58](frontend/src/utils/nodeReadouts.js#L58) | Review first |

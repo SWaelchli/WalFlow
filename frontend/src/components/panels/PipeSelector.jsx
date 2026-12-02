@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useUnits } from '../../context/UnitContext';
 import { mToIn } from '../../utils/converters';
 import { resolvePipeSelection, findPipeClass, matchScheduleByInnerDiameter, manualSelectionPatch, classSelectionPatch, classSizePatch, schedulePatch, unavailablePipeClassLabel } from '../../utils/pipeDefaults';
@@ -13,6 +13,7 @@ import DraftNumberInput from '../common/DraftNumberInput';
  * Emits SI values (diameter_m in m, roughness_mm in mm).
  */
 const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeClasses = [], projectRulesLoaded = true, allowCustomPipes = true }) => {
+  const uid = useId();
   const { isImperial, gaugeLabel } = useUnits();
   const classList = availablePipeClasses || [];
   const scheduleOptions = getScheduleStandardOptions(useFittingStandards('pipe_schedule'));
@@ -70,8 +71,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
       {/* Pipe Class Selection */}
       <div>
-        <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Pipe class</label>
-        <select
+        <label htmlFor={`${uid}-1`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Pipe class</label>
+        <select id={`${uid}-1`}
           className="form-select"
           style={{ width: '100%', height: '32px', fontSize: 'var(--fs-xs)' }}
           value={selectedClass ? selectedClass.id : currentClassId}
@@ -100,8 +101,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
       {!isManual && selectedClass && (
         <>
           <div>
-            <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Nominal size</label>
-            <select
+            <label htmlFor={`${uid}-2`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Nominal size</label>
+            <select id={`${uid}-2`}
               className="form-select"
               style={{ width: '100%', height: '32px', fontSize: 'var(--fs-xs)' }}
               value={currentDn}
@@ -229,8 +230,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
             <>
               {/* Dimension Standard */}
               <div>
-                <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Dimension standard</label>
-                <select
+                <label htmlFor={`${uid}-3`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Dimension standard</label>
+                <select id={`${uid}-3`}
                   className="form-select"
                   style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                   value={scheduleStandard}
@@ -246,8 +247,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
               {/* Preset Selectors */}
               <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '6px' }}>
                 <div>
-                  <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Nominal size</label>
-                  <select
+                  <label htmlFor={`${uid}-4`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Nominal size</label>
+                  <select id={`${uid}-4`}
                     className="form-select"
                     style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                     value={currentDn}
@@ -262,8 +263,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
                   </select>
                 </div>
                 <div>
-                  <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Schedule</label>
-                  <select
+                  <label htmlFor={`${uid}-5`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '700' }}>Schedule</label>
+                  <select id={`${uid}-5`}
                     className="form-select"
                     style={{ width: '100%', height: '30px', fontSize: 'var(--fs-xs)' }}
                     value={currentSch}
@@ -297,7 +298,7 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
                         borderRadius: '4px',
                         border: isCurrent ? '1px solid var(--color-primary)' : '1px solid var(--color-border)',
                         backgroundColor: isCurrent ? 'var(--color-primary-tint)' : 'var(--color-surface-muted)',
-                        color: isCurrent ? 'var(--color-primary)' : 'var(--color-text-secondary)',
+                        color: isCurrent ? 'var(--color-primary-text)' : 'var(--color-text-secondary)',
                         cursor: projectRulesLoaded ? 'pointer' : 'not-allowed',
                         opacity: projectRulesLoaded ? 1 : 0.6
                       }}
@@ -329,8 +330,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
           ) : (
             /* Free Manual Numeric Inputs */
             <div>
-              <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Inner diameter ({isImperial ? 'in' : 'mm'})</label>
-              <DraftNumberInput
+              <label htmlFor={`${uid}-6`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Inner diameter ({isImperial ? 'in' : 'mm'})</label>
+              <DraftNumberInput id={`${uid}-6`}
                 step="0.1"
                 className="form-input"
                 style={{ width: '100%' }}
@@ -357,8 +358,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
 
           {/* Roughness & Design Ratings */}
           <div>
-            <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Surface roughness ε [mm]</label>
-            <input
+            <label htmlFor={`${uid}-7`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Surface roughness ε [mm]</label>
+            <input id={`${uid}-7`}
               type="number"
               step="0.001"
               className="form-input"
@@ -374,8 +375,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
             <div>
-              <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Design temperature ({isImperial ? '°F' : '°C'})</label>
-              <input
+              <label htmlFor={`${uid}-8`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Design temperature ({isImperial ? '°F' : '°C'})</label>
+              <input id={`${uid}-8`}
                 type="number"
                 step="0.5"
                 className="form-input"
@@ -398,8 +399,8 @@ const PipeSelector = ({ data, onChange, availablePipeClasses = [], catalogPipeCl
               />
             </div>
             <div>
-              <label style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Design pressure [{gaugeLabel}]</label>
-              <input
+              <label htmlFor={`${uid}-9`} style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', fontWeight: '600' }}>Design pressure [{gaugeLabel}]</label>
+              <input id={`${uid}-9`}
                 type="number"
                 step="0.1"
                 className="form-input"

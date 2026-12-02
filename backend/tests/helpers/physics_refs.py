@@ -126,7 +126,7 @@ def solve(nodes: dict, edges: list, fluid: str = "water", **settings):
     for e in edges:
         e["pipe"].global_settings = gs
     solver_nodes, solver_edges, inline = link_inline(nodes, edges, gs)
-    network = HydraulicNetwork(nodes=solver_nodes, edges=solver_edges, inline_nodes=inline)
+    network = HydraulicNetwork(nodes=solver_nodes, edges=solver_edges, inline_nodes=inline, global_settings=gs)
     stats = NetworkSolver(network).solve()
     return stats
 
