@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pressureDrop, pressureRise, outletFlow, neutralPorts, neutralDrop, nodePressure, isNodeOff, heatExchangerReadout } from './nodeReadouts';
+import { pressureDrop, pressureRise, outletFlow, neutralPorts, neutralDrop, nodePressure, isNodeOff, heatExchangerReadout, junctionThroughflow, netMassFlow, flowBoundarySetpoint } from './nodeReadouts';
 import { formatDiffPressureFromPa, formatFlowFromM3s } from './converters';
 
 const solved = { inlets: [{ pressure: 500000 }], outlets: [{ pressure: 300000, flow_rate: 0.001 }] };
@@ -65,5 +65,72 @@ describe('heatExchangerReadout', () => {
     const r = heatExchangerReadout(telemetry);
     expect(r.dutyKw).toBeCloseTo(duty, 9);
     expect(r.deltaTK).toBeCloseTo(dT, 9);
+  });
+});
+
+describe('junctionThroughflow', () => {
+  it.each([
+    ['one inflow, two outflows', [{ flow_rate: 0.003 }, { flow_rate: -0.001 }, { flow_rate: -0.002 }], 0.003],
+    ['two inflows, one outflow', [{ flow_rate: 0.001 }, { flow_rate: 0.002 }, { flow_rate: -0.003 }], 0.003],
+    ['a free port is skipped', [{ flow_rate: 0.002 }, undefined, { flow_rate: -0.002 }], 0.002],
+    ['standstill is a real zero', [{ flow_rate: 0 }, { flow_rate: 0 }], 0],
+    ['no ports yet', [], null],
+  ])('%s', (_n, ports, expected) => {
+    expect(junctionThroughflow({ ports })).toBe(expected);
+  });
+
+  it('is null before a run, so the label stays empty instead of showing 0', () => {
+    expect(junctionThroughflow(undefined)).toBeNull();
+    expect(junctionThroughflow({})).toBeNull();
+  });
+});
+
+describe('netMassFlow', () => {
+  // Hot feed (980 kg/m3 at the tank, 1000 at the pipe start) in, a pipe at the tank's 990 kg/m3 out.
+  // The tank stamps its own density on every port, so port flow x port density does not balance.
+  const TANK_RHO = 990;
+  const qIn = 0.001;
+  const qOut = -(qIn * 980) / TANK_RHO;
+  const tank = { ports: [{ flow_rate: qIn, density: TANK_RHO }, { flow_rate: qOut, density: TANK_RHO }] };
+  const feed = { id: 'e1', source: 'src', target: 't', targetHandle: 'port-0', data: { telemetry: { inlets: [{ density: 1000 }], outlets: [{ density: 980 }] } } };
+  const drain = { id: 'e2', source: 't', sourceHandle: 'port-1', target: 'snk', data: { telemetry: { inlets: [{ density: TANK_RHO }], outlets: [{ density: TANK_RHO }] } } };
+
+  it('a balanced tank fed at another density nets zero, which the port densities would not', () => {
+    const naive = tank.ports.reduce((sum, p) => sum + p.flow_rate * p.density, 0);
+    expect(Math.abs(naive)).toBeGreaterThan(1e-3 * qIn * TANK_RHO);
+    expect(netMassFlow('t', tank, [feed, drain])).toBe(0);
+  });
+
+  it('reports a real imbalance with its sign', () => {
+    const filling = { ports: [{ flow_rate: qIn, density: TANK_RHO }, { flow_rate: qOut / 2, density: TANK_RHO }] };
+    expect(netMassFlow('t', filling, [feed, drain])).toBeCloseTo(0.98 / 2, 9);
+  });
+
+  it('takes the density of the far end of the pipe for an outflow', () => {
+    const lightDrain = { ...drain, data: { telemetry: { inlets: [{ density: TANK_RHO }], outlets: [{ density: 900 }] } } };
+    const out = { ports: [{ flow_rate: -0.001, density: TANK_RHO }] };
+    expect(netMassFlow('t', out, [{ ...lightDrain, sourceHandle: 'port-0' }])).toBeCloseTo(-0.9, 9);
+  });
+
+  it.each([
+    ['a port pipe has no results', [feed, { ...drain, data: {} }]],
+    ['a pipe has no density', [feed, { ...drain, data: { telemetry: { inlets: [{}], outlets: [{}] } } }]],
+    ['a port has no pipe', [feed]],
+  ])('is null when %s', (_n, edges) => {
+    expect(netMassFlow('t', tank, edges)).toBeNull();
+  });
+});
+
+describe('flowBoundarySetpoint', () => {
+  const arriving = { ports: [{ temperature: 300 }] };
+  it.each([
+    ['supply uses the injected temperature', { flow_direction: 'supply', set_flow_lmin: 130, temperature_k: 293.15 }, undefined, { flowLmin: 130, isDraw: false, tempK: 293.15 }],
+    ['supply without temperature uses 20 C', { set_flow_lmin: 130 }, undefined, { flowLmin: 130, isDraw: false, tempK: 293.15 }],
+    ['draw uses the arriving temperature', { flow_direction: 'draw', set_flow_lmin: 40, temperature_k: 350 }, arriving, { flowLmin: 40, isDraw: true, tempK: 300 }],
+    ['draw before a run has no temperature', { flow_direction: 'draw', set_flow_lmin: 40, temperature_k: 350 }, undefined, { flowLmin: 40, isDraw: true, tempK: null }],
+    ['per-port flows are summed', { flow_split: 'per_port', port_flows_lmin: [10, 20, 30], set_flow_lmin: 5 }, undefined, { flowLmin: 60, isDraw: false, tempK: 293.15 }],
+    ['no flow stored falls back to 50 L/min', {}, undefined, { flowLmin: 50, isDraw: false, tempK: 293.15 }],
+  ])('%s', (_n, data, telemetry, expected) => {
+    expect(flowBoundarySetpoint(data, telemetry)).toEqual(expected);
   });
 });

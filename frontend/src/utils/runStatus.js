@@ -44,8 +44,9 @@ function temperatureNote(list) {
  * What a result means for the user.
  * level: 'failed' (no usable result), 'nothing' (nothing was solved), 'warning' (solved, with caveats), 'ok'.
  * notes: `{ severity: 'error'|'warning', text, nodeId? }`, most important first.
+ * equipmentNotes: notes for equipment alerts (`equipmentAlertNotes`), added to a solved result.
  */
-export function summarizeStats(stats) {
+export function summarizeStats(stats, equipmentNotes = []) {
   if (!stats) return null;
   const notes = [];
 
@@ -56,6 +57,13 @@ export function summarizeStats(stats) {
       detail: stats.error || 'The solver could not find a solution.',
       notes: [{ severity: 'error', text: stats.error || 'The solver could not find a solution.', nodeId: stats.bottleneck?.id || null }],
     };
+  }
+
+  // A successful run whose reply carried no statistics: nothing to judge it by, so it counts as solved
+  if (Object.keys(stats).length === 0) {
+    return equipmentNotes.length
+      ? { level: 'warning', headline: 'Converged with warnings', detail: equipmentNotes[0].text, notes: [...equipmentNotes] }
+      : { level: 'ok', headline: 'Converged', detail: 'The system is balanced.', notes: [] };
   }
 
   // A run without a single pipe or unknown has nothing to balance; "converged" would be misleading
@@ -112,6 +120,8 @@ export function summarizeStats(stats) {
   if (stats.non_finite_count) {
     notes.push({ severity: 'warning', text: `${stats.non_finite_count} value(s) could not be calculated and are shown as "-".` });
   }
+  // Equipment alerts from the node telemetry (see equipmentAlerts.js), after the solver's own notes
+  notes.push(...equipmentNotes);
 
   return notes.length
     ? { level: 'warning', headline: 'Converged with warnings', detail: notes[0].text, notes }
@@ -122,12 +132,12 @@ export function summarizeStats(stats) {
  * State of the navbar chip. Precedence: connection first, then a run in progress, then the last result.
  * @returns {{ state: string, label: string, tone: 'neutral'|'ok'|'warn'|'bad'|'busy' }}
  */
-export function deriveRunState({ isConnected, loginRequired, isSimulating, stats, runError, resultsStale }) {
+export function deriveRunState({ isConnected, loginRequired, isSimulating, stats, runError, resultsStale, equipmentNotes = [] }) {
   if (loginRequired) return { state: 'signin', label: 'Sign in to simulate', tone: 'warn' };
   if (!isConnected) return { state: 'offline', label: 'Solver not connected', tone: 'bad' };
   if (isSimulating) return { state: 'running', label: 'Running...', tone: 'busy' };
   if (runError) return { state: 'failed', label: 'Failed', tone: 'bad' };
-  const summary = summarizeStats(stats);
+  const summary = summarizeStats(stats, equipmentNotes);
   if (!summary) return { state: 'idle', label: 'Not run yet', tone: 'neutral' };
   if (summary.level === 'failed') return { state: 'failed', label: 'Failed', tone: 'bad' };
   if (resultsStale) return { state: 'stale', label: 'Results out of date', tone: 'warn' };

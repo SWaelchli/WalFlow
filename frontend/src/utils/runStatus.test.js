@@ -16,6 +16,12 @@ describe('summarizeStats', () => {
     expect(summarizeStats(okStats())).toMatchObject({ level: 'ok', headline: 'Converged', notes: [] });
   });
 
+  it('a successful run whose reply has no statistics counts as solved, with equipment alerts as warnings', () => {
+    expect(summarizeStats({})).toMatchObject({ level: 'ok', headline: 'Converged', notes: [] });
+    const note = { severity: 'warning', text: 'Cavitation risk: Pump 1' };
+    expect(summarizeStats({}, [note])).toMatchObject({ level: 'warning', notes: [note] });
+  });
+
   it('a failed run carries the solver message', () => {
     const s = summarizeStats({ success: false, error: 'No pressure reference: ...' });
     expect(s.level).toBe('failed');
@@ -87,6 +93,20 @@ describe('summarizeStats', () => {
     expect(s.notes.map(n => n.text).join('|')).not.toMatch(/BPR 2/);
     expect(s.notes.map(n => n.text).join('|')).toMatch(/2 value\(s\)/);
   });
+
+  const alertNote = { severity: 'warning', text: 'Cavitation risk: Pump 1', nodeId: 'p1' };
+
+  it('equipment alerts turn a clean run into a warning and follow the solver notes', () => {
+    const s = summarizeStats(okStats({ properties_converged: false }), [alertNote]);
+    expect(s.level).toBe('warning');
+    expect(s.notes.map((n) => n.text)).toEqual([expect.stringMatching(/Fluid properties/), alertNote.text]);
+    expect(summarizeStats(okStats(), [alertNote]).notes).toEqual([alertNote]);
+  });
+
+  it('equipment alerts are not added to a failed run or a run without equations', () => {
+    expect(summarizeStats({ success: false, error: 'x' }, [alertNote]).notes).toHaveLength(1);
+    expect(summarizeStats(okStats({ num_edges: 0, system_size: 0 }), [alertNote]).level).toBe('nothing');
+  });
 });
 
 describe('deriveRunState', () => {
@@ -107,5 +127,16 @@ describe('deriveRunState', () => {
     expect(deriveRunState({ ...base, stats: { success: false, error: 'x' } }).state).toBe('failed');
     expect(deriveRunState({ ...base, runError: 'boom' }).state).toBe('failed');
     expect(deriveRunState({ ...base, stats: okStats({ system_size: 0, num_edges: 0 }) }).state).toBe('nothing');
+  });
+
+  it('empty stats are a converged run, neither nothing to solve nor failed', () => {
+    expect(deriveRunState({ ...base, stats: {} })).toMatchObject({ state: 'converged', label: 'Converged' });
+  });
+
+  it('counts equipment alerts in the warning label, but not for a case that has not run', () => {
+    const notes = [{ severity: 'warning', text: 'a' }, { severity: 'warning', text: 'b' }];
+    expect(deriveRunState({ ...base, stats: okStats(), equipmentNotes: notes })).toMatchObject({ state: 'warning', label: 'Converged, 2 warnings' });
+    expect(deriveRunState({ ...base, stats: okStats(), equipmentNotes: notes.slice(0, 1) }).label).toBe('Converged, 1 warning');
+    expect(deriveRunState({ ...base, equipmentNotes: notes })).toMatchObject({ state: 'idle', label: 'Not run yet' });
   });
 });

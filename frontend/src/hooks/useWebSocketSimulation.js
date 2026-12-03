@@ -23,9 +23,11 @@ export function useWebSocketSimulation({ nodes, edges, globalSettings, cases = [
   const [graphError, setGraphError] = useState(null); // last rejected graph update (shown inline, not as a popup)
   // Last model error of a run, shown as a banner. `id` changes with every new error, so the same text is shown again.
   // `target` ({type, id, name}) is the canvas component to select, `detail` the raw solver text; both clear with the message.
-  const [runErrorState, setRunErrorState] = useState({ message: null, id: 0, target: null, detail: null });
-  const setRunError = useCallback((message, target = null, detail = null) => setRunErrorState((prev) => ({
+  // `caseId` is the case the failed run was for (null: not tied to a case), so the status bar shows it for that case only.
+  const [runErrorState, setRunErrorState] = useState({ message: null, id: 0, target: null, detail: null, caseId: null });
+  const setRunError = useCallback((message, target = null, detail = null, caseId = null) => setRunErrorState((prev) => ({
     message, id: message ? prev.id + 1 : prev.id, target: message ? target : null, detail: message ? detail : null,
+    caseId: message ? caseId : null,
   })), []);
   const runError = runErrorState.message;
   const [loginRequired, setLoginRequired] = useState(false); // server only lets logged-in users simulate
@@ -120,7 +122,7 @@ export function useWebSocketSimulation({ nodes, edges, globalSettings, cases = [
           pendingRunRef.current = null;
           const targetCaseId = run?.caseId || activeCaseIdRef.current;
           if (onUpdateCaseTelemetryRef.current && targetCaseId) {
-            onUpdateCaseTelemetryRef.current(targetCaseId, mitData, kpisData, unmitData, peakData, run?.hash);
+            onUpdateCaseTelemetryRef.current(targetCaseId, mitData, kpisData, unmitData, peakData, run?.hash, response.stats);
           }
           if (response.stats?.non_finite_count) {
             console.warn(`Solver returned ${response.stats.non_finite_count} non-finite value(s):`, response.stats.non_finite_fields);
@@ -131,14 +133,15 @@ export function useWebSocketSimulation({ nodes, edges, globalSettings, cases = [
           // Only the case this run was for loses its readouts; the previous run's numbers no longer match the model
           const failedCaseId = pendingRunRef.current?.caseId || activeCaseIdRef.current;
           if (pendingRunRef.current && onClearCaseTelemetryRef.current && failedCaseId) {
-            onClearCaseTelemetryRef.current(failedCaseId);
+            onClearCaseTelemetryRef.current(failedCaseId, response.message);
           }
+          const failedRun = pendingRunRef.current;
           pendingRunRef.current = null;
           // The previous run's stats and time no longer describe the model
           setLastStats(null);
           setLastRunAt(null);
           console.warn(`Simulation not run: ${response.message}`);
-          setRunError(response.message || 'The solver reported an error.', response.target?.id ? response.target : null, response.detail || null);
+          setRunError(response.message || 'The solver reported an error.', response.target?.id ? response.target : null, response.detail || null, failedRun ? failedCaseId : null);
         } else {
           setIsSimulating(false);
         }
@@ -221,8 +224,12 @@ export function useWebSocketSimulation({ nodes, edges, globalSettings, cases = [
     setRunError(null);
   }, [setRunError]);
 
+  // A newer outcome of the case (Solve all) replaces the error of an earlier single run
+  const clearRunError = useCallback(() => setRunError(null), [setRunError]);
+
   return {
     ws,
+    clearRunError,
     isSimulating,
     isConnected,
     lastStats,
@@ -237,6 +244,7 @@ export function useWebSocketSimulation({ nodes, edges, globalSettings, cases = [
     runErrorId: runErrorState.id,
     runErrorTarget: runErrorState.target,
     runErrorDetail: runErrorState.detail,
+    runErrorCaseId: runErrorState.caseId,
     loginRequired
   };
 }

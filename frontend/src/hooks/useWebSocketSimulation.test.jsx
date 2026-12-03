@@ -103,12 +103,21 @@ describe('solver error frames', () => {
     act(() => { result.current.runSimulation(); });
     reply({ status: 'error', message: 'Check Pipe 7.', kind: 'solve', target, detail: 'fsolve failed' });
     expect(result.current).toMatchObject({ runError: 'Check Pipe 7.', runErrorTarget: target, runErrorDetail: 'fsolve failed', lastStats: null, lastRunAt: null });
-    expect(onClear).toHaveBeenCalledExactlyOnceWith('case_2');
+    expect(onClear).toHaveBeenCalledExactlyOnceWith('case_2', 'Check Pipe 7.');
 
     act(() => { result.current.runSimulation(); });
     expect(result.current.runErrorTarget).toBeNull();
     reply({ status: 'success', stats: {}, telemetry: {} });
     expect(result.current).toMatchObject({ runError: null, runErrorTarget: null, runErrorDetail: null });
+  });
+
+  it('clearRunError drops the error so a later batch can replace an older single-run failure', () => {
+    const { result } = renderHook(() => useWebSocketSimulation(props({ activeCaseId: 'case_2' })));
+    act(() => { result.current.runSimulation(); });
+    reply({ status: 'error', message: 'Check Pipe 7.' });
+    expect(result.current).toMatchObject({ runError: 'Check Pipe 7.', runErrorCaseId: 'case_2' });
+    act(() => { result.current.clearRunError(); });
+    expect(result.current).toMatchObject({ runError: null, runErrorCaseId: null });
   });
 
   it('accepts a frame with only a message and leaves the cases alone when no run was pending', () => {

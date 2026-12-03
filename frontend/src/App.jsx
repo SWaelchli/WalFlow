@@ -12,10 +12,11 @@ import {
 } from '@xyflow/react';
 import { notify, confirmDialog } from './utils/dialogs';
 import { parseServerTime } from './utils/serverTime';
-import { validateNetwork, checkNewConnection, normalizeConnection, flipBoundaryEdges, flipBlockedMessage, dropEdgesToMissingHandles, PORT_TAKEN_MESSAGE } from './utils/networkValidation';
+import { validateNetwork, checkNewConnection, normalizeConnection, flipBoundaryEdges, flipBlockedMessage, dropEdgesToMissingHandles, PORT_TAKEN_MESSAGE, CANNOT_CONNECT_MESSAGE } from './utils/networkValidation';
 import { junctionLayout, junctionPortCount, PIN_TIP, PIN_LENGTH } from './utils/junctionLayout';
 import { boundaryLayout, boundaryPortCount, BOUNDARY_PORT_TYPES } from './utils/boundaryLayout';
 import { summarizeStats, deriveRunState } from './utils/runStatus';
+import { collectEquipmentAlerts, equipmentAlertNotes } from './utils/equipmentAlerts';
 import { sensingPinLabel } from './utils/portLabels';
 import { MIN_ZOOM, fitDiagram, fitWhenDrawn, sameViewport } from './utils/canvasFit';
 import RunBanners from './components/overlays/RunBanners';
@@ -294,6 +295,7 @@ function WalFlowContent() {
     cases, setCases, activeCaseId, setActiveCaseId, showReliefScenarios, setShowReliefScenarios,
     handleAddCase, handleRenameCase, handleDeleteCase, handleReorderCases, handleResetCaseOverride, handleSetCaseOverride,
     handleUpdateCaseTelemetry, handleClearCaseTelemetry, batchStats, handleBatchResultsTelemetry,
+    caseRuns, resetCaseRuns,
   } = useOperatingCases({ nodes });
 
   const { unitSystem, setUnitSystem, pressureBasis, setPressureBasis, flowUnit, setFlowUnit, setAtmosphericPressure } = useUnits();
@@ -390,9 +392,9 @@ function WalFlowContent() {
     ws,
     isSimulating,
     isConnected,
-    lastStats,
     lastRunAt,
-    resetRunState,
+    resetRunState: resetSingleRunState,
+    clearRunError,
     runSimulation,
     handleValveChange,
     telemetryMode,
@@ -402,6 +404,7 @@ function WalFlowContent() {
     runErrorId,
     runErrorTarget,
     runErrorDetail,
+    runErrorCaseId,
     loginRequired
   } = useWebSocketSimulation({
     nodes,
@@ -412,6 +415,18 @@ function WalFlowContent() {
     onUpdateCaseTelemetry: handleUpdateCaseTelemetry,
     onClearCaseTelemetry: handleClearCaseTelemetry
   });
+
+  // Another drawing replaces the canvas: no run of any case describes it
+  const resetRunState = useCallback(() => {
+    resetSingleRunState();
+    resetCaseRuns();
+  }, [resetSingleRunState, resetCaseRuns]);
+
+  // Solve all records the outcome of every case; it replaces an earlier single-run error of a case it covered
+  const handleBatchResults = useCallback((batchResults, inputHashes) => {
+    handleBatchResultsTelemetry(batchResults, inputHashes);
+    if (runErrorCaseId && (batchResults || []).some(r => r.case_id === runErrorCaseId)) clearRunError();
+  }, [handleBatchResultsTelemetry, runErrorCaseId, clearRunError]);
 
   // Model checks before a run. Errors block it, warnings are only listed in the status panel.
   const validation = useMemo(() => validateNetwork({ nodes, edges }, KNOWN_NODE_TYPES), [nodes, edges]);
@@ -488,10 +503,25 @@ function WalFlowContent() {
   const activeCaseObj = useMemo(() => getActiveCase(cases, activeCaseId), [cases, activeCaseId]);
   const resultsStale = isCaseResultStale(activeCaseObj, caseInputHashes);
   const unmitigatedTelemetry = getCaseTelemetrySet(activeCaseObj, 'unmitigated_global');
-  const runSummary = useMemo(() => summarizeStats(lastStats), [lastStats]);
+  // The status bar and banner describe the active case: its last run (single or Solve all), or "Not run yet"
+  const activeRun = caseRuns[activeCaseObj?.id] || null;
+  const activeStats = activeRun?.stats || null;
+  const activeRunAt = activeRun?.at || null;
+  // A failed single run is shown for the case it was for, not for the others
+  const activeRunError = runError && (!runErrorCaseId || runErrorCaseId === activeCaseObj?.id) ? runError : null;
+  // Alert names only need each node's id and label; a string key keeps the notes from recomputing on every drag frame
+  const nodeNamesKey = JSON.stringify(nodes.map(n => [n.id, n.data?.label || '', n.data?.tag || '']));
+  const equipmentNotes = useMemo(
+    () => {
+      const named = JSON.parse(nodeNamesKey).map(([id, label, tag]) => ({ id, data: { label, tag } }));
+      return equipmentAlertNotes(collectEquipmentAlerts(getCaseTelemetrySet(activeCaseObj, 'mitigated'), named));
+    },
+    [activeCaseObj, nodeNamesKey]
+  );
+  const runSummary = useMemo(() => summarizeStats(activeStats, equipmentNotes), [activeStats, equipmentNotes]);
   const runStatus = useMemo(
-    () => deriveRunState({ isConnected, loginRequired, isSimulating, stats: lastStats, runError, resultsStale }),
-    [isConnected, loginRequired, isSimulating, lastStats, runError, resultsStale]
+    () => deriveRunState({ isConnected, loginRequired, isSimulating, stats: activeStats, runError: activeRunError, resultsStale, equipmentNotes }),
+    [isConnected, loginRequired, isSimulating, activeStats, activeRunError, resultsStale, equipmentNotes]
   );
 
   // History stack hook
@@ -1105,7 +1135,10 @@ function WalFlowContent() {
     }
     // The canvas connects in loose mode; a role outlet is stored as the source and a role inlet as the target, neutral ports as drawn
     const direction = normalizeConnection(nodes, rawParams);
-    if (!direction.ok) return; // isValidConnection already refuses these
+    if (!direction.ok) {
+      notify(direction.message || CANNOT_CONNECT_MESSAGE, 'warning');
+      return;
+    }
     const params = direction.connection;
     const isSourceSignal = !!params.sourceHandle?.startsWith('signal-');
     const isTargetSignal = !!params.targetHandle?.startsWith('signal-');
@@ -1176,7 +1209,7 @@ function WalFlowContent() {
         ? 'A signal handle cannot connect to a hydraulic port.'
         : isSig(sourceHandle)
           ? 'A sensing pin connects to an instrument or valve signal input.'
-          : null);
+          : CANNOT_CONNECT_MESSAGE);
       return false;
     }
     const check = checkNewConnection(edges, direction.connection);
@@ -1996,7 +2029,7 @@ function WalFlowContent() {
             runErrorTarget={runErrorTarget}
             runErrorDetail={runErrorDetail}
             summary={runSummary}
-            resultKey={lastStats}
+            resultKey={activeStats}
             onSelect={handleSelectComponent}
             onOpenStatus={() => setStatusPanelOpen(true)}
           >
@@ -2057,6 +2090,7 @@ function WalFlowContent() {
             onConnect={onConnect}
             isValidConnection={isValidConnection}
             connectionMode={ConnectionMode.Loose}
+            edgesReconnectable={false}
             onConnectStart={onConnectStart}
             onConnectEnd={onConnectEnd}
             onNodeClick={onNodeClick}
@@ -2329,7 +2363,7 @@ function WalFlowContent() {
           onRenameCase={handleRenameCase}
           onDeleteCase={handleDeleteCase}
           onReorderCases={handleReorderCases}
-          onBatchResults={handleBatchResultsTelemetry}
+          onBatchResults={handleBatchResults}
           telemetryMode={telemetryMode}
           telemetryUnmitigated={unmitigatedTelemetry}
           caseInputHashes={caseInputHashes}
@@ -2355,13 +2389,13 @@ function WalFlowContent() {
           onOpenUnits={() => runCommand('view.settings', commandCtx, { open: true, tab: 'global' })}
           chip={{
             status: runStatus,
-            lastRunAt,
+            lastRunAt: activeRunAt,
             errors: validation.errors,
             warnings: validation.warnings,
             notes: runSummary?.notes || [],
-            runError,
-            runErrorDetail,
-            stats: lastStats,
+            runError: activeRunError,
+            runErrorDetail: activeRunError ? runErrorDetail : null,
+            stats: activeStats,
             batchStats,
             open: statusPanelOpen,
             onToggle: toggleStatusPanel,

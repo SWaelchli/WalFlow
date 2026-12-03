@@ -16,8 +16,16 @@ All notable changes to the WälFlow project will be documented in this file.
 - **3-way temperature control valve:** a new one starts with Max Cv 50, like the other valves (was 0.1).
 - **Temperature warning** names the fluid and its valid range, and lists each component once.
 - **Inspector messages** use the field names shown on screen; a pipe longer than 10 km shows a warning.
+- **Run warnings** include equipment alerts (pump at its pressure or power limit, motor overload, flow boundary limits, cavitation, flashing, PSV cycling), each with Show.
+- **Status bar** shows the run state of the active case; Solve all cases updates it, and a case without results says "Not run yet".
+- **Pipe results** show density and dynamic and kinematic viscosity next to the Reynolds number.
+- **Pipes table and CSV** have From and To columns, which the filter also searches; the CSV also has size, schedule and pipe class.
+- **Tank** net flow is shown as mass flow (its own Mass Flow column in the Equipment table and CSV), so a balanced tank shows 0; a **flow boundary** shows its set flow with the temperature it applies at.
+- **Canvas values** have a halo, so pipes routed behind names and values no longer hide them.
 
 ### Fixed
 - **Undo** now takes back values typed in the inspector or the data list (one step per confirmed field) and each valve-slider drag, including case overrides.
 - **Canvas badges** no longer cover ports or names: the case-override marker, the warning icon and the OFF badge share one row above the name.
 - **Inspector fields** are linked to their labels, so screen readers announce them and clicking a label focuses the field.
+- **Junction flow** is the same in the Equipment table and on the canvas (total throughflow).
+- **Connections:** dragging from a port that already has a pipe starts a new pipe instead of silently grabbing the old one; every refused connection says why.

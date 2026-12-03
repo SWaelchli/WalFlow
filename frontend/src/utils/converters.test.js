@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { inToM, mToIn, psiToPa, gpmToLmin, fToK, cToK, paToBar, m3sToLmin, kwToBtuh, btuhToKw,
   pressureBasisLabel, flowUnitLabel, absPaToDisplayPressure, diffPaToDisplayPressure, displayPressureToAbsPa, formatAbsPressureFromPa,
   formatDiffPressureFromPa, lminToDisplayFlow, displayFlowToLmin, formatFlowFromLmin,
-  formatDimensionless, formatGaugeBar, formatLengthFromM, formatDiameterFromM, formatPressureGradientFromPa, UNIT_SYSTEMS } from './converters';
+  formatDimensionless, formatGaugeBar, formatLengthFromM, formatDiameterFromM, formatPressureGradientFromPa, formatDensityFromKgm3, formatDynamicViscosityFromPas, formatKinematicViscosityFromM2s, formatMassFlowFromKgs, UNIT_SYSTEMS } from './converters';
 
 describe('unit converters', () => {
   it('round-trips DN50 STD inner diameter (52.48 mm = 2.067 in)', () => {
@@ -131,6 +131,17 @@ describe('number-only result formatters', () => {
     ['gradient zero length', () => formatPressureGradientFromPa(10000, 0, METRIC), '0.00'],
     ['gradient missing', () => formatPressureGradientFromPa(null, 10, METRIC), '—'],
     ['gradient missing length', () => formatPressureGradientFromPa(100, undefined, METRIC), '—'],
+    ['density kg/m3', () => formatDensityFromKgm3(998.2, METRIC), '998.2'],
+    ['density lb/ft3', () => formatDensityFromKgm3(1000, IMPERIAL), '62.4'],
+    ['density missing', () => formatDensityFromKgm3(null, METRIC), '—'],
+    ['dynamic viscosity Pa.s to mPa.s', () => formatDynamicViscosityFromPas(0.001), '1.000'],
+    ['dynamic viscosity missing', () => formatDynamicViscosityFromPas(undefined), '—'],
+    ['kinematic viscosity m2/s to mm2/s', () => formatKinematicViscosityFromM2s(1e-6), '1.000'],
+    ['kinematic viscosity missing', () => formatKinematicViscosityFromM2s(NaN), '—'],
+    ['mass flow kg/s', () => formatMassFlowFromKgs(2, METRIC), '2.000'],
+    ['mass flow lb/s', () => formatMassFlowFromKgs(1, IMPERIAL), '2.205'],
+    ['mass flow zero is a value', () => formatMassFlowFromKgs(0, METRIC), '0.000'],
+    ['mass flow missing', () => formatMassFlowFromKgs(null, IMPERIAL), '—'],
   ])('%s', (_name, run, expected) => {
     expect(run()).toBe(expected);
   });

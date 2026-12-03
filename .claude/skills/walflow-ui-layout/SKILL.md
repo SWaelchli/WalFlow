@@ -164,9 +164,9 @@ Fixed slots, left to right:
 
 | Slot | Shows | Click |
 |---|---|---|
-| Run result | Not run yet / Converged · time / Failed / Out of date, with icon | Flyout: solver statistics and run messages |
+| Run result | State of the **active case**: Not run yet / Converged · time / Failed / Out of date, with icon; Solve all cases updates it | Flyout: solver statistics and run messages |
 | Case | Active case name | — |
-| Warnings | Count of model errors and warnings, hidden when zero | The run result flyout with the list |
+| Warnings | Count of model errors and warnings, equipment alerts included (pump limits, motor overload, flow boundary limits, cavitation, flashing, PSV cycling), hidden when zero | The run result flyout with the list; each entry has Show |
 | Units (right) | Pressure basis, flow unit and temperature unit | Settings pane, Global tab (`view.settings` with `{ open: true, tab: 'global' }`) |
 | Selection (right) | `n selected`, hidden when zero | — |
 | Zoom (right) | `85 %` | Fit view |

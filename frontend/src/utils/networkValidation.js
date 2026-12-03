@@ -126,6 +126,9 @@ const SIGNAL_INPUTS = new Set(['signal-in', 'signal-in-ref']);
 // Components whose two ports (port-0, port-1) have no role: which side is upstream follows from the solved flow
 export const NEUTRAL_TYPES = new Set(['orifice', 'calibrated_restriction', 'filter', 'measure_point']);
 
+// Reason shown for a refused connection that has no more specific one
+export const CANNOT_CONNECT_MESSAGE = 'These two connection points cannot be joined.';
+
 export const SAME_ROLE_MESSAGE = 'Two outlets (or two inlets) cannot be joined: a line runs from an outlet to an inlet.';
 
 /** True for a port that looks neutral: a port of a junction, a boundary or a neutral component. */

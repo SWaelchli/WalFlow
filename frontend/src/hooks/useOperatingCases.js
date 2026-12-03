@@ -57,15 +57,27 @@ export function useOperatingCases({ nodes }) {
 
   const [batchStats, setBatchStats] = useState(null);
 
-  // Results from the solver (single run) and from the batch solve
-  const handleUpdateCaseTelemetry = useCallback((targetCaseId, telemetry, kpis, telemetryUnmitigated, telemetryPeak, resultHash) => {
-    setCases(prev => updateCaseTelemetry(prev, targetCaseId, telemetry, kpis, telemetryUnmitigated, telemetryPeak, resultHash));
+  // Outcome of the last run of each case, { [caseId]: { stats, at } }, for the status bar of the active case
+  const [caseRuns, setCaseRuns] = useState({});
+  const recordCaseRun = useCallback((caseId, stats) => {
+    setCaseRuns(prev => ({ ...prev, [caseId]: { stats, at: new Date() } }));
+  }, []);
+  const resetCaseRuns = useCallback(() => {
+    setCaseRuns({});
+    setBatchStats(null);
   }, []);
 
-  // A failed run: the case shows no results instead of the previous run's numbers
-  const handleClearCaseTelemetry = useCallback((targetCaseId) => {
+  // Results from the solver (single run) and from the batch solve; stats are the solver statistics of that run
+  const handleUpdateCaseTelemetry = useCallback((targetCaseId, telemetry, kpis, telemetryUnmitigated, telemetryPeak, resultHash, stats = null) => {
+    setCases(prev => updateCaseTelemetry(prev, targetCaseId, telemetry, kpis, telemetryUnmitigated, telemetryPeak, resultHash));
+    recordCaseRun(targetCaseId, stats || {});
+  }, [recordCaseRun]);
+
+  // A failed run: the case shows no results instead of the previous run's numbers, and remembers the failure
+  const handleClearCaseTelemetry = useCallback((targetCaseId, error = null) => {
     setCases(prev => clearCaseTelemetry(prev, targetCaseId));
-  }, []);
+    recordCaseRun(targetCaseId, { success: false, error: error || 'The solver could not find a solution.' });
+  }, [recordCaseRun]);
 
   // inputHashes: { caseId: hash } of the inputs the batch was sent with
   const handleBatchResultsTelemetry = useCallback((batchResults, inputHashes = {}) => {
@@ -85,6 +97,21 @@ export function useOperatingCases({ nodes }) {
         : c;
     }));
 
+    // The status bar follows the active case: each solved case gets its stats and time, a failed one its reason
+    const at = new Date();
+    setCaseRuns(prev => {
+      const next = { ...prev };
+      batchResults.forEach(r => {
+        next[r.case_id] = {
+          stats: r.status === 'error'
+            ? { success: false, error: r.error_message || 'The solver could not find a solution.' }
+            : (r.stats || {}),
+          at,
+        };
+      });
+      return next;
+    });
+
     if (batchResults) {
       setBatchStats(batchResults.map(r => ({
         case_id: r.case_id,
@@ -100,6 +127,7 @@ export function useOperatingCases({ nodes }) {
     cases, setCases, activeCaseId, setActiveCaseId, showReliefScenarios, setShowReliefScenarios,
     handleAddCase, handleRenameCase, handleDeleteCase, handleReorderCases, handleResetCaseOverride, handleSetCaseOverride,
     handleUpdateCaseTelemetry, handleClearCaseTelemetry, batchStats, handleBatchResultsTelemetry,
+    caseRuns, resetCaseRuns,
   };
 }
 

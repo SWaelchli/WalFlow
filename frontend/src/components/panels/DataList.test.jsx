@@ -51,6 +51,104 @@ describe('results table headers line up with the cells', () => {
   });
 });
 
+describe('mass flow column and node names in the lists', () => {
+  const tank = (id, label, y) => ({ id, type: 'tank', position: { x: 0, y }, data: { label, ...(id === 'n1' ? { telemetry: { ports: [{ flow_rate: 0.002 }] } } : {}) } });
+  const listNodes = [tank('n1', 'T-1', 0), tank('n2', 'Buffer', 100)];
+  const listEdges = [{ id: 'e1', source: 'n2', target: 'n1', targetHandle: 'port-0', data: { type: 'PIPE', label: 'Pipe 1', length_m: 25, diameter_m: 0.1, telemetry: { inlets: [{ density: 1000 }], outlets: [{ density: 1000 }] } } }];
+  const mount = (tab) => {
+    render(
+      <UnitProvider initialUnitSystem={UNIT_SYSTEMS.METRIC}>
+        <DataList nodes={listNodes} edges={listEdges} rawNodes={listNodes} rawEdges={listEdges} onUpdateEdge={vi.fn()} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
+      </UnitProvider>
+    );
+    if (tab === 'Equipment') fireEvent.click(screen.getByRole('button', { name: 'Equipment' }));
+  };
+  const headers = () => [...document.querySelectorAll('thead th')].map((th) => th.textContent);
+
+  it('Equipment tab: a sortable Mass Flow column holds the net mass flow of a tank and leaves its Flow cell empty', () => {
+    mount('Equipment');
+    const col = headers().findIndex((h) => h.startsWith('Mass Flow [kg/s]'));
+    expect(col).toBeGreaterThan(headers().findIndex((h) => h.startsWith('Flow [')));
+    const cells = [...screen.getByDisplayValue('T-1').closest('tr').querySelectorAll('td')].map((td) => td.textContent);
+    expect(cells[col]).toBe('2.000');
+    expect(cells[col - 1]).toBe('');
+    // The column sorts: a tank without a result stays last in either direction
+    const names = () => [...document.querySelectorAll('tbody tr input')].map((i) => i.value).filter((v) => v === 'T-1' || v === 'Buffer');
+    fireEvent.click(screen.getByText(/^Mass Flow/));
+    expect(names()).toEqual(['T-1', 'Buffer']);
+    fireEvent.click(screen.getByText(/^Mass Flow/));
+    expect(names()).toEqual(['T-1', 'Buffer']);
+  });
+
+  it('Pipes tab: no Mass Flow column, but From and To columns that the filter box searches', () => {
+    mount('Pipes');
+    expect(headers().some((h) => h.startsWith('Mass Flow'))).toBe(false);
+    expect(headers().filter((h) => /^(From|To)/.test(h))).toHaveLength(2);
+    const filter = screen.getByLabelText('Filter list');
+    fireEvent.change(filter, { target: { value: 'buffer' } });
+    expect(screen.getByDisplayValue('Pipe 1')).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 't-1' } });
+    expect(screen.getByDisplayValue('Pipe 1')).toBeTruthy();
+    fireEvent.change(filter, { target: { value: 'nothing' } });
+    expect(screen.queryByDisplayValue('Pipe 1')).toBeNull();
+  });
+});
+
+describe('CSV export', () => {
+  const rho = 990;
+  const qIn = 0.001;
+  const qOut = -(qIn * 980) / rho;
+  const csvNodes = [
+    { id: 'j', type: 'junction', position: { x: 0, y: 0 }, data: { label: 'J-1', num_ports: 3, telemetry: { ports: [{ flow_rate: 0.003 }, { flow_rate: -0.001 }, { flow_rate: -0.002 }] } } },
+    { id: 't', type: 'tank', position: { x: 0, y: 100 }, data: { label: 'T-1', telemetry: { ports: [{ flow_rate: qIn, density: rho }, { flow_rate: qOut, density: rho }] } } },
+    { id: 's', type: 'tank', position: { x: 0, y: 200 }, data: { label: 'T-2' } },
+  ];
+  const pipeData = (extra) => ({ type: 'PIPE', label: 'Pipe 1', length_m: 25, diameter_m: 0.05248, ...extra });
+  const csvEdges = [
+    { id: 'feed', source: 'j', target: 't', targetHandle: 'port-0', data: pipeData({ telemetry: { inlets: [{ density: 1000 }], outlets: [{ density: 980 }] } }) },
+    { id: 'drain', source: 't', sourceHandle: 'port-1', target: 's', data: pipeData({ label: 'Pipe 2', telemetry: { inlets: [{ density: rho }], outlets: [{ density: rho }] } }) },
+  ];
+
+  const exportedRows = async (tab) => {
+    let blob;
+    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { blob = b; return 'blob:x'; });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const commandsRef = { current: null };
+    render(
+      <UnitProvider initialUnitSystem={UNIT_SYSTEMS.METRIC}>
+        <DataList nodes={csvNodes} edges={csvEdges} rawNodes={csvNodes} rawEdges={csvEdges} commandsRef={commandsRef} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
+      </UnitProvider>
+    );
+    fireEvent.click(screen.getByRole('button', { name: tab }));
+    act(() => { commandsRef.current.exportCsv(); });
+    const text = await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsText(blob); });
+    create.mockRestore();
+    return text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.split(','));
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('pipe export has the size, schedule and class columns, with a row per cell', async () => {
+    const [header, row] = await exportedRows('Pipes');
+    expect(header.slice(0, 2).concat(header.slice(-4))).toEqual(['Type', 'Name', 'NPS / Size', 'Schedule', 'Pipe Class', 'Length [m]']);
+    expect(header.slice(2, 4)).toEqual(['From', 'To']);
+    expect(row).toHaveLength(header.length);
+    expect(row.slice(-4)).toEqual(['"2"""', 'STD', 'Custom / Manual', '25']);
+  });
+
+  it('equipment export has a Mass Flow column with a unit in the header; a tank has a bare number there and an empty Flow cell', async () => {
+    const [header, ...rows] = await exportedRows('Equipment');
+    expect(header.slice(0, 4)).toEqual(['Type', 'Name', 'Flow [L/min]', 'Mass Flow [kg/s]']);
+    const cells = (name) => rows.find((r) => r[1] === name);
+    expect(Number(cells('J-1')[2])).toBeCloseTo(180, 6);
+    expect(cells('J-1')[3]).toBe('');
+    // A balanced tank reads 0 net mass flow, as a number without unit text
+    expect(cells('T-1')[2]).toBe('');
+    expect(cells('T-1')[3]).toBe('0.000');
+  });
+});
+
 describe('results toolbar and case columns', () => {
   const psvNodes = [{ id: 'psv', type: 'pressure_safety_valve', position: { x: 0, y: 0 }, data: { label: 'PSV-1', set_pressure_barg: 5 } }];
   const stale = { id: 'case_2', name: 'Case 2', overrides: { nodes: {} }, kpis: {}, telemetry: { nodes: {}, edges: {}, relief: {} } };

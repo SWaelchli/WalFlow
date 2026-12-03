@@ -81,3 +81,66 @@ export const heatExchangerReadout = (telemetry) => {
   }
   return { dutyKw, deltaTK: tOut - tIn };
 };
+
+/**
+ * Throughflow in m3/s of a junction: the sum of its positive (inflowing) port flows, which equals the sum of the
+ * outflows. Null before a run. The canvas label and the Equipment table both show it.
+ */
+export const junctionThroughflow = (telemetry) => {
+  const piped = (telemetry?.ports || []).filter(Boolean);
+  return piped.length ? piped.reduce((s, p) => s + Math.max(0, p.flow_rate ?? 0), 0) : null;
+};
+
+/** Canvas node an id belongs to: a hidden solver sub-node id (`<node>#port-k`) resolves to its owner. */
+export const ownerNodeId = (id) => String(id ?? '').split('#')[0];
+
+const finiteDensity = (port) => (Number.isFinite(port?.density) && port.density > 0 ? port.density : null);
+
+/**
+ * Net mass flow in kg/s into a multi-port node (a tank), or null when a port's pipe has no result.
+ * The tank stamps its own density on all its ports, so the density of each port is taken from the pipe: for an
+ * inflow the pipe end at the node, for an outflow the far end of the pipe (the solver's rule). A balanced tank gives ~0.
+ */
+export const netMassFlow = (nodeId, telemetry, edges = []) => {
+  const ports = telemetry?.ports || [];
+  let total = 0;
+  let gross = 0;
+  let any = false;
+  for (let k = 0; k < ports.length; k += 1) {
+    const port = ports[k];
+    if (!port) continue;
+    const handle = `port-${k}`;
+    const edge = edges.find((e) => e.data?.type !== 'SIGNAL' && (
+      (ownerNodeId(e.target) === nodeId && (e.targetHandle || '') === handle)
+      || (ownerNodeId(e.source) === nodeId && (e.sourceHandle || '') === handle)));
+    const et = edge?.data?.telemetry;
+    if (!et) return null;
+    const atNode = ownerNodeId(edge.target) === nodeId ? et.outlets?.[0] : et.inlets?.[0];
+    const far = ownerNodeId(edge.target) === nodeId ? et.inlets?.[0] : et.outlets?.[0];
+    const q = port.flow_rate ?? 0;
+    const rho = finiteDensity(q >= 0 ? atNode : far);
+    if (rho === null) return null;
+    total += q * rho;
+    gross += Math.abs(q * rho);
+    any = true;
+  }
+  if (!any) return null;
+  // Solver tolerance (about 0.03 %) is not an imbalance: a balanced tank reads 0
+  return Math.abs(total) < 1e-3 * gross ? 0 : total;
+};
+
+/**
+ * Set point of a flow boundary: the set flow in L/min (the sum of the per-port flows when set per port) and the
+ * temperature in K it applies at. A supply injects at its Injected Temp; a draw has no injection temperature, so
+ * the temperature is that of the fluid arriving at the first piped port (null before a run).
+ * The set flow is a volume at that temperature; the reported flow can differ slightly (density at the pipe's own temperature).
+ */
+export const flowBoundarySetpoint = (data, telemetry) => {
+  const flowLmin = data?.flow_split === 'per_port' && Array.isArray(data.port_flows_lmin)
+    ? data.port_flows_lmin.reduce((sum, q) => sum + (Number(q) || 0), 0)
+    : Number(data?.set_flow_lmin ?? 50.0);
+  const isDraw = data?.flow_direction === 'draw';
+  const arriving = firstPiped(telemetry)?.temperature;
+  const injected = Number.isFinite(Number(data?.temperature_k)) ? Number(data.temperature_k) : 293.15;
+  return { flowLmin, isDraw, tempK: isDraw ? (Number.isFinite(arriving) ? arriving : null) : injected };
+};

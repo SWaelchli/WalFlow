@@ -2094,13 +2094,14 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
 .is-static { cursor: default; }
 
 /* Canvas values: node readout and status badge (MASTER.md "Canvas values") */
-.node-readout        { font-family: var(--font-sans); text-align: center; line-height: 1.1; }
+/* Halo in the canvas colour: a pipe routed behind the text is interrupted, the text stays legible in both themes */
+.node-readout        { font-family: var(--font-sans); text-align: center; line-height: 1.1; paint-order: stroke fill; -webkit-text-stroke: 3px var(--color-bg-canvas); text-shadow: 0 0 2px var(--color-bg-canvas); }
 .node-readout-name   { font-size: var(--fs-canvas-meta); font-weight: 700; color: var(--color-text-primary); }
 .node-readout-value  { font-size: var(--fs-canvas-value); font-weight: 600; color: var(--color-brand-ink); font-variant-numeric: tabular-nums; }
 .node-readout-unit   { font-weight: 500; }
 .node-readout-label  { font-size: var(--fs-canvas-value); font-weight: 500; color: var(--color-text-secondary); }
 .node-readout-meta   { font-size: var(--fs-canvas-meta); font-weight: 500; color: var(--color-text-secondary); }
-.node-readout-badges { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
+.node-readout-badges { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); -webkit-text-stroke: 0; text-shadow: none; }
 
 .status-badge          { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-sm); border: 1px solid; border-radius: var(--radius-full); font-size: var(--fs-canvas-meta); font-weight: 700; line-height: 1.5; }
 .status-badge-neutral  { color: var(--color-text-secondary);      background: var(--color-surface-muted); border-color: var(--color-border); }

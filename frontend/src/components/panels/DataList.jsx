@@ -3,7 +3,8 @@ import { confirmDialog, notify } from '../../utils/dialogs';
 import { componentLabel } from '../../constants/componentLabels';
 import { NEUTRAL_TYPES } from '../../utils/networkValidation';
 import { BOUNDARY_PORT_TYPES } from '../../utils/boundaryLayout';
-import { neutralPorts, firstPiped, netPortFlow } from '../../utils/nodeReadouts';
+import { neutralPorts, firstPiped, netPortFlow, junctionThroughflow, netMassFlow, ownerNodeId } from '../../utils/nodeReadouts';
+import { npsLabel, pipeSummaryText } from '../../utils/pipeSizeLabel';
 import { TrashIcon, SpinnerIcon, ArrowUpIcon, ArrowDownIcon, SortIcon, WarningIcon, CheckIcon, DragHandleIcon, CrossIcon } from '../symbols/IconLibrary';
 import { getScheduleStandardOptions, getScheduleDataset, listSchedules, scheduleLabel, DEFAULT_SCHEDULE_STANDARD } from '../../utils/pipe_schedules';
 import { formatDnOption } from '../../utils/reducer_catalog';
@@ -212,7 +213,7 @@ function ReliefDeviceResult({ result, hasResults, formatPressure, unit, formatPr
 
 // A case has results once the solver has returned KPIs or telemetry for it
 
-const ROW_ENTRY_KEYS = ['type', 'id', 'originalIndex', 'label', 'displayType', 'flow', 'dp', 'pStart', 'pEnd', 'temp', 'velocity', 'length'];
+const ROW_ENTRY_KEYS = ['type', 'id', 'originalIndex', 'label', 'displayType', 'flow', 'dp', 'pStart', 'pEnd', 'temp', 'velocity', 'length', 'massFlow', 'from', 'to'];
 // An entry is rebuilt on every list change; a row only needs to render again when what it shows has changed
 function sameRowProps(prev, next) {
   const keys = Object.keys(next);
@@ -234,7 +235,7 @@ const NO_CLASSES = [];
 const DataListRow = React.memo(function DataListRow({
   entry, idx, activeTab, isDragged, isDragOver, sortActive, isEditing, scheduleOptions, classList, catalogPipeClasses,
   projectRulesLoaded, allowCustomPipes, isImperial, rowOptions, rowRefs, setIsEditing, onDragStart, onDragOver, onDrop,
-  handleRowClick, onUpdateEdge, onUpdateNode, formatFlowM3s, formatVelocity, formatDiffPressure, formatPressure, formatTemperatureK
+  handleRowClick, onUpdateEdge, onUpdateNode, formatFlowM3s, formatMassFlow, formatVelocity, formatDiffPressure, formatPressure, formatTemperatureK
 }) {
         const isNode = entry.type === 'node';
         const item = entry.item;
@@ -257,8 +258,7 @@ const DataListRow = React.memo(function DataListRow({
         const customIdLabel = diaValue > 0
           ? `Custom ID ${isImperial ? `${(diaValue * 39.37007874).toFixed(3)} in` : `${(diaValue * 1000).toFixed(2)} mm`}`
           : 'Custom ID (not set)';
-        const pipeInfo = getScheduleDataset(scheduleStd || DEFAULT_SCHEDULE_STANDARD, scheduleOptions).find(p => Number(p.dn) === currentDn);
-        const npsDisplay = pipeInfo && !String(pipeInfo.nps).toUpperCase().startsWith('DN') ? `${pipeInfo.nps}"` : `DN${currentDn}`;
+        const npsDisplay = npsLabel(currentDn, scheduleStd, scheduleOptions);
   
         // Same pipe data changes as the inspector's PipeSelector (utils/pipeDefaults.js)
         const handleClassChange = (newClassId) => {
@@ -339,7 +339,16 @@ const DataListRow = React.memo(function DataListRow({
                 draggable={false}
               />
             </td>
-            <td className="result-value" style={{ padding: '8px' }}>{formatFlowM3s(entry.flow)}</td>
+            {activeTab === 'pipes' && <td style={{ padding: '8px', color: 'var(--color-text-secondary)' }}>{entry.from}</td>}
+            {activeTab === 'pipes' && <td style={{ padding: '8px', color: 'var(--color-text-secondary)' }}>{entry.to}</td>}
+            <td className="result-value" style={{ padding: '8px' }}>
+              {entry.massFlow != null ? '' : formatFlowM3s(entry.flow)}
+            </td>
+            {activeTab !== 'pipes' && (
+              <td className="result-value" style={{ padding: '8px' }} title={entry.massFlow != null ? 'Net mass flow into the tank; a balanced tank shows 0' : undefined}>
+                {entry.massFlow != null ? formatMassFlow(entry.massFlow) : ''}
+              </td>
+            )}
             <td className="result-value" style={{ padding: '8px' }}>
               {formatVelocity(entry.velocity)}
             </td>
@@ -483,7 +492,7 @@ export default function DataList({
   isBoxSelecting = false,
   onSolveAll
 }) {
-  const { labels, isImperial, unitSystem, pressureBasis, lminToDisplay, formatPressure, formatDiffPressure, formatPressureGauge, formatFlow, formatFlowM3s, formatPower, formatTemperatureK, formatVelocity } = useUnits();
+  const { labels, isImperial, unitSystem, pressureBasis, lminToDisplay, formatPressure, formatDiffPressure, formatPressureGauge, formatFlow, formatFlowM3s, formatMassFlow, formatPower, formatTemperatureK, formatVelocity } = useUnits();
 
   const classList = useMemo(() => availablePipeClasses || NO_CLASSES, [availablePipeClasses]);
 
@@ -752,9 +761,10 @@ export default function DataList({
     const filterType = activeTab === 'pipes' ? 'edge' : 'node';
     
     // Filter manualOrder to exclude any items that are SIGNAL edges
+    const nodeById = new Map(nodes.map(n => [n.id, n]));
     let items = manualOrder.map((ref, index) => {
       if (ref.type === 'node') {
-        const node = nodes.find(n => n.id === ref.id);
+        const node = nodeById.get(ref.id);
         if (!node || node.type === 'text_bubble' || node.type === 'note') return null;
         // Missing results stay null and show as "—", never as 0 bar / 20 °C
         const telemetry = node.data?.telemetry;
@@ -764,12 +774,15 @@ export default function DataList({
         const isBoundary = BOUNDARY_PORT_TYPES.has(node.type);
         const bPort = isBoundary ? firstPiped(telemetry) : null;
         const bNet = isBoundary ? netPortFlow(telemetry) : null;
+        // A tank shows its net exchange as mass flow (volumes at different temperatures do not balance); a junction its throughflow
+        const massFlow = node.type === 'tank' ? netMassFlow(node.id, telemetry, edges) : null;
         const pStart = (isBoundary ? bPort : neutral ? neutral.up : telemetry?.inlets?.[0])?.pressure ?? null;
         const pEnd = (isBoundary ? bPort : neutral ? neutral.down : telemetry?.outlets?.[0])?.pressure ?? null;
         return {
           ...ref, originalIndex: index, item: node, label: node.data.label || node.id,
           displayType: componentLabel(node.type),
-          flow: isBoundary ? (bNet != null ? Math.abs(bNet) : null) : neutral ? neutral.flow : (telemetry?.outlets?.[0]?.flow_rate ?? null),
+          massFlow,
+          flow: node.type === 'tank' ? null : isBoundary ? (bNet != null ? Math.abs(bNet) : null) : neutral ? neutral.flow : node.type === 'junction' ? junctionThroughflow(telemetry) : (telemetry?.outlets?.[0]?.flow_rate ?? null),
           dp: pStart != null && pEnd != null ? Math.abs(pStart - pEnd) / 100000 : null,
           pStart: pStart != null ? pStart / 100000 : null,
           pEnd: pEnd != null ? pEnd / 100000 : null,
@@ -788,10 +801,11 @@ export default function DataList({
         const pStart = telemetry?.inlets?.[0]?.pressure ?? null;
         const pEnd = telemetry?.outlets?.[0]?.pressure ?? null;
         const flow = telemetry?.outlets?.[0]?.flow_rate ?? null;
+        const nameOfNode = (id) => { const n = nodeById.get(ownerNodeId(id)); return n ? (n.data?.label || n.id) : ownerNodeId(id); };
         const diaValue = edge.data.diameter_m || 0.1;
         const area = Math.PI * Math.pow(diaValue, 2) / 4;
         return {
-          ...ref, originalIndex: index, item: edge, label: edge.data.label || edge.id, displayType: 'Pipe',
+          ...ref, originalIndex: index, item: edge, label: edge.data.label || edge.id, displayType: 'Pipe', from: nameOfNode(edge.source), to: nameOfNode(edge.target), massFlow: null,
           flow: flow, dp: pStart != null && pEnd != null ? Math.abs(pStart - pEnd) / 100000 : null,
           pStart: pStart != null ? pStart / 100000 : null, pEnd: pEnd != null ? pEnd / 100000 : null,
           temp: telemetry?.outlets?.[0]?.temperature ?? telemetry?.inlets?.[0]?.temperature ?? null,
@@ -803,7 +817,7 @@ export default function DataList({
 
     if (filterText) {
       const lower = filterText.toLowerCase();
-      items = items.filter(i => i.label.toLowerCase().includes(lower) || i.displayType.toLowerCase().includes(lower));
+      items = items.filter(i => [i.label, i.displayType, i.from, i.to].some(t => t && String(t).toLowerCase().includes(lower)));
     }
     if (sortConfig.key) {
       const dir = sortConfig.direction === 'asc' ? 1 : -1;
@@ -903,12 +917,18 @@ export default function DataList({
   };
 
   const exportCSV = useCallback(() => {
-    const headers = ["Type", "Name", `Flow [${labels.flow}]`, `Velocity [${labels.velocity}]`, `ΔP [${labels.pressureDiff}]`, `P Start [${labels.pressureAbs}]`, `P End [${labels.pressureAbs}]`, `Temp [${labels.temperature}]`];
-    if (activeTab === 'pipes') headers.push(`Length [${labels.length}]`);
+    const isPipes = activeTab === 'pipes';
+    const headers = ["Type", "Name", ...(isPipes ? ["From", "To"] : []), `Flow [${labels.flow}]`, ...(isPipes ? [] : [`Mass Flow [${labels.massFlow}]`]), `Velocity [${labels.velocity}]`, `ΔP [${labels.pressureDiff}]`, `P Start [${labels.pressureAbs}]`, `P End [${labels.pressureAbs}]`, `Temp [${labels.temperature}]`];
+    if (isPipes) headers.push("NPS / Size", "Schedule", "Pipe Class", `Length [${labels.length}]`);
     const rows = processedItems.map(i => {
       const lenDisplay = isImperial ? (i.length * 3.280839895).toFixed(2) : i.length;
-      const row = [i.displayType, i.label, formatFlowM3s(i.flow), formatVelocity(i.velocity), formatDiffPressure(i.dp, 3), formatPressure(i.pStart), formatPressure(i.pEnd), formatTemperatureK(i.temp)];
-      if (activeTab === 'pipes') row.push(lenDisplay);
+      const flowCell = i.massFlow != null ? '' : formatFlowM3s(i.flow);
+      const massFlowCell = i.massFlow != null ? formatMassFlow(i.massFlow) : '';
+      const row = [i.displayType, i.label, ...(isPipes ? [i.from, i.to] : []), flowCell, ...(isPipes ? [] : [massFlowCell]), formatVelocity(i.velocity), formatDiffPressure(i.dp, 3), formatPressure(i.pStart), formatPressure(i.pEnd), formatTemperatureK(i.temp)];
+      if (isPipes) {
+        const sum = pipeSummaryText(i.item.data, scheduleOptions, classList);
+        row.push(sum.size, sum.schedule, sum.pipeClass, lenDisplay);
+      }
       return row;
     });
     const blob = new Blob([buildCsv(headers, rows)], { type: 'text/csv;charset=utf-8;' });
@@ -916,7 +936,7 @@ export default function DataList({
     const link = document.createElement("a");
     link.setAttribute("href", url); link.setAttribute("download", buildCsvFileName(cases.find(c => c.id === activeCaseId)?.name, activeTab)); link.click();
     URL.revokeObjectURL(url);
-  }, [processedItems, activeTab, cases, activeCaseId, labels, isImperial, formatFlowM3s, formatVelocity, formatPressure, formatDiffPressure, formatTemperatureK]);
+  }, [processedItems, activeTab, cases, activeCaseId, labels, isImperial, scheduleOptions, classList, formatMassFlow, formatFlowM3s, formatVelocity, formatPressure, formatDiffPressure, formatTemperatureK]);
 
   // The command list reaches the results panel's actions through this ref (Solve all cases, Export table as CSV, collapse)
   useEffect(() => {
@@ -1432,7 +1452,10 @@ export default function DataList({
               <th style={{ padding: '8px', width: '40px' }}></th>
               <SortHeader label="Type" sortKey="displayType" sortConfig={sortConfig} requestSort={requestSort} />
               <SortHeader label="Name" sortKey="label" sortConfig={sortConfig} requestSort={requestSort} />
+              {activeTab === 'pipes' && <SortHeader label="From" sortKey="from" sortConfig={sortConfig} requestSort={requestSort} />}
+              {activeTab === 'pipes' && <SortHeader label="To" sortKey="to" sortConfig={sortConfig} requestSort={requestSort} />}
               <SortHeader label={`Flow [${labels.flow}]`} sortKey="flow" align="right" sortConfig={sortConfig} requestSort={requestSort} />
+              {activeTab !== 'pipes' && <SortHeader label={`Mass Flow [${labels.massFlow}]`} sortKey="massFlow" align="right" sortConfig={sortConfig} requestSort={requestSort} />}
               <SortHeader label={`Velocity [${labels.velocity}]`} sortKey="velocity" align="right" sortConfig={sortConfig} requestSort={requestSort} />
 
               <SortHeader label={`ΔP [${labels.pressureDiff}]`} sortKey="dp" align="right" sortConfig={sortConfig} requestSort={requestSort} />
@@ -1472,6 +1495,7 @@ export default function DataList({
                 onUpdateEdge={stableUpdateEdge}
                 onUpdateNode={stableUpdateNode}
                 formatFlowM3s={formatFlowM3s}
+                formatMassFlow={formatMassFlow}
                 formatVelocity={formatVelocity}
                 formatDiffPressure={formatDiffPressure}
                 formatPressure={formatPressure}

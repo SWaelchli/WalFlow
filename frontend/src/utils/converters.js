@@ -47,6 +47,9 @@ export const IN_TO_MM = 25.4;
 export const M_TO_IN = 39.37007874;
 export const IN_TO_M = 1 / M_TO_IN;
 
+export const KGM3_TO_LBFT3 = 0.062427961;
+export const KG_TO_LB = 2.2046226218;
+
 export const MS_TO_FTS = 3.280839895;
 export const FTS_TO_MS = 1 / MS_TO_FTS;
 
@@ -245,6 +248,10 @@ export const UNIT_LABELS = {
     diameterNps: 'in',
     roughness: 'm',
     velocity: 'm/s',
+    density: 'kg/m³',
+    viscosityDynamic: 'mPa·s',
+    viscosityKinematic: 'mm²/s',
+    massFlow: 'kg/s',
     pressureGradient: 'mbar/m'
   },
   [UNIT_SYSTEMS.IMPERIAL]: {
@@ -263,6 +270,10 @@ export const UNIT_LABELS = {
     diameterNps: 'in',
     roughness: 'in',
     velocity: 'ft/s',
+    density: 'lb/ft³',
+    viscosityDynamic: 'cP',
+    viscosityKinematic: 'cSt',
+    massFlow: 'lb/s',
     pressureGradient: 'psi/ft'
   }
 };
@@ -499,4 +510,28 @@ export const formatPowerFromKw = (valKw, unitSystem = UNIT_SYSTEMS.METRIC, decim
     return kwToHp(valKw, decimals);
   }
   return Number(valKw).toFixed(decimals);
+};
+
+/** Format a density (given in kg/m³) as kg/m³ or lb/ft³. */
+export const formatDensityFromKgm3 = (valKgm3, unitSystem = UNIT_SYSTEMS.METRIC, decimals = 1) => {
+  if (missing(valKgm3)) return '—';
+  return (Number(valKgm3) * (isImperialSystem(unitSystem) ? KGM3_TO_LBFT3 : 1)).toFixed(decimals);
+};
+
+/** Format a dynamic viscosity (given in Pa·s) as mPa·s; the same number is cP, so both systems show it. */
+export const formatDynamicViscosityFromPas = (valPas, decimals = 3) => {
+  if (missing(valPas)) return '—';
+  return (Number(valPas) * 1000).toFixed(decimals);
+};
+
+/** Format a kinematic viscosity (given in m²/s) as mm²/s; the same number is cSt, so both systems show it. */
+export const formatKinematicViscosityFromM2s = (valM2s, decimals = 3) => {
+  if (missing(valM2s)) return '—';
+  return (Number(valM2s) * 1e6).toFixed(decimals);
+};
+
+/** Format a mass flow (given in kg/s) as kg/s or lb/s. */
+export const formatMassFlowFromKgs = (valKgs, unitSystem = UNIT_SYSTEMS.METRIC, decimals = 3) => {
+  if (missing(valKgs)) return '—';
+  return (Number(valKgs) * (isImperialSystem(unitSystem) ? KG_TO_LB : 1)).toFixed(decimals);
 };

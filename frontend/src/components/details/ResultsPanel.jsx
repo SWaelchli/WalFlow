@@ -42,7 +42,7 @@ export default function ResultsPanel({ selectedNode, selectedEdge, allNodes, all
       case 'tank':
       case 'pressure_boundary':
       case 'flow_boundary':
-        return <JunctionPortsDetails node={selectedNode} />;
+        return <JunctionPortsDetails node={selectedNode} allEdges={allEdges} />;
       case 'three_way_tcv':
         return <JunctionDetails 
           node={selectedNode} 

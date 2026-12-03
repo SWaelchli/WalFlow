@@ -8,7 +8,7 @@ import NeutralFlowCaption from './NeutralFlowCaption';
 import { ResultSection, ResultTable, ResultRow, ResultCallout } from './ResultBlocks';
 
 export default function GenericDetails({ node, edge, allNodes = [], allEdges = [] }) {
-  const { labels, formatPressurePa, formatDiffPressurePa, formatFlowM3s, formatTemperatureK, formatVelocity, formatPressureGradient, formatDimensionless, formatHeatDuty } = useUnits();
+  const { labels, formatPressurePa, formatDiffPressurePa, formatFlowM3s, formatTemperatureK, formatVelocity, formatPressureGradient, formatDimensionless, formatHeatDuty, formatDensity, formatDynamicViscosity, formatKinematicViscosity } = useUnits();
   const isEdge = !!edge;
   const item = node || edge;
   if (!item) return null;
@@ -144,6 +144,9 @@ export default function GenericDetails({ node, edge, allNodes = [], allEdges = [
       <>
         <ResultRow label="Fluid Velocity" value={formatVelocity(velocity)} unit={labels.velocity} />
         <ResultRow label="Reynolds Number" value={<>{formatDimensionless(re, 'reynolds')}<span className="result-unit">{regime}</span></>} />
+        <ResultRow label="Density" value={formatDensity(inlets[0]?.density)} unit={labels.density} />
+        <ResultRow label="Dynamic Viscosity" value={formatDynamicViscosity(inlets[0]?.viscosity)} unit={labels.viscosityDynamic} />
+        <ResultRow label="Kinematic Viscosity" value={formatKinematicViscosity(inlets[0]?.density > 0 ? inlets[0]?.viscosity / inlets[0].density : null)} unit={labels.viscosityKinematic} />
         <ResultRow label="Pressure Gradient" value={formatPressureGradient(dpPa, length)} unit={labels.pressureGradient} />
       </>
     );

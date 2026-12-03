@@ -44,6 +44,10 @@ import {
   formatDiameterFromM,
   formatPressureGradientFromPa,
   formatDimensionless,
+  formatDensityFromKgm3,
+  formatDynamicViscosityFromPas,
+  formatKinematicViscosityFromM2s,
+  formatMassFlowFromKgs,
   hpToKw,
   mToFt,
   M_TO_FT,
@@ -127,6 +131,10 @@ const UnitContext = createContext({
   formatDiameter: () => '',
   formatPressureGradient: () => '',
   formatDimensionless: () => '',
+  formatDensity: () => '',
+  formatDynamicViscosity: () => '',
+  formatKinematicViscosity: () => '',
+  formatMassFlow: () => '',
   toDisplayValue: () => '',
   fromInputValue: () => 0,
   smallLengthToM: () => 0
@@ -278,6 +286,8 @@ export function UnitProvider({ children, initialUnitSystem, onUnitSystemChange }
   const formatLength = useCallback((valM, decimals = 1) => formatLengthFromM(valM, unitSystem, decimals), [unitSystem]);
   const formatDiameter = useCallback((valM, decimals = 1) => formatDiameterFromM(valM, unitSystem, decimals), [unitSystem]);
   const formatPressureGradient = useCallback((valPa, lengthM) => formatPressureGradientFromPa(valPa, lengthM, unitSystem), [unitSystem]);
+  const formatDensity = useCallback((valKgm3, decimals) => formatDensityFromKgm3(valKgm3, unitSystem, decimals), [unitSystem]);
+  const formatMassFlow = useCallback((valKgs, decimals) => formatMassFlowFromKgs(valKgs, unitSystem, decimals), [unitSystem]);
 
   /**
    * Convert a base Metric property value to a display value string for property editors.
@@ -488,6 +498,10 @@ export function UnitProvider({ children, initialUnitSystem, onUnitSystemChange }
     formatDiameter,
     formatPressureGradient,
     formatDimensionless,
+    formatDensity,
+    formatDynamicViscosity: formatDynamicViscosityFromPas,
+    formatKinematicViscosity: formatKinematicViscosityFromM2s,
+    formatMassFlow,
     toDisplayValue,
     fromInputValue,
     smallLengthToM
@@ -528,6 +542,8 @@ export function UnitProvider({ children, initialUnitSystem, onUnitSystemChange }
     formatLength,
     formatDiameter,
     formatPressureGradient,
+    formatDensity,
+    formatMassFlow,
     toDisplayValue,
     fromInputValue,
     smallLengthToM

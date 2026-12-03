@@ -38,6 +38,19 @@ describe('flow boundary node', () => {
     expect(screen.getByText(/Supply/).closest('.node-readout-row').textContent).toMatch(expected);
   });
 
+  it.each([
+    ['supply shows the injected temperature', { flow_direction: 'supply', set_flow_lmin: 130, temperature_k: 293.15, telemetry: { ports: [{ flow_rate: -0.002, pressure: 200000, temperature: 310 }] } }, /Set 130\S* L\/min at 20/],
+    ['draw shows the arriving temperature', { flow_direction: 'draw', set_flow_lmin: 40, temperature_k: 350, telemetry: { ports: [{ flow_rate: 0.0007, pressure: 200000, temperature: 310.15 }] } }, /Set 40\S* L\/min at 37/],
+  ])('after a run the set point is shown: %s', (_name, data, expected) => {
+    renderNode(data);
+    expect(document.body.textContent).toMatch(expected);
+  });
+
+  it('before a run there is no set point line', () => {
+    renderNode({ flow_direction: 'supply', set_flow_lmin: 130 });
+    expect(document.body.textContent).not.toMatch(/Set 130/);
+  });
+
   it.each([[undefined, 1], [1, 1], [3, 3], [8, 8], [20, 8]])('num_ports %s renders %s neutral handles port-0..', (numPorts, count) => {
     const { container } = renderNode({ num_ports: numPorts });
     expect(handleIds(container)).toEqual(Array.from({ length: count }, (_, k) => `port-${k}`));

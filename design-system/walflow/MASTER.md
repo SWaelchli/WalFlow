@@ -551,7 +551,7 @@ themselves.
   same component is used in the inspector results views.
 
 ```css
-.node-readout        { font-family: var(--font-sans); text-align: center; line-height: 1.1; }
+.node-readout        { font-family: var(--font-sans); text-align: center; line-height: 1.1; paint-order: stroke fill; -webkit-text-stroke: 3px var(--color-bg-canvas); text-shadow: 0 0 2px var(--color-bg-canvas); }
 .node-readout-name   { font-size: var(--fs-canvas-meta); font-weight: 700; color: var(--color-text-primary); }
 .node-readout-value  { font-size: var(--fs-canvas-value); font-weight: 600; color: var(--color-brand-ink); font-variant-numeric: tabular-nums; }
 .node-readout-unit   { font-weight: 500; }
@@ -582,6 +582,11 @@ Rules:
 * Port identities are not values and may keep a colour, from tokens only: the diagram tokens (`--color-inlet`,
   `--color-outlet`, `--color-port-neutral`) for ports, `--color-danger-text` for a three-way valve's hot port letter.
 * Symbol strokes use tokens too (for example the rupture disc symbol).
+* **Node text has a canvas-coloured halo** (`.node-readout`: stroke painted under the fill, in `--color-bg-canvas`),
+  so a pipe routed behind a name or value never hides it. Badges keep their own background and no halo.
+* **Mass balances read as mass.** A tank's net flow is a mass flow (kg/s, lb/s) using the solver's pipe-end
+  densities, so a balanced tank shows 0; a flow boundary shows its set value with the temperature it applies at
+  ("Set 130 L/min at 20 °C") next to the actual flow.
 * **Badges never cover the symbol, a port, a pipe, the name or a readout.** Node badges live in the first row of
   the label stack, above the name, side by side: the case-override marker (`.node-case-badge`), the warning icon
   (`.node-warning-icon`) and the OFF badge. Nothing is absolutely positioned on or around the symbol, because ports and routed pipes can reach any

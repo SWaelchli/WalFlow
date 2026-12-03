@@ -23,7 +23,7 @@ describe('ResultsPanel dispatches each node type to its view', () => {
 
   it.each([
     ['generic component', { selectedNode: node('x', 'check_valve', { telemetry: { inlets: [port(0.001, 200000)], outlets: [port(0.001, 180000)] } }) }, ['Upstream Pressure', 'Pressure Drop (ΔP)']],
-    ['pipe', { selectedEdge: pipeEdge, allNodes: [node('a', 'tank', {}), node('b', 'tank', {})] }, ['Fluid Velocity', 'Reynolds Number', 'Pressure Gradient']],
+    ['pipe', { selectedEdge: pipeEdge, allNodes: [node('a', 'tank', {}), node('b', 'tank', {})] }, ['Fluid Velocity', 'Reynolds Number', 'Density', 'Dynamic Viscosity', 'Kinematic Viscosity', 'Pressure Gradient']],
     ['generic without results', { selectedNode: node('x', 'check_valve', {}) }, ['No simulation data available']],
     ['junction', { selectedNode: node('j', 'junction', { num_ports: 2, telemetry: { ports } }) }, ['Port Results', 'Port 2', 'Direction', 'InOut']],
     ['tank', { selectedNode: node('t', 'tank', { num_ports: 2, telemetry: { ports } }) }, ['Port Results', 'Direction', 'InOut']],

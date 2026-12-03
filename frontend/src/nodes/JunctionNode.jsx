@@ -7,6 +7,7 @@ import NodeReadout from './NodeReadout';
 import { useUnits } from '../context/UnitContext';
 import { junctionLayout, junctionLabelPlacement, junctionPortCount, PIN_TIP, PIN_LENGTH } from '../utils/junctionLayout';
 import { portNumberLabel } from '../utils/portLabels';
+import { junctionThroughflow } from '../utils/nodeReadouts';
 
 const SIDE_POSITION = { left: Position.Left, right: Position.Right, top: Position.Top, bottom: Position.Bottom };
 
@@ -38,7 +39,7 @@ export default function JunctionNode({ id, data, selected }) {
     updateNodeInternals(id);
   }, [id, numPorts, updateNodeInternals]);
 
-  const throughput = (data.telemetry?.ports || []).reduce((sum, p) => sum + Math.max(0, p?.flow_rate || 0), 0);
+  const throughput = junctionThroughflow(data.telemetry);
 
   return (
     <BaseNode
@@ -51,7 +52,7 @@ export default function JunctionNode({ id, data, selected }) {
       footer={
         <NodeReadout
           name={data.label || 'JUNCTION'}
-          rows={[{ value: formatFlowM3s(throughput), unit: labels.flow }]}
+          rows={[{ value: throughput !== null ? formatFlowM3s(throughput) : null, unit: labels.flow }]}
         />
       }
     >
