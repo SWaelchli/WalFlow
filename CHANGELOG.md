@@ -23,6 +23,7 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Tank** net flow is shown as mass flow (its own Mass Flow column in the Equipment table and CSV), so a balanced tank shows 0; a **flow boundary** shows its set flow with the temperature it applies at.
 - **Flow boundary** documentation states how closely the set flow is held (0.01 % per bar of back-pressure).
 - **Canvas values** have a halo, so pipes routed behind names and values no longer hide them.
+- **Faster cold-start solve of networks with flow boundaries:** each flow boundary starts the solve at its set flow (Jeppson 48-pipe example: 10 instead of 1957 iterations); results unchanged.
 
 ### Fixed
 - **Undo** now takes back values typed in the inspector or the data list (one step per confirmed field) and each valve-slider drag, including case overrides.

@@ -1,7 +1,11 @@
 """Both solver methods find the same solution, and a warm start needs far fewer iterations than a cold one."""
+import json
+import os
+
 import numpy as np
 import pytest
 
+from walflow_paths import EXAMPLES_DIR
 from simulation.schemas import ReactFlowGraph
 from simulation.graph_parser import GraphParser
 from simulation.solver import NetworkSolver
@@ -33,3 +37,20 @@ def test_warm_start_needs_few_iterations():
     iters_adj = NetworkSolver(GraphParser.parse_graph(graph)).solve(method="sparse_newton").get("total_inner_iterations", 0)
     # Convergence also needs a small Newton step, which costs ~2 more evaluations than a residual-only test
     assert iters_adj <= 8 and iters_adj < iters_cold, f"warm start took {iters_adj} iterations (cold {iters_cold})"
+
+
+@pytest.mark.parametrize("example, case_name", [
+    pytest.param("Example_Jeppson_48Pipe_Network", "Problem 3", id="jeppson_48_pipes_draw_boundaries"),
+    pytest.param("Example_Jeppson_7Pipe_Network", "Problem 2", id="jeppson_7_pipes_draw_boundaries"),
+    pytest.param("Example_Jeppson_7Pipe_Network", "Problem 3", id="jeppson_7_pipes_draw_boundaries_second_case"),
+])
+def test_flow_boundary_networks_converge_in_few_cold_iterations(example, case_name):
+    """A cold start begins every flow boundary edge at its set flow. Starting at the common guess put every draw
+    spring on its pressure clamp with zero slope: Newton crawled for up to ~2000 iterations or fell back to LM."""
+    data = json.load(open(os.path.join(EXAMPLES_DIR, example + ".wlf"), encoding="utf-8"))
+    case = next(c for c in data["cases"] if c["name"] == case_name)
+    NetworkSolver._warm_start_cache.clear()
+    network = GraphParser.parse_graph(ReactFlowGraph(**data), case_id=case["id"])
+    stats = NetworkSolver(network).solve()
+    assert stats["success"] and not stats["fallback_used"]
+    assert stats["total_inner_iterations"] <= 30, f"cold start took {stats['total_inner_iterations']} iterations"

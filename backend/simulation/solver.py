@@ -1207,7 +1207,14 @@ class NetworkSolver:
         if self.nodes_list and self.nodes_list[0].global_settings:
             atm_p = getattr(self.nodes_list[0].global_settings, 'atmospheric_pressure', 101325.0)
         avg_p = np.mean(list(self.fixed_pressure_nodes.values())) if self.fixed_pressure_nodes else atm_p
-        return np.concatenate([np.full(num_internal, avg_p), np.full(num_edges, self._initial_flow_guess())])
+        q0 = np.full(num_edges, self._initial_flow_guess())
+        # A flow boundary's edges start at their set flow: at the common guess its spring sits on its pressure clamp
+        # (zero slope), and many such boundaries leave the Newton step without a hold on their flows
+        for j, edge in enumerate(self.edges_list):
+            src = self.network.nodes[edge['source']]
+            if isinstance(src, FlowBoundary):
+                q0[j] = src.target_flow(self._outlet_of(edge))
+        return np.concatenate([np.full(num_internal, avg_p), q0])
 
     def _initial_flow_guess(self) -> float:
         for node in self.nodes_list:
