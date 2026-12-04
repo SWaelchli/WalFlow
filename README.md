@@ -5,6 +5,8 @@
 
 **WalFlow** is a web-based hydraulic process simulator. Build, modify, and analyze Process Flow Diagrams (PFDs) directly in your browser with real-time steady-state solver telemetry.
 
+**Try it online:** [walflow.swaelchli.com](https://walflow.swaelchli.com). Open **Examples** in the left rail to load a ready-made system and run it.
+
 ![WalFlow main view: an API 614 lube oil system coloured by the pressure heatmap, with the pump curve and operating point in the inspector](./docs/images/walflow-main.jpg)
 
 ---
