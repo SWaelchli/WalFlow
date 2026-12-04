@@ -57,13 +57,16 @@ $$k = \frac{10\ \text{MPa}}{0.01\, |Q_{\text{ref}}|}$$
 - $\Delta P > 0$ when $Q > Q_{\text{link}}$: the boundary resists a supply, or pulls harder on a draw.
 - $k$ gives 10 MPa (100 bar) per 1 % flow deviation. $Q_{\text{ref}}$ is the link set flow at the case flow, unchanged by the relief ramp. For $|Q_{\text{ref}}| < 10^{-6}$ m³/s, $k = 10^{10}$ Pa·s/m³.
 
-The flow deviation is the pressure difference from atmospheric divided by $k$. It is negligible at any real pressure:
+**Tolerance.** The set flow is not held exactly: the flow deviation is the outlet gauge pressure divided by $k$, 0.01 % of the set flow per bar. A supply delivers slightly less than its set flow against a positive back-pressure; a draw takes slightly more when its port is above atmospheric. The reported flow can therefore differ from the set flow in the last displayed digit (130 L/min against 8 bar shows 129.9 L/min):
 
 | Outlet pressure (gauge) | Flow deviation |
 | :--- | :--- |
 | 1 bar | 0.01 % |
+| 8 bar | 0.08 % |
 | 10 bar | 0.1 % |
 | 49 bar (at the 50 bar(a) default limit) | 0.49 % |
+
+The stiffness is a trade-off with convergence, measured on the shipped examples (2026-12-04): 10 × $k$ cuts the deviation tenfold but makes the Jeppson 48-pipe network solve about 7 times slower, and the LM method fails on it; at 100 × $k$ neither method converges there. The single lines and the Jeppson 7-pipe network were unaffected. Holding the set flow exactly needs a hard flow constraint in the solver instead of the spring.
 
 ### 3.5 Pressure limits
 
