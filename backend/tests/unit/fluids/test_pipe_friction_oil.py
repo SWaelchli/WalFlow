@@ -51,7 +51,7 @@ def test_warm_oil_flows_more():
 BAR, PSI, FT, INCH = 1.0e5, 6894.757, 0.3048, 0.0254
 BBL, GPM = 0.158987, 3.785412e-3 / 60.0  # US oil barrel in m3; US gallon per minute in m3/s
 CRANE = "Crane TP-410M, Flow of Fluids, Metric Edition (1999)"
-CHOPEY = "Chopey (ed.), Handbook of Chemical Engineering Calculations (1994)"
+CHOPEY = "Hicks & Chopey (eds.), Handbook of Chemical Engineering Calculations, 4th ed. (2012), Section 6"
 _A = lambda d: math.pi * d ** 2 / 4.0  # noqa: E731
 
 
@@ -66,9 +66,9 @@ _A = lambda d: math.pi * d ** 2 / 4.0  # noqa: E731
                  (3.64 - 15 * 899 / 10200.0) * BAR * (0.084 * 85 * 1000 / 128.2) / 58.54, 0.01, id="crane_4_9"),
     # CRANE Ex. 4-13, p. 4-7 (turbulent, f from a chart): nu = 2.7 cSt, published pipe loss 0.665 bar
     pytest.param(0.0525, 30.48, 454.2e-3 / 60.0, 814.0, 2.7e-6 * 814.0, 0.665 * BAR, 0.02, id="crane_4_13"),
-    # CHOPEY Ex. 6-3, p. 6-4 (laminar): fuel oil SG 0.850, 75 cP, published 1.17 psi
+    # CHOPEY Problem 6.3 (laminar; 1994 ed. p. 6-4): fuel oil SG 0.850, 75 cP, published 1.17 psi
     pytest.param(22.626 * INCH, 30000 * FT, 500 * GPM, 0.850 * 999.0, 0.075, 1.17 * PSI, 0.01, id="chopey_6_3"),
-    # CHOPEY Ex. 6-4, p. 6-5 (turbulent, f from a chart): kerosene SG 0.813, 2.4 cP, published 17.3 psi
+    # CHOPEY Problem 6.4 (1994 ed. p. 6-5; turbulent, f from a chart): kerosene SG 0.813, 2.4 cP, published 17.3 psi
     pytest.param(6.065 * INCH, 5000 * FT, 500 * BBL / 3600.0, 0.813 * 999.0, 0.0024, 17.3 * PSI, 0.02, id="chopey_6_4"),
 ])
 def test_pipe_friction_matches_published_oil_examples(d_m, length_m, q_m3s, rho, mu_pas, expected_pa, tol):

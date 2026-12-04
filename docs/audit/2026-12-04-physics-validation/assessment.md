@@ -2,7 +2,7 @@
 
 Date: 2026-12-04. Assesses the Gemini deep-search report [Real-World Systems for WalFlow Validation.md](Real-World%20Systems%20for%20WalFlow%20Validation.md) against WalFlow, and records the source intake for the cases chosen.
 
-Input data and published result tables are copyrighted and are kept in the private reference library (`walflow-references/notes/`, files `JEPPSON-1976.md`, `CRANE-TP410_1988.md`, `CHOPEY-1994.md`, `CAMERON-HD_1996-18th.md`). This file cites example and page numbers only.
+Input data and published result tables are copyrighted and are kept in the private reference library (`walflow-references/notes/`, files `JEPPSON-1976.md`, `CRANE-TP410_1988.md`, `CHOPEY-HCEC_2012-4th.md`, `CAMERON-HD_1996-18th.md`). This file cites example and page numbers only.
 
 ## 1. Verdict on the report's candidates
 
@@ -21,7 +21,7 @@ Input data and published result tables are copyrighted and are kept in the priva
 
 ## 2. AFT cases: source intake
 
-AFT publishes each case's source pages as scanned images; they were read on 2026-12-04. Cameron is now in the reference library (`literature/CAMERON-HD_1996-18th.pdf`) and its pages were checked against the scans; Crane is held as the TP-410M Metric Edition (1999, `literature/CRANE-TP410_1999-410M.pdf`), which carries the same oil examples in SI with its own numbers; the validation rows cite that edition. Chopey and Jeppson 1976 are not held, so for them the scans are the working source. Cite the original book and page, not AFT.
+AFT publishes each case's source pages as scanned images; they were read on 2026-12-04. Cameron is now in the reference library (`literature/CAMERON-HD_1996-18th.pdf`) and its pages were checked against the scans; Crane is held as the TP-410M Metric Edition (1999, `literature/CRANE-TP410_1999-410M.pdf`), which carries the same oil examples in SI with its own numbers; the validation rows cite that edition. Chopey is held as the 4th edition (Hicks & Chopey, 2012, `literature/CHOPEY-HCEC_2012-4th.pdf`); its Problems 6.3 and 6.4 match the 1994 scans. Jeppson 1976 is not held, so for it the scans are the working source. Cite the original book and page, not AFT.
 
 | AFT case | Original source | Topic | Inputs complete? | WalFlow fit |
 | :--- | :--- | :--- | :--- | :--- |
@@ -29,8 +29,8 @@ AFT publishes each case's source pages as scanned images; they were read on 2026
 | 32 | Crane TP-410, Ex. 4-9, p. 4-5 | Laminar oil, valves, elbow, 50 ft rise | Yes | Good |
 | 30 | Crane TP-410, Ex. 4-7, p. 4-4 | Laminar oil, flow from given head | Yes | Good. Crane stops after one trial (118 gpm); the converged answer is ≈ 121 gpm. Test the converged value. |
 | 34 | Crane TP-410, Ex. 4-13, p. 4-7 | Turbulent fuel oil, SI | Roughness implied (commercial steel chart) | Good, ±1 % (chart-read f) |
-| 56 | Chopey (1994), Ex. 6-3, p. 6-4 | Laminar fuel oil, 30,000 ft | Yes | Good |
-| 57 | Chopey, Ex. 6-4, pp. 6-5 ff. | Turbulent kerosene | Yes (chart-read f) | Good, ±2 % |
+| 56 | Chopey (1994), Ex. 6-3, p. 6-4; 4th ed. (2012) Problem 6.3 | Laminar fuel oil, 30,000 ft | Yes | Good |
+| 57 | Chopey, Ex. 6-4, pp. 6-5 ff.; 4th ed. Problem 6.4 | Turbulent kerosene | Yes (chart-read f) | Good, ±2 % |
 | 12, 13 | Cameron Hydraulic Data, 18th ed. (1995; 2nd printing 1996 held), Ex. 1–2, p. 1-13 | NPSHA, 68 °F water | Yes | Good. Cameron's NPSHA is an energy balance from the tank surface, i.e. total inlet head, the same basis as WalFlow's NPSHa. |
 | 14, 16 | Cameron, Ex. 3 and 5, pp. 1-14 to 1-16 | NPSHA, saturated liquid (212 °F; vacuum at 91.7 °F) | Yes | Good. Also checks that WalFlow's vapour pressure matches saturation. |
 | 15 | Cameron, Ex. 4, pp. 1-14 to 1-15 | NPSHA, 350 °F | Yes | **Out of range:** 350 °F = 177 °C, above WalFlow water's 150 °C |
@@ -48,7 +48,7 @@ The report's statement that the PRV cases use Hazen-Williams is only true for Ca
 
 - **Fluids:** the oil cases give ρ and μ that do not match a library fluid. Test them at unit level against the pipe friction and fitting loss functions with the source's ρ and μ, as the Jeppson test does with `pipe._friction_dp`. Do not make them `.wlf` examples unless a matching fluid exists.
 - **Units:** sources are in US units (in, ft, cfs, gpm, bbl/h, psi, cP); convert in the test, as `test_literature_networks.py` does.
-- **Registration:** add `JEPPSON-1976`, `CHOPEY-1994` and `CAMERON-HD` to `docs/STANDARDS_REGISTER.md` Part A; `CRANE-TP410` exists, its edition for these examples is 1988.
+- **Registration:** add `JEPPSON-1976`, `CHOPEY-HCEC` and `CAMERON-HD` to `docs/STANDARDS_REGISTER.md` Part A; `CRANE-TP410` exists, its edition for these examples is 1988.
 
 ## 4. Proposed order
 
