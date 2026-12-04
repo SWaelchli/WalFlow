@@ -5,6 +5,8 @@
 
 **WalFlow** is a web-based hydraulic process simulator. Build, modify, and analyze Process Flow Diagrams (PFDs) directly in your browser with real-time steady-state solver telemetry.
 
+![WalFlow main view: an API 614 lube oil system coloured by the pressure heatmap, with the pump curve and operating point in the inspector](./docs/images/walflow-main.jpg)
+
 ---
 
 ## ✨ Features
@@ -20,6 +22,8 @@
 * **Examples & Cloud Storage:** Load ready-made examples, including the validation benchmarks, or save, export, and import your own simulation models.
 * **Collaborative Project Structure:** Create projects and invite your team to work on your PFDs together.
 
+![Dark mode with the temperature heatmap and instruments on the canvas, instrument readings with alarm limits per case, and the relief analysis matrix](./docs/images/walflow-collage-features.jpg)
+
 ---
 
 ## Model & Limits
@@ -34,7 +38,9 @@ WalFlow is a **steady-state** simulator: it solves the algebraic balance of pres
 A fuller version is in the app under **Help > Model & Limits**.
 
 ---
-<img width="1033" height="667" alt="Untitled" src="https://github.com/user-attachments/assets/5839d719-bae1-4ee6-9179-d06644e6875b" />
+
+![Close-up of a lube oil system coloured by the pressure heatmap, with the pump curve and operating point, the heatmap legend and the operating cases matrix](./docs/images/walflow-collage.jpg)
+
 ---
 
 ## Validation
