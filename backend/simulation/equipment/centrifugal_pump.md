@@ -154,6 +154,7 @@ The parser rejects a missing or non-positive rated head (older files with only `
 | `test_pump_waste_heat.py::test_running_pump_in_reverse_flow_still_draws_shaft_power` | $Q$ = −2 L/s, $\eta$ = 50 %: shaft power $|Q|\Delta P/\eta$, $\Delta T = \Delta P/(\rho c_p)\cdot(1-\eta)/\eta$ on the inlet ($10^{-9}$) |
 | `backend/tests/unit/fluids/test_npsh.py::test_npsha_matches_hand_calculation` | Supply tank 3 m level: NPSHa $= (P_{\text{in}} - P_v)/(\rho g)$ within $10^{-9}$, between 9 and 13 m |
 | `test_npsh.py::test_warns_when_npsha_below_npshr_plus_margin`, `test_margin_is_editable` | Warning with NPSHr 20 m; none with NPSHr 3 m + 0.5 m; a margin equal to NPSHa triggers it |
+| `test_npsh.py::test_npsha_matches_cameron_examples` | NPSHa against Cameron Hydraulic Data (18th ed.) Ex. 1, 2, 3, 5, pp. 1-13 to 1-16: open tank 10 ft below and above the pump at 68 °F, boiling water at 212 °F, vacuum hotwell at 91.7 °F, suction loss 2.92 ft; within 0.05 ft. Ex. 4 (350 °F) is outside the water range |
 | `backend/tests/unit/solver/test_active_inactive.py::test_stopped_pump_between_equal_heads_passes_no_flow` | A stopped pump between equal heads passes no flow |
 
 ## Data Fields

@@ -53,5 +53,5 @@ The report's statement that the PRV cases use Hazen-Williams is only true for Ca
 ## 4. Proposed order
 
 1. **Oil friction rows:** done 2026-12-04. Crane TP-410M (1999) Ex. 4-7, 4-8, 4-9, 4-13 and Chopey Ex. 6-3, 6-4 as reference rows in `unit/fluids/test_pipe_friction_oil.py`; WalFlow within 0.9 %. The Crane verification of the same day also removed the reducer's extra wall friction (RED-01).
-2. **NPSHA rows:** Cases 12, 13, 14, 16 at unit level (pump suction with a tank and a fixed suction loss).
+2. **NPSHA rows:** done 2026-12-04. Cameron Ex. 1, 2, 3, 5 (Cases 12, 13, 14, 16) in `unit/fluids/test_npsh.py`: tank (or vacuum pressure boundary) and suction pipe sized for the 2.92 ft loss; WalFlow within 0.04 ft. Ex. 4 (Case 15) stays out of range.
 3. **Jeppson PRV networks:** Case 60 first (complete, Darcy-Weisbach, PRV active), as an example `.wlf` plus a test next to the existing Jeppson test. Then Case 66 and Case 65, once the roughness is settled. Case 64 with a loose tolerance or not at all.
