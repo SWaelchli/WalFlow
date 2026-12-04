@@ -71,7 +71,7 @@ def test_curve_points_are_the_valves_own_delta_p_over_the_documented_range(node_
     assert dp_op == valve.calculate_delta_p(q_op, rho, mu)
     assert q_full >= q_op * (1 - 1e-9)  # a fully open valve passes at least as much at the same dp
     assert flows[-1] == pytest.approx(max(2.0 * q_op, 1.25 * q_full), rel=1e-12)
-    assert q_op in flows and q_full in flows
+    assert q_op in flows and min(abs(q - q_full) for q in flows) <= 1e-12 * max(1.0, flows[-1])  # shared when equal up to rounding
     assert valve.calculate_delta_p(q_full, rho, mu, opening_pct=100.0) == pytest.approx(dp_op, rel=1e-6)
 
     # Flow over Cv at the operating dp: the operating point (Cv_op, Q_op) lies on it, and it rises with Cv
@@ -92,16 +92,20 @@ def test_curve_points_are_the_valves_own_delta_p_over_the_documented_range(node_
     pytest.param((0.5 * (1 + 3e-16), 0.5), id="two_flows_one_ulp_apart_reversed"),
     pytest.param((0.0, 1.0, 0.123456789), id="ends_and_off_grid"),
     pytest.param((0.123456789, 0.123456789), id="two_equal_off_grid_flows"),
+    pytest.param((0.123456789, 0.123456789 * (1 + 1e-15)), id="two_off_grid_flows_equal_up_to_rounding"),
+    pytest.param((0.5, 0.5 * (1 + 1e-15), 0.5 * (1 - 1e-15)), id="three_flows_equal_up_to_rounding_on_grid"),
 ])
 @given(q_end=log_uniform(1e-6, 1.0))
 def test_curve_flow_grid_keeps_every_exact_flow(exact, q_end):
-    """A chart is drawn through the solved operating point: each exact flow in range must be in the grid itself."""
+    """A chart is drawn through the solved operating point: every exact flow in range has a grid point within
+    the snap tolerance, and flows equal up to rounding share one point (no two points closer than it)."""
     exact = tuple(q_end * x for x in exact)
+    tol = 1e-12 * max(1.0, q_end)
     grid = _curve_flows(q_end, *exact)
     assert grid == sorted(grid) and grid[0] == 0.0
-    assert len(set(grid)) == len(grid)      # an exact flow given twice appears once
+    assert all(b - a > tol for a, b in zip(grid, grid[1:]))
     for q in exact:
-        assert q in grid
+        assert min(abs(g - q) for g in grid) <= tol
 
 
 @pytest.mark.parametrize("node_type", CURVE_TYPES)

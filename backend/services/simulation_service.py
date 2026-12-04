@@ -154,7 +154,8 @@ VALVE_BRACKET_DOUBLINGS = 200  # widening steps for the valve_flow_at_dp root br
 
 def _curve_flows(q_max: float, *exact_flows: float, points: int = CURVE_POINTS) -> List[float]:
     """Uniform 0..q_max flow grid with exact operating/knee flows snapped or inserted so
-    piecewise-linear charts pass directly through the solved operating point."""
+    piecewise-linear charts pass directly through the solved operating point. The first of several exact flows
+    within the snap tolerance of each other is kept; no two grid points are closer than it."""
     q_end = max(1e-9, float(q_max))
     flows = [q_end * i / (points - 1) for i in range(points)]
     tol = 1e-12 * max(1.0, q_end)
@@ -168,7 +169,8 @@ def _curve_flows(q_max: float, *exact_flows: float, points: int = CURVE_POINTS) 
             elif nearest not in taken and abs(flows[nearest] - q_val) <= tol:
                 flows[nearest] = q_val
                 taken.add(nearest)
-            elif q_val not in flows:
+            elif all(abs(f - q_val) > tol for f in flows):
+                # Flows equal up to rounding (q_op and q_full of a fully open valve) share one point
                 flows.append(q_val)
     flows.sort()
     return flows

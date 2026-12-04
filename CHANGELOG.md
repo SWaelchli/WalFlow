@@ -26,6 +26,7 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Faster cold-start solve of networks with flow boundaries:** each flow boundary starts the solve at its set flow (Jeppson 48-pipe example: 10 instead of 1957 iterations); results unchanged.
 
 ### Fixed
+- **Valve chart** of a fully open valve no longer shows its operating flow twice.
 - **Undo** now takes back values typed in the inspector or the data list (one step per confirmed field) and each valve-slider drag, including case overrides.
 - **Canvas badges** no longer cover ports or names: the case-override marker, the warning icon and the OFF badge share one row above the name.
 - **Inspector fields** are linked to their labels, so screen readers announce them and clicking a label focuses the field.
