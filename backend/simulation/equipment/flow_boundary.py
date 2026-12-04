@@ -1,4 +1,7 @@
+import math
+
 from simulation.equipment.base_node import HydraulicNode, total_of
+from simulation.equipment.check_valve import FB_EPSILON, FB_P_SCALE
 from simulation.fluid_utils import FluidProperties
 
 FLOW_DIRECTIONS = ("supply", "draw")
@@ -59,6 +62,9 @@ class FlowBoundary(HydraulicNode):
 
         self.is_pressure_boundary = False
         self.blocks_flow_on_shutdown = False
+        # The pressure limit is a complementarity row (calculate_delta_p with p_in_pa, p_out_pa): a plain clamp has
+        # zero slope on the limit, and Newton fails once draws pull their ports down to it
+        self.use_mcp_formulation = True
 
         # A draw only lowers pressures when ramped up, so it drives no relief
         self.is_relief_driver = direction == "supply"
@@ -95,7 +101,7 @@ class FlowBoundary(HydraulicNode):
         """Signed set flow of an outlet, positive out of the boundary."""
         return self._link_flow(self.set_flow, outlet)
 
-    def _stiffness(self, outlet: int = 0) -> float:
+    def stiffness(self, outlet: int = 0) -> float:
         # 10 MPa per 1 % flow deviation, referenced to the case flow (unchanged by a relief ramp)
         q_ref = self._link_flow(self._ramp_nominal_flow if self._ramp_nominal_flow is not None else self.set_flow,
                                 outlet)
@@ -128,25 +134,32 @@ class FlowBoundary(HydraulicNode):
         port.density = FluidProperties.get_density(fluid_type, temp_k)
         port.viscosity = FluidProperties.get_viscosity(fluid_type, temp_k)
 
-    def calculate_delta_p(self, flow_rate: float, density: float, viscosity: float = 0.001, outlet: int = 0) -> float:
+    def calculate_delta_p(self, flow_rate: float, density: float, viscosity: float = 0.001, outlet: int = 0,
+                          p_in_pa: float = None, p_out_pa: float = None, update_state: bool = True) -> float:
         """
         Flow Mode: spring curve forcing the flow of outlet `outlet` (signed, out of the boundary) to its set flow.
         dp = stiffness * (Q_actual - Q_target), 10 MPa per 1 % flow deviation, within the pressure limits.
+        With p_in_pa and p_out_pa (the solver's edge row): the limit as a smoothed Fischer-Burmeister complementarity
+        between the margin m of the outlet pressure to its limit and m - c, c the margin of the spring's outlet
+        pressure. phi = 0 is the outlet pressure max(limit, spring) of a draw (min for a supply) within the smoothing
+        (m (m - c) = FB_EPSILON²/2 scaled), with a slope on both sides of the limit. Returns Δp - FB_P_SCALE phi.
         """
         # A plain clamp: a slope k again for flow against the direction (no reverse flow on a limit) would put a kink at
         # zero flow, where the solve starts, and fails the line search (Jeppson 48-pipe network)
-        dp = self._stiffness(outlet) * (flow_rate - self.target_flow(outlet))
+        dp = self.stiffness(outlet) * (flow_rate - self.target_flow(outlet))
+        if p_in_pa is None or p_out_pa is None:
+            lo, hi = self._dp_limits()
+            return max(lo, min(hi, dp))
         lo, hi = self._dp_limits()
-        return max(lo, min(hi, dp))
-
-    def calculate_dp_derivative(self, flow_rate: float, density: float = 0.0, viscosity: float = 0.001,
-                                outlet: int = 0) -> float:
-        """d(calculate_delta_p)/dq: the stiffness inside the pressure limits, 0 on a limit. Analytic, because a
-        difference step of 0.01 % of the flow moves the spring dp by 100 kPa and crosses the suction limit of a draw."""
-        lo, hi = self._dp_limits()
-        k = self._stiffness(outlet)
-        dp = k * (flow_rate - self.target_flow(outlet))
-        return k if lo < dp < hi else 0.0
+        # The numerical guard on the other side stays a plain clamp, as without the pressures
+        if self.is_draw:
+            limit_out = p_in_pa - hi        # the outlet pressure the spring may pull down to
+            m, c = (p_out_pa - limit_out) / FB_P_SCALE, (p_in_pa - max(lo, dp) - limit_out) / FB_P_SCALE
+        else:
+            limit_out = p_in_pa - lo        # the outlet pressure the spring may push up to
+            m, c = (limit_out - p_out_pa) / FB_P_SCALE, (limit_out - (p_in_pa - min(hi, dp))) / FB_P_SCALE
+        phi = math.sqrt(m**2 + (m - c)**2 + FB_EPSILON**2) - (m + (m - c))
+        return (p_in_pa - p_out_pa) - FB_P_SCALE * phi
 
     def calculate(self) -> float:
         """Stamps the set temperature and its fluid properties on the outlets (the solver pins the node pressure)."""

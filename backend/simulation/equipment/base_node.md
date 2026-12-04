@@ -53,7 +53,7 @@ A `NeutralPortNode` (junction, tank, pressure boundary) has 1 to 8 neutral ports
 | Pump | $P_{\text{out}} = p_{\text{in}} + \Delta P(q, \rho, \mu)$ (a pressure rise) |
 | Junction, measure point, plain node | $P_{\text{out}} = p_{\text{in}}$ (no `calculate_delta_p`) |
 | Pressure boundary (tank, pressure boundary) | Fixed: the value returned by `calculate()` |
-| MCP component (check valves, relief devices) | Complementarity row, see 3.4 |
+| MCP component (check valves, relief devices, flow boundaries) | Complementarity row, see 3.4 |
 
 $\rho$ and $\mu$ are the values held on the component's upstream port (`upstream_fluid()`). They are constant during one Newton solve and updated between solves (section 4).
 
@@ -67,7 +67,6 @@ The solver builds a sparse Jacobian. The derivative of a pressure row with respe
 | :--- | :--- |
 | Pipe $\partial \Delta P_{\text{pipe,0}} / \partial q$ | `Pipe.stagnation_dp_derivative`, floored at $10^{-3}$ Pa·s/m³ |
 | Pump $\partial \Delta P / \partial q$ | the pump's `calculate_dp_derivative` (volumetric pump: `outlet_derivatives`) |
-| Flow boundary spring | `FlowBoundary.calculate_dp_derivative` ($k$ inside its pressure limits, 0 on a limit) |
 | Other resistances | central difference of the node outlet pressure, step $h = \max(10^{-12}, 10^{-4} |q|)$ m³/s |
 | MCP rows | central difference of the whole row residual |
 
@@ -75,7 +74,7 @@ So for valves, orifices, filters and the like, the solver does **not** call thei
 
 ### 3.4 Complementarity (MCP) components
 
-A component with `use_mcp_formulation = True` (and every relief device) gets a row in which its `calculate_delta_p` also receives the inlet pressure and an estimate of the outlet pressure ($p_t + \Delta P_{\text{pipe,0}}$). This lets a check valve choose between "closed, $q = 0$" and "open, flow equation" smoothly (Fischer-Burmeister), see [check_valve.md](check_valve.md). Relief devices decide open or closed between solves and hold that state during the solve, see [relief_device.md](relief_device.md).
+A component with `use_mcp_formulation = True` (and every relief device) gets a row in which its `calculate_delta_p` also receives the inlet pressure and an estimate of the outlet pressure ($p_t + \Delta P_{\text{pipe,0}}$). This lets a check valve choose between "closed, $q = 0$" and "open, flow equation" smoothly (Fischer-Burmeister), see [check_valve.md](check_valve.md), and a flow boundary between its set flow and its pressure limit, see [flow_boundary.md](flow_boundary.md#36-solver-row-limit-as-a-complementarity). Relief devices decide open or closed between solves and hold that state during the solve, see [relief_device.md](relief_device.md).
 
 ### 3.5 Outer loops
 

@@ -94,18 +94,23 @@ def test_curve_points_are_the_valves_own_delta_p_over_the_documented_range(node_
     pytest.param((0.123456789, 0.123456789), id="two_equal_off_grid_flows"),
     pytest.param((0.123456789, 0.123456789 * (1 + 1e-15)), id="two_off_grid_flows_equal_up_to_rounding"),
     pytest.param((0.5, 0.5 * (1 + 1e-15), 0.5 * (1 - 1e-15)), id="three_flows_equal_up_to_rounding_on_grid"),
+    # (grid index, offset in snap tolerances): an inserted flow, then a flow that is nearer to its grid point
+    pytest.param(((30, 1.5), (30, 0.75)), id="flow_near_grid_point_after_inserted_flow"),
 ])
 @given(q_end=log_uniform(1e-6, 1.0))
 def test_curve_flow_grid_keeps_every_exact_flow(exact, q_end):
     """A chart is drawn through the solved operating point: every exact flow in range has a grid point within
     the snap tolerance, and flows equal up to rounding share one point (no two points closer than it)."""
-    exact = tuple(q_end * x for x in exact)
     tol = 1e-12 * max(1.0, q_end)
+    exact = tuple(q_end * x if not isinstance(x, tuple)
+                  else q_end * x[0] / (VALVE_CURVE_POINTS - 1) + x[1] * tol for x in exact)
     grid = _curve_flows(q_end, *exact)
     assert grid == sorted(grid) and grid[0] == 0.0
     assert all(b - a > tol for a, b in zip(grid, grid[1:]))
-    for q in exact:
+    for i, q in enumerate(exact):
         assert min(abs(g - q) for g in grid) <= tol
+        if all(abs(q - earlier) > tol for earlier in exact[:i]):
+            assert q in grid  # the first of several flows within tol of each other is kept exactly
 
 
 @pytest.mark.parametrize("node_type", CURVE_TYPES)

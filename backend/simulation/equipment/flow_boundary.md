@@ -82,9 +82,17 @@ The stiffness is a trade-off with convergence, measured on the shipped examples 
 - The reported static port pressure is lower than the total by the velocity head of the pipe on it.
 - **20 MPa** on the other side is a numerical guard for solver search steps, not a physical limit.
 
-### 3.6 Derivative
+### 3.6 Solver row: limit as a complementarity
 
-`calculate_dp_derivative` gives the slope analytically: $k$ between the limits and 0 on a limit. The solver uses it instead of its numerical derivative (see [base_node.md](base_node.md#33-jacobian)), whose step of 0.01 % of the flow moves the spring by 100 kPa and would cross the suction limit of a draw.
+A plain clamp has zero slope in the flow on the limit, so Newton has nothing to work with once draws pull their ports down to $P_{\text{min}}$. The Jeppson 48-pipe network with all draws × 1.5 or more needed over 1000 Newton iterations from a zero start, and fell back to LM when started at the set flows; with this row it takes 68 to 282 iterations (× 2: 0.38 s before, 0.13 s with this row, 2026-12-04). The solver therefore gives the boundary's edge the complementarity row of [base_node.md](base_node.md#34-complementarity-mcp-components) (`use_mcp_formulation = True`): with the inlet pressure and the outlet pressure $P_{\text{out}}$ (downstream node pressure plus the link loss), `calculate_delta_p` returns $\Delta P - 10^5\,\phi$, with the smoothed Fischer-Burmeister function of the check valve ($\varepsilon = 10^{-6}$, see [check_valve.md](check_valve.md)):
+
+$$\phi(m,\ m - c) = \sqrt{m^2 + (m - c)^2 + \varepsilon^2} - (m + (m - c)) = 0$$
+
+- $m$ is the margin of $P_{\text{out}}$ to its limit and $c$ the margin of the spring's outlet pressure $P_{\text{in}} - \Delta P$, both in bar: for a draw $m = (P_{\text{out}} - P_{\text{min}}) / 10^5$, for a supply $m = (P_{\text{max}} - P_{\text{out}}) / 10^5$.
+- $\phi = 0$ is $m = \max(0, c)$ within the smoothing, so $P_{\text{out}}$ is the spring outlet pressure off the limit and the limit pressure on it: the same curve as the clamp of section 3.5, with a slope on both sides of the limit. The smoothing ($m\,(m - c) = \varepsilon^2 / 2$) moves the pressure by $5 \cdot 10^{-8}$ Pa at a margin of 1 bar; the shipped examples, all off the limit, changed by at most $10^{-8}$ relative (3 mPa).
+- The 20 MPa guard stays a plain clamp inside $c$.
+- The Jacobian of the row is a central difference with steps inside the smoothed corner: 0.01 Pa in pressure and the flow step that moves the spring by 0.01 Pa ($0.01 / k$).
+- Without the pressures (the reported port pressures), `calculate_delta_p` is the clamped spring of sections 3.4 and 3.5.
 
 ### 3.7 Relief analysis ramp
 
@@ -121,7 +129,7 @@ The parser rejects a negative set flow or port flow, a maximum discharge pressur
 - **Solver flags:**
   - `is_pressure_boundary = False`
   - `blocks_flow_on_shutdown = False`
-  - `use_mcp_formulation = False`
+  - `use_mcp_formulation = True` (section 3.6)
   - `is_relief_driver = True` for a supply, `False` for a draw
 - **Pressure reference:** for topology pruning a flow boundary counts as a reference, like a tank. At zero set flow its section carries no flow and takes its pressure from its neighbours instead (stagnant section, see [base_node.md](base_node.md#6-operating-modes--model-boundaries)). Its temperature still applies: the dead leg it feeds takes the boundary temperature.
 - **Inactive:** `active` has no effect; set the flow to 0 to stop the boundary.

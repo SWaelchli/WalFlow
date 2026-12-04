@@ -166,7 +166,8 @@ def _curve_flows(q_max: float, *exact_flows: float, points: int = CURVE_POINTS) 
             nearest = min(range(points), key=lambda idx: abs(flows[idx] - q_val))
             if flows[nearest] == q_val:
                 taken.add(nearest)
-            elif nearest not in taken and abs(flows[nearest] - q_val) <= tol:
+            elif (nearest not in taken and abs(flows[nearest] - q_val) <= tol
+                  and all(abs(f - q_val) > tol for f in flows[points:])):   # nor onto an inserted flow
                 flows[nearest] = q_val
                 taken.add(nearest)
             elif all(abs(f - q_val) > tol for f in flows):

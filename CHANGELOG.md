@@ -23,8 +23,10 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Tank** net flow is shown as mass flow (its own Mass Flow column in the Equipment table and CSV), so a balanced tank shows 0; a **flow boundary** shows its set flow with the temperature it applies at.
 - **Flow boundary** documentation states how closely the set flow is held (0.01 % per bar of back-pressure).
 - **Canvas values** have a halo, so pipes routed behind names and values no longer hide them.
-- **Faster cold-start solve of networks with flow boundaries:** each flow boundary starts the solve at its set flow (Jeppson 48-pipe example: 10 instead of 1957 iterations); results unchanged.
+- **Faster solve of networks with flow boundaries:** each flow boundary starts the solve at its set flow (Jeppson 48-pipe example: 10 instead of 1957 iterations), also when re-running after a set flow was edited (6 instead of up to ~2000); results unchanged.
+- **Networks with flow boundaries on their pressure limit** solve faster: the limit is solved like a check-valve seat (Jeppson 48-pipe with all draws doubled: 0.13 s instead of 0.38 s, same flows).
 - **Faster solver Jacobian assembly** (built directly in its sparse form); results bit-identical.
+- **Faster property passes and residual evaluation** (network layout built once per solve, check-valve and relief path losses computed once per Jacobian row); ~4 % faster overall, results bit-identical.
 
 ### Fixed
 - **Valve chart** of a fully open valve no longer shows its operating flow twice.

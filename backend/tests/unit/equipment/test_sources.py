@@ -78,6 +78,32 @@ class TestFlowBoundary:
         dp = source.calculate_delta_p(0.0, 1000.0)
         assert abs(dp) <= 20_000_000.0
 
+    @pytest.mark.parametrize("direction, error_fraction", [
+        pytest.param("draw", 0.005, id="draw-spring-above-suction-limit"),
+        pytest.param("draw", 0.5, id="draw-spring-below-suction-limit"),
+        pytest.param("draw", -0.5, id="draw-spring-pushes-outlet-up"),
+        pytest.param("supply", -0.2, id="supply-spring-below-discharge-limit"),
+        pytest.param("supply", -0.9, id="supply-spring-above-discharge-limit"),
+        pytest.param("supply", 0.5, id="supply-spring-pulls-outlet-down"),
+    ])
+    def test_complementarity_row_zero_is_the_clamped_spring_outlet(self, direction, error_fraction):
+        """The edge row used by the solver (with pressures) and the plain spring curve must put the outlet at the
+        same pressure: p_in - clamped dp. A row that drifts from the clamp moves the delivered flow off the set flow."""
+        from scipy.optimize import brentq
+        source = _make_flow_boundary(flow_lmin=60.0, direction=direction)
+        source.max_discharge_pressure = 50e5
+        source.min_suction_pressure = 0.0
+        p_in, rho, mu = 101325.0, 1000.0, 0.001
+        # error_fraction of the 1 % flow deviation that gives 10 MPa
+        q = source.target_flow() + error_fraction * 0.01 * abs(source.target_flow())
+        expected = p_in - source.calculate_delta_p(q, rho, mu)
+
+        def phi_row(p_out):
+            return source.calculate_delta_p(q, rho, mu, p_in_pa=p_in, p_out_pa=p_out, update_state=False) - (p_in - p_out)
+
+        p_out = brentq(phi_row, expected - 1e5, expected + 1e5, xtol=1e-9)
+        assert p_out == pytest.approx(expected, abs=1e-3)
+
 class TestNetworkSolve:
     def _gs(self):
         from simulation.schemas import GlobalSettings

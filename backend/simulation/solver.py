@@ -132,6 +132,14 @@ class NetworkSolver:
             return src, src_port, tgt, pipe.inlets[0], pipe.outlets[0]
         return tgt, tgt_port, src, pipe.outlets[0], pipe.inlets[0]
 
+    def _active_edge_ends(self):
+        """Per active edge, _upstream_end for q >= 0 and for q < 0, built once per pruned topology: the property
+        passes and the mixing solve ask for every edge on every pass."""
+        if self._edge_ends is None:
+            self._edge_ends = [(self._upstream_end(edge, 0.0), self._upstream_end(edge, -1.0))
+                               for edge in self.edges_list]
+        return self._edge_ends
+
     def prune_topology(self):
         # 1. Identify inactive nodes
         inactive_node_ids = set()
@@ -303,6 +311,8 @@ class NetworkSolver:
             self._edge_rows.append((src_idx, tgt_idx, self.internal_pos.get(src_idx, -1),
                                     self.internal_pos.get(tgt_idx, -1), src_node, tgt_node,
                                     tcv_port, edge['pipe'], kind))
+        self._edge_outlets = [self._outlet_of(edge) for edge in self.edges_list]   # outlet each edge leaves by
+        self._edge_ends = self._stagnant_layout = None   # _active_edge_ends, _stagnant_fill_layout: on first use
         self._mass_jacobian = None   # (w_mass it was built with, rows, cols, data), calculate_jacobian
         self._edge_fluids = None
 
@@ -1182,6 +1192,7 @@ class NetworkSolver:
         gs = getattr(self.network, 'global_settings', None)
         warm_start_enabled = getattr(gs, 'warm_start', True) if gs else True
         
+        x0 = None
         if warm_start_enabled:
             # Check warm-start cache first (copy under the lock: other solves may write concurrently)
             cache_key = (self.topology_key, self.active_case_id)
@@ -1189,32 +1200,35 @@ class NetworkSolver:
                 exact = NetworkSolver._warm_start_cache.get(cache_key)
                 if exact is not None:
                     self.warm_start_status = "Exact Hit"
-                    return exact.copy()
-                # Fallback: reuse any cached solution with matching topology
-                for (tok, cid), cached_val in list(NetworkSolver._warm_start_cache.items()):
-                    if tok == self.topology_key:
-                        self.warm_start_status = "Topology Match"
-                        return cached_val.copy()
-
-            self.warm_start_status = "Cold Start"
+                    x0 = exact.copy()
+                else:
+                    # Fallback: reuse any cached solution with matching topology
+                    for (tok, cid), cached_val in list(NetworkSolver._warm_start_cache.items()):
+                        if tok == self.topology_key:
+                            self.warm_start_status = "Topology Match"
+                            x0 = cached_val.copy()
+                            break
+            if x0 is None:
+                self.warm_start_status = "Cold Start"
         else:
             self.warm_start_status = "Disabled"
 
-
         num_internal = len(self.internal_node_indices)
-        num_edges = len(self.edges_list)
-        atm_p = 101325.0
-        if self.nodes_list and self.nodes_list[0].global_settings:
-            atm_p = getattr(self.nodes_list[0].global_settings, 'atmospheric_pressure', 101325.0)
-        avg_p = np.mean(list(self.fixed_pressure_nodes.values())) if self.fixed_pressure_nodes else atm_p
-        q0 = np.full(num_edges, self._initial_flow_guess())
-        # A flow boundary's edges start at their set flow: at the common guess its spring sits on its pressure clamp
-        # (zero slope), and many such boundaries leave the Newton step without a hold on their flows
-        for j, edge in enumerate(self.edges_list):
-            src = self.network.nodes[edge['source']]
-            if isinstance(src, FlowBoundary):
-                q0[j] = src.target_flow(self._outlet_of(edge))
-        return np.concatenate([np.full(num_internal, avg_p), q0])
+        if x0 is None:
+            atm_p = 101325.0
+            if self.nodes_list and self.nodes_list[0].global_settings:
+                atm_p = getattr(self.nodes_list[0].global_settings, 'atmospheric_pressure', 101325.0)
+            avg_p = np.mean(list(self.fixed_pressure_nodes.values())) if self.fixed_pressure_nodes else atm_p
+            x0 = np.concatenate([np.full(num_internal, avg_p),
+                                 np.full(len(self.edges_list), self._initial_flow_guess())])
+        # A flow boundary's edges start at their set flow: at the common guess, or at a cached solution of other set
+        # flows (an edited flow, another case), its spring sits on its pressure clamp (zero slope), and many such
+        # boundaries leave the Newton step without a hold on their flows
+        for j, row in enumerate(self._edge_rows):
+            src_node = row[4]
+            if isinstance(src_node, FlowBoundary):
+                x0[num_internal + j] = src_node.target_flow(self._edge_outlets[j])
+        return x0
 
     def _initial_flow_guess(self) -> float:
         for node in self.nodes_list:
@@ -1286,18 +1300,24 @@ class NetworkSolver:
             (pipe_density, pipe_viscosity), (density, viscosity), tcv_fluid = edge_fluids[j]
 
             if kind == "mcp":
-                # Complementarity rows (check valves, closed relief devices): the node itself decides which
-                # branch of its model applies at the current state, so differentiate exactly that function
-                # numerically instead of an analytic form that can describe a different branch.
-                def row_residual(p_src, p_tgt, q, sense=None):
-                    # Same function as the objective's row for this edge
-                    dp_pipe_ = pipe.stagnation_delta_p(q, pipe_density, pipe_viscosity)
+                # Complementarity rows (check valves, closed relief devices, flow boundary pressure limits): the node
+                # itself decides which branch of its model applies at the current state, so differentiate exactly
+                # that function numerically instead of an analytic form that can describe a different branch.
+                node_args = {"outlet": self._edge_outlets[j]} if isinstance(src_node, FlowBoundary) else None
+
+                def path_dp(q):
+                    """Pipe and TCV inlet path losses: they depend on the flow only, not on the pressures."""
                     dp_tcv_ = 0.0
                     if tcv_port is not None:
                         dp_tcv_ = tgt_node_obj.calculate_path_dp(q, tcv_fluid[0], tcv_port, tcv_fluid[1])
+                    return pipe.stagnation_delta_p(q, pipe_density, pipe_viscosity), dp_tcv_
+
+                def row_residual(p_src, p_tgt, q, sense=None, path=None):
+                    # Same function as the objective's row for this edge; path: path_dp(q) when already known
+                    dp_pipe_, dp_tcv_ = path or path_dp(q)
                     dp_node_ = src_node.calculate_delta_p(fj * q, density, viscosity, p_in_pa=p_src,
                                                           p_out_pa=p_tgt + dp_pipe_ + dp_tcv_, update_state=False,
-                                                          **sense or {})
+                                                          **(sense or node_args or {}))
                     return ((p_src - dp_node_) - p_tgt - dp_pipe_ - dp_tcv_) / p_scale
 
                 p_src0, p_tgt0, q0 = p_in_all[src_idx], p_in_all[tgt_idx], q_edges[j]
@@ -1305,6 +1325,10 @@ class NetworkSolver:
                 if isinstance(src_node, CheckValve):
                     # Steps well inside the smoothed seat corner (width FB_EPSILON in the scaled flow and margin)
                     h_p, h_q = 0.1 * FB_EPSILON * FB_P_SCALE, 0.1 * FB_EPSILON * FB_Q_SCALE
+                elif node_args is not None:
+                    # Inside the smoothed limit corner too: the flow step moves the stiff spring by the same 0.01 Pa
+                    h_p = 0.1 * FB_EPSILON * FB_P_SCALE
+                    h_q = h_p / src_node.stiffness(node_args["outlet"])
                 pilot = self._pilot_point(src_node)
                 if pilot is not None:
                     # A pilot sensing a remote point: the row also depends on that point's pressure (and, at an
@@ -1335,14 +1359,17 @@ class NetworkSolver:
                         cols.append(num_internal + k)
                         data.append(central(q_edges, k, h_q) * q_scale)
                     continue
+                path0 = path_dp(q0)   # the pressure steps keep the flow
                 if src_internal_idx != -1:
                     rows.append(a_row)
                     cols.append(src_internal_idx)
-                    data.append((row_residual(p_src0 + h_p, p_tgt0, q0) - row_residual(p_src0 - h_p, p_tgt0, q0)) / (2 * h_p) * p_scale)
+                    data.append((row_residual(p_src0 + h_p, p_tgt0, q0, path=path0)
+                                 - row_residual(p_src0 - h_p, p_tgt0, q0, path=path0)) / (2 * h_p) * p_scale)
                 if tgt_internal_idx != -1:
                     rows.append(a_row)
                     cols.append(tgt_internal_idx)
-                    data.append((row_residual(p_src0, p_tgt0 + h_p, q0) - row_residual(p_src0, p_tgt0 - h_p, q0)) / (2 * h_p) * p_scale)
+                    data.append((row_residual(p_src0, p_tgt0 + h_p, q0, path=path0)
+                                 - row_residual(p_src0, p_tgt0 - h_p, q0, path=path0)) / (2 * h_p) * p_scale)
                 rows.append(a_row)
                 cols.append(num_internal + j)
                 data.append((row_residual(p_src0, p_tgt0, q0 + h_q) - row_residual(p_src0, p_tgt0, q0 - h_q)) / (2 * h_q) * q_scale)
@@ -1374,10 +1401,6 @@ class NetworkSolver:
                     is_pump = isinstance(src_node, (CentrifugalPump, VolumetricPump))
                     if is_pump:
                         dp_deriv_src_signed = src_node.calculate_dp_derivative(fj * q_edges[j], density, viscosity)
-                    elif isinstance(src_node, FlowBoundary):
-                        # Outlet pressure p_in - dp of its stiff spring
-                        dp_deriv_src_signed = -src_node.calculate_dp_derivative(
-                            fj * q_edges[j], density, viscosity, outlet=self._outlet_of(self.edges_list[j]))
                     else:
                         # Valves, regulators, orifices, filters...: differentiate the node's own outlet
                         # pressure so viscosity corrections and branch switches are included
@@ -1556,6 +1579,10 @@ class NetworkSolver:
             x0_raw = self._generate_initial_guess()
             x0 = np.concatenate([x0_raw[:num_internal] / p_scale, x0_raw[num_internal:] / q_scale])
 
+        atm_p = 101325.0
+        if self.network.global_settings:
+            atm_p = getattr(self.network.global_settings, 'atmospheric_pressure', 101325.0)
+
         def objective(x_scaled):
             check_deadline()   # cooperative solve timeout
             p_in_internal = x_scaled[:num_internal] * p_scale
@@ -1569,9 +1596,6 @@ class NetworkSolver:
                 # If a flow boundary is present, bypass mass balance and pin its reference pressure
                 # to the ambient/atmospheric pressure instead.
                 if is_flow_boundary:
-                    atm_p = 101325.0
-                    if self.network.global_settings:
-                        atm_p = getattr(self.network.global_settings, 'atmospheric_pressure', 101325.0)
                     residuals.append((p_in_internal[i] - atm_p) / p_scale)
                     continue
 
@@ -1596,9 +1620,11 @@ class NetworkSolver:
                         p_out_est = p_in_all[tgt_idx] + dp_pipe + self._tcv_entry_dp(self.edges_list[j], tgt_node, q_edges[j])
 
                         part = src_node
-                        sense = {}
+                        sense = {}   # node-specific arguments of the row
                         if self._pilot_point(src_node) is not None:
                             sense = {"p_sense_pa": self._pilot_sense_pa(src_node, p_in_all, q_edges)}
+                        elif isinstance(src_node, FlowBoundary):
+                            sense = {"outlet": self._edge_outlets[j]}
                         dp_node = src_node.calculate_delta_p(f_comp[j] * q_edges[j], src_rho, src_mu, p_in_pa=p_in_all[src_idx], p_out_pa=p_out_est, update_state=False, **sense)
                         p_src_out = p_in_all[src_idx] - dp_node
                     else:
@@ -1606,7 +1632,7 @@ class NetworkSolver:
                         part = src_node
                         q_comp = f_comp[j] * q_edges[j]
                         p_src_out = self._get_node_p_out(src_node, p_in_all[src_idx], q_comp, q_comp,
-                                                         outlet=self._outlet_of(self.edges_list[j]))
+                                                         outlet=self._edge_outlets[j])
 
                     if kind != "mcp":
                         part = pipe
@@ -2314,6 +2340,7 @@ class NetworkSolver:
         actual_iters = 0
         part, part_edge = None, None    # the component being evaluated: named when its equations fail
         try:
+            edge_ends = self._active_edge_ends()
             for _ in range(max_iterations):
                 actual_iters += 1
                 max_temp_change = 0.0
@@ -2323,7 +2350,7 @@ class NetworkSolver:
                     q = q_edges[j]
                     pipe.inlets[0].flow_rate = q
                     pipe.outlets[0].flow_rate = q
-                    _, port, _, pipe_up, _ = self._upstream_end(edge, q)
+                    _, port, _, pipe_up, _ = edge_ends[j][0] if q >= 0 else edge_ends[j][1]
                     pipe_up.temperature = port.temperature
                     pipe_up.density = port.density
                     pipe_up.viscosity = port.viscosity
@@ -2398,8 +2425,8 @@ class NetworkSolver:
             return 0.0
         upstream, arriving = [], defaultdict(list)
         dT, w, t_arr = np.zeros(n), np.zeros(n), np.zeros(n)
-        for j, edge in enumerate(self.edges_list):
-            u, port, d, p_up, p_dn = self._upstream_end(edge, q_edges[j])
+        for j, (ends_fwd, ends_rev) in enumerate(self._active_edge_ends()):
+            u, port, d, p_up, p_dn = ends_fwd if q_edges[j] >= 0 else ends_rev
             upstream.append((u, port))
             arriving[id(d)].append(j)
             dT[j] = p_dn.temperature - p_up.temperature
@@ -2469,17 +2496,15 @@ class NetworkSolver:
         ports of a pressure reference (their own temperature) and the ports of a node with flow (a stagnant one takes
         the node's leaving temperature); seeds are never overwritten. A pipe has one temperature; crossing a stagnant node is one step, so the two sides
         of a closed check valve take the temperatures of their own neighbours. Pruned sections count as stagnant."""
+        edge_chains, node_seeds = self._stagnant_fill_layout()
         port_q = {}     # id(port) -> outward flow of the node port
         adj = defaultdict(list)
-        for edge in self.all_edges_list:
-            j = self.edge_pos.get(id(edge))
+        for j, chain in edge_chains:
             q = q_edges[j] if j is not None else 0.0
-            _, src, _, tgt = self.edge_ports[id(edge)]
+            src, tgt = chain[0], chain[-1]
             port_q[id(src)] = port_q.get(id(src), 0.0) + q
             port_q[id(tgt)] = port_q.get(id(tgt), 0.0) - q
             if abs(q) <= Q_DEAD_LEG:
-                pipe = edge['pipe']
-                chain = (src, pipe.inlets[0], pipe.outlets[0], tgt)
                 for a, b in zip(chain, chain[1:]):
                     adj[id(a)].append((b, 0))
                     adj[id(b)].append((a, 0))
@@ -2495,18 +2520,17 @@ class NetworkSolver:
 
         # Seeds keep their temperature. Equally near seeds: references (boundaries and flow boundaries, whose
         # temperature is set) before live nodes, then by name and id, so the choice does not depend on node order
-        for node in self.all_nodes_list:
-            ports = node.inlets + node.outlets
+        for node, ports, ref_rank, live_rank in node_seeds:
             if is_pressure_reference(node):
                 for p in ports:
                     boundary.add(id(p))
-                    seed(p, p.temperature, (0, str(node.name), str(node.id)))
+                    seed(p, p.temperature, ref_rank)
                 continue
             leaving = [p for p in ports if port_q.get(id(p), 0.0) > Q_DEAD_LEG]
             if leaving:
                 for p in ports:
                     live = abs(port_q.get(id(p), 0.0)) > Q_DEAD_LEG
-                    seed(p, p.temperature if live else leaving[0].temperature, (1, str(node.name), str(node.id)))
+                    seed(p, p.temperature if live else leaving[0].temperature, live_rank)
             else:
                 for a in ports:
                     adj[id(a)].extend((b, 1) for b in ports if b is not a)
@@ -2533,6 +2557,21 @@ class NetworkSolver:
             p.temperature = temp[pid]
             p.density = FluidProperties.get_density(fluid_type, p.temperature)
             p.viscosity = FluidProperties.get_viscosity(fluid_type, p.temperature)
+
+    def _stagnant_fill_layout(self):
+        """The flow-independent part of _fill_stagnant_temperatures, built once per pruned topology: per edge its
+        position among the active edges (None when pruned) and its port chain (source port, pipe inlet, pipe outlet,
+        target port); per node its ports and its seed ranks as a reference and as a node with flow."""
+        if self._stagnant_layout is None:
+            edge_chains = []
+            for edge in self.all_edges_list:
+                _, src, _, tgt = self.edge_ports[id(edge)]
+                pipe = edge['pipe']
+                edge_chains.append((self.edge_pos.get(id(edge)), (src, pipe.inlets[0], pipe.outlets[0], tgt)))
+            node_seeds = [(node, node.inlets + node.outlets, (0, str(node.name), str(node.id)),
+                           (1, str(node.name), str(node.id))) for node in self.all_nodes_list]
+            self._stagnant_layout = (edge_chains, node_seeds)
+        return self._stagnant_layout
 
 RELIEF_NODE_TYPES = ('pressure_safety_valve', 'rupture_disc')
 # The check valve with orifice is no leak path: its bypass orifice always ties both sides together
