@@ -1401,7 +1401,16 @@ class NetworkSolver:
                 cols.append(num_internal + j)
                 data.append((q_scale / p_scale) * (-dp_deriv_pipe - dp_deriv_tcv))
 
-        return sp.coo_matrix((data, (rows, cols)), shape=(N, N)).tocsr()
+        # Rows are appended in order, so the row pointer is a count per row; sum_duplicates gives the canonical CSR
+        # (at most two entries share a position: the component and the pipe slope of a "law" row)
+        row_idx = np.asarray(rows, dtype=np.int32)
+        if len(row_idx) > 1 and np.any(row_idx[1:] < row_idx[:-1]):
+            return sp.coo_matrix((data, (rows, cols)), shape=(N, N)).tocsr()
+        indptr = np.zeros(N + 1, dtype=np.int32)
+        np.cumsum(np.bincount(row_idx, minlength=N), out=indptr[1:])
+        J = sp.csr_matrix((np.asarray(data, dtype=float), np.asarray(cols, dtype=np.int32), indptr), shape=(N, N))
+        J.sum_duplicates()
+        return J
 
     def _solve_sparse_newton(self, objective, x0, tol=1e-6, max_iter=100, step_tol=None):
         """

@@ -24,6 +24,7 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Flow boundary** documentation states how closely the set flow is held (0.01 % per bar of back-pressure).
 - **Canvas values** have a halo, so pipes routed behind names and values no longer hide them.
 - **Faster cold-start solve of networks with flow boundaries:** each flow boundary starts the solve at its set flow (Jeppson 48-pipe example: 10 instead of 1957 iterations); results unchanged.
+- **Faster solver Jacobian assembly** (built directly in its sparse form); results bit-identical.
 
 ### Fixed
 - **Valve chart** of a fully open valve no longer shows its operating flow twice.
