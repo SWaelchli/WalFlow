@@ -42,7 +42,7 @@ class Pipe(HydraulicNode):
         self.add_outlet()
 
     def _friction_factor(self, re: float) -> float:
-        """Darcy friction factor, Churchill (1977) shared with the reducer. The last value is kept: the Jacobian
+        """Darcy friction factor, Churchill (1977). The last value is kept: the Jacobian
         asks again at the Reynolds number the residual at the same state just used."""
         key = (re, self.rel_roughness)
         if key != self._last_friction[0]:

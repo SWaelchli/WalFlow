@@ -1,6 +1,5 @@
 """Pipe friction against an independent Darcy–Weisbach / Colebrook calculation, for oil at two temperatures."""
-import pytest
-
+import math
 
 import pytest
 
@@ -47,3 +46,32 @@ def test_warm_oil_flows_more():
     q_cold = _gravity_flow(20.0)[0].inlets[0].flow_rate
     q_warm = _gravity_flow(60.0)[0].inlets[0].flow_rate
     assert q_warm > 1.5 * q_cold  # VG46: ~6.6x lower viscosity at 60 °C, laminar regime
+
+
+BAR, PSI, FT, INCH = 1.0e5, 6894.757, 0.3048, 0.0254
+BBL, GPM = 0.158987, 3.785412e-3 / 60.0  # US oil barrel in m3; US gallon per minute in m3/s
+CRANE = "Crane TP-410M, Flow of Fluids, Metric Edition (1999)"
+CHOPEY = "Chopey (ed.), Handbook of Chemical Engineering Calculations (1994)"
+_A = lambda d: math.pi * d ** 2 / 4.0  # noqa: E731
+
+
+@pytest.mark.parametrize("d_m, length_m, q_m3s, rho, mu_pas, expected_pa, tol", [
+    # CRANE Ex. 4-7, p. 4-4 (laminar), at the trial v = 1.5 m/s. Crane: Re 1020, f 0.063, pipe K 48.5
+    pytest.param(0.0779, 60.0, 1.5 * _A(0.0779), 875.2, 0.100, 48.5 * 875.2 * 1.5 ** 2 / 2.0, 0.01, id="crane_4_7"),
+    # CRANE Ex. 4-8, p. 4-4 (laminar). Crane total 0.188 bar with total K 61.89; pipe share K 57.13 / 61.89
+    pytest.param(0.2027, 60.0, 600 * BBL / 3600.0, 899.0, 0.450, 0.188 * BAR * 57.13 / 61.89, 0.01, id="crane_4_8"),
+    # CRANE Ex. 4-9 (on the Ex. 4-5 page, laminar), 50 + 20 + 15 m. Crane total 3.64 bar includes the 15 m
+    # elevation 15 * 899 / 10200 bar; flow part times pipe K / total K 58.54, pipe K = 0.084 * 85 * 1000 / 128.2
+    pytest.param(0.1282, 85.0, 2300e-3 / 60.0, 899.0, 0.450,
+                 (3.64 - 15 * 899 / 10200.0) * BAR * (0.084 * 85 * 1000 / 128.2) / 58.54, 0.01, id="crane_4_9"),
+    # CRANE Ex. 4-13, p. 4-7 (turbulent, f from a chart): nu = 2.7 cSt, published pipe loss 0.665 bar
+    pytest.param(0.0525, 30.48, 454.2e-3 / 60.0, 814.0, 2.7e-6 * 814.0, 0.665 * BAR, 0.02, id="crane_4_13"),
+    # CHOPEY Ex. 6-3, p. 6-4 (laminar): fuel oil SG 0.850, 75 cP, published 1.17 psi
+    pytest.param(22.626 * INCH, 30000 * FT, 500 * GPM, 0.850 * 999.0, 0.075, 1.17 * PSI, 0.01, id="chopey_6_3"),
+    # CHOPEY Ex. 6-4, p. 6-5 (turbulent, f from a chart): kerosene SG 0.813, 2.4 cP, published 17.3 psi
+    pytest.param(6.065 * INCH, 5000 * FT, 500 * BBL / 3600.0, 0.813 * 999.0, 0.0024, 17.3 * PSI, 0.02, id="chopey_6_4"),
+])
+def test_pipe_friction_matches_published_oil_examples(d_m, length_m, q_m3s, rho, mu_pas, expected_pa, tol):
+    """Pipe-only friction loss of oil worked examples in commercial steel (0.045 mm); sources: CRANE and CHOPEY."""
+    pipe = Pipe("P", length=length_m, diameter=d_m, roughness=0.000045)
+    assert pipe._friction_dp(q_m3s, rho, mu_pas) == pytest.approx(expected_pa, rel=tol)

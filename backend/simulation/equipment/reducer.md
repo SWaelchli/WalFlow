@@ -2,7 +2,7 @@
 
 ## 1. Overview & Purpose
 
-A reducer or expander is a conical fitting between two pipe sizes (e.g. DN80 → DN50 or 3" → 2"). It is a passive resistance with an area change: the static pressure across it is the sum of an irreversible loss (form and wall friction) and a reversible Bernoulli term from the change in velocity.
+A reducer or expander is a conical fitting between two pipe sizes (e.g. DN80 → DN50 or 3" → 2"). It is a passive resistance with an area change: the static pressure across it is the sum of an irreversible loss (the Crane form loss) and a reversible Bernoulli term from the change in velocity.
 
 - **Ports:** one inlet (`inlet-0`, diameter $D_1$) and one outlet (`outlet-0`, diameter $D_2$).
 - **Reducer** ($D_1 > D_2$): the fluid accelerates; the static pressure falls by more than the loss.
@@ -15,9 +15,8 @@ Each claim is tracked in [docs/STANDARDS_REGISTER.md](../../../docs/STANDARDS_RE
 
 | Claim | Type | Source (edition) | Used for | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| RED-01 | Literature | Crane TP-410, *Flow of Fluids* (edition not fixed; newest confirmed 2018) | Loss coefficients of gradual contractions and enlargements, referenced to the small bore (A-26, page depends on the edition) | ⚪ Unverified 🚩 |
+| RED-01 | Literature | Crane TP-410M, *Flow of Fluids*, Metric Edition (1999) | Loss coefficients of gradual contractions and enlargements, referenced to the small bore (A-26) | ✅ TP-410M (1999) Eq. 2-9 to 2-15.1, A-26 |
 | RED-02 | Literature | Idelchik, *Handbook of Hydraulic Resistance*, 4th ed. (2008); Miller, *Internal Flow Systems*, 2nd ed. (1990) | Background for conical contractions and diffusers | ⚪ Unverified |
-| RED-03 | Literature | Churchill (1977), *Chem. Eng.* 84(24), 91–92 | Darcy friction factor for the transition wall friction, shared with the [pipe](pipe.md#33-friction-factor-_friction_factor-churchill-1977) | ✅ Churchill (1977) Eq. (18), Darcy = 8f (Eq. (5)) |
 | RED-04 | Standard | ASME B16.9-2024; ASME B36.10M (edition not fixed); ASME B36.19M-2018 | Reducer and pipe dimensions (geometry only, not used in the hydraulics) | ⚪ Unverified |
 | RED-05 | Standard / Literature | EN 10253-2:2021; EN 10220:2002; EN ISO 1127:1996 | Reducer and pipe dimensions (geometry only, not used in the hydraulics) | ⚪ Unverified |
 
@@ -56,15 +55,13 @@ $\theta$ is clamped to 1°-180° inside the sine. A cone angle $\le 0$ is comput
 
 $$\Delta P_{\text{form}} = K\,\frac{\rho\, Q|Q|}{2 A_s^2}$$
 
-### 3.4 Wall friction over the fitting
+### 3.4 Total loss
 
-Evaluated at the mean diameter $D_{\text{avg}} = (D_1 + D_2)/2$, area $A_{\text{avg}}$:
+Crane's $K$ is the number of velocity heads lost due to the fitting, the whole loss including friction along its own short flow path (TP-410M, p. 2-8). No wall friction is added over the fitting length $H$:
 
-$$\Delta P_{\text{fric}} = f\,\frac{H}{D_{\text{avg}}}\,\frac{\rho\, Q|Q|}{2 A_{\text{avg}}^2}, \qquad \mathrm{Re} = \frac{\rho\,|Q|\,D_{\text{avg}}}{A_{\text{avg}}\,\max(10^{-7}, \mu)}$$
+$$\Delta P_{\text{loss}} = \Delta P_{\text{form}}$$
 
-$f$ is the Churchill (1977) friction factor with $\varepsilon / D_{\text{avg}}$, the same function as the pipe (`FluidProperties.get_darcy_friction_factor`, see [pipe.md](pipe.md#33-friction-factor-_friction_factor-churchill-1977)): $64/\mathrm{Re}$ in laminar flow, Colebrook-like in turbulent flow, one smooth curve in between. Roughness 0 is a smooth wall. The fitting is short, so friction is a small part of the loss.
-
-$$\Delta P_{\text{loss}} = \Delta P_{\text{form}} + \Delta P_{\text{fric}}$$
+$H$ only sets the cone angle when none is given (section 3.3). The roughness input is read from the file but does not affect the loss. Equal bores give $K = 0$ and no loss.
 
 ### 3.5 Worked example
 
@@ -72,10 +69,10 @@ Water at 20 °C, 3" × 2" STD ($D$ = 77.9 / 52.5 mm, $H$ = 89 mm, $\theta$ = 18.
 
 | Flow | Small-bore velocity | Fitting | Loss | Bernoulli | Total $P_1 - P_2$ |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| 100 L/min | 0.77 m/s | Reducer | 0.25 mbar | +2.35 mbar | +2.6 mbar |
-| 100 L/min | 0.77 m/s | Expander | 0.41 mbar | −2.35 mbar | −1.95 mbar |
-| 300 L/min | 2.31 m/s | Reducer | 2.2 mbar | +21.2 mbar | +23.4 mbar |
-| 300 L/min | 2.31 m/s | Expander | 3.6 mbar | −21.2 mbar | −17.6 mbar |
+| 100 L/min | 0.77 m/s | Reducer | 0.20 mbar | +2.35 mbar | +2.55 mbar |
+| 100 L/min | 0.77 m/s | Expander | 0.36 mbar | −2.35 mbar | −1.99 mbar |
+| 300 L/min | 2.31 m/s | Reducer | 1.84 mbar | +21.2 mbar | +23.0 mbar |
+| 300 L/min | 2.31 m/s | Expander | 3.27 mbar | −21.2 mbar | −17.9 mbar |
 
 The Bernoulli term dominates: an expander shows a static pressure rise, a reducer a drop about ten times its loss. These are the reported static changes between pipes of the reducer's bores; the solve's total-pressure drop is the loss column.
 
@@ -99,7 +96,7 @@ applied to the downstream end (the outlet for $Q \ge 0$, the inlet for $Q < 0$),
 | Outlet bore | m (from the catalogue) | `self.diameter_out` | m | 0.05248 (DN50 STD) | $> 0$ | Internal diameter $D_2$ |
 | Length | m | `self.length` | m | 0.089 | $> 0$ | End-to-end length $H$ |
 | Cone angle | deg | `self.cone_angle_deg` | deg | 18.2 | $\le 0$: from geometry; else 1-180 | Included angle $\theta$ |
-| Roughness | mm | `self.roughness` | m | 0.045 mm | $\ge 0$ (0 = smooth) | Wall roughness for the friction term |
+| Roughness | mm | `self.roughness` | m | 0.045 mm | $\ge 0$ (0 = smooth) | Read and kept for the file; not used by the loss (Crane's K includes the fitting's friction) |
 | Type | text | `self.reducer_type` | - | concentric | concentric, eccentric | Inspector only; no hydraulic effect |
 | Standard | text | `self.standard` | - | ASME_B16_9 | catalogue code | Inspector only |
 | DN large / small, schedule | DN, text | `self.dn_large`, `self.dn_small`, `self.sch_large`, `self.sch_small` | - | 80 / 50, STD | catalogue | Inspector only; the bores carry the hydraulics |
@@ -115,7 +112,7 @@ The parser rejects a bore or length $\le 0$ and a negative roughness. Missing va
 - **Next to a reservoir:** the pipe from a tank or pressure boundary takes the entry, the pipe into one the exit loss, see [pipe.md](pipe.md#35-total-pressure-drop).
 - **Mismatched pipes:** the reducer's bores set its losses; the reported static pressures follow the velocities of the pipes on its ports.
 - **Operating cases:** all fields can be overridden per case.
-- **Not modelled:** eccentric versus concentric shape, flow separation in wide diffusers beyond the Crane coefficients, and cavitation at the small bore.
+- **Not modelled:** wall friction over the fitting length on top of $K$ (inside Crane's $K$), eccentric versus concentric shape, flow separation in wide diffusers beyond the Crane coefficients, and cavitation at the small bore.
 
 ## 7. Verification & Benchmarks
 
@@ -126,7 +123,8 @@ The parser rejects a bore or length $\le 0$ and a negative roughness. Missing va
 | `test_reducer.py::test_reducer_network_solves` | Source → pipe → reducer or expander → pipe → tank: the solve's drop equals the loss, the total pressure falls by the loss only, and the reported static change between pipes of the two bores equals loss + Bernoulli |
 | `test_reducer.py::test_reducer_reverse_flow_symmetry` | Reverse $\Delta P$ = −forward $\Delta P$ within 0.01 % for the tested case |
 | `test_reducer.py::test_zero_reducer_roughness_is_kept_as_smooth`, `test_reducer_roughness_is_read_in_mm` | 0.2 mm → 0.0002 m; missing → 0.045 mm; 0 stays 0 |
-| `test_reducer.py::test_reducer_friction_equals_pipe_friction` | Equal bores, 50 mm × 0.5 m, oil ($\rho$ = 870, $\mu$ = 0.03 Pa·s), $Q = 10^{-6}$ to $10^{-2}$ m³/s (laminar to turbulent), roughness 0 and 0.045 mm: $\Delta P$ equals a pipe of the same size within $10^{-9}$ |
+| `test_reducer.py::test_reducer_loss_is_the_crane_form_loss_alone` | 3" × 2" STD (77.9/52.5 mm, 18.2°), water 998.2 kg/m³: loss and solve row equal the Crane form loss alone at 100 and 300 L/min, contraction and enlargement, both flow directions (20.4, 183.9, 36.2, 326.2 Pa), no wall friction added |
+| `test_reducer.py::test_reducer_with_equal_bores_has_no_loss` | Equal bores: loss, Bernoulli and total are 0 |
 | `backend/tests/unit/equipment/test_pipe_reservoir_entry.py::test_expander_between_reservoirs_with_short_pipes` | Expander 0.1-5 m from a reservoir: flow matches an independent Crane + Bernoulli + entry sum within 1 % |
 
 ## Data Fields

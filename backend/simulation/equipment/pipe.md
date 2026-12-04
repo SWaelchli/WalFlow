@@ -15,7 +15,7 @@ Each claim is tracked in [docs/STANDARDS_REGISTER.md](../../../docs/STANDARDS_RE
 | PIPE-01 | Principle | Darcy-Weisbach equation | Friction pressure drop | ➖ Principle |
 | PIPE-02 | Literature | Churchill (1977), *Chem. Eng.* 84(24), 91–92 | One continuous friction factor for laminar, transition and turbulent flow | ✅ Churchill (1977) Eq. (18), Darcy = 8f (Eq. (5)) |
 | PIPE-03 | Literature | Colebrook (1939), *J. Inst. Civ. Eng.* 11(4), 133–156 | Turbulent limit that Churchill reproduces; independent reference in the tests | ⚪ Unverified |
-| PIPE-04 | Literature | Crane TP-410, *Flow of Fluids* (edition not fixed; newest confirmed 2018) | Sharp-edged pipe entrance, $K = 0.5$ (A-29, page depends on the edition) | ⚪ Unverified 🚩 |
+| PIPE-04 | Literature | Crane TP-410M, *Flow of Fluids*, Metric Edition (1999) | Sharp-edged pipe entrance, $K = 0.5$ (A-29) | ✅ TP-410M (1999) A-29 |
 
 ## 3. Physical & Mathematical Implementation
 
@@ -33,7 +33,7 @@ The $v|v|$ form keeps the sign of the flow: reverse flow gives a negative drop o
 
 ### 3.3 Friction factor (`_friction_factor`, Churchill 1977)
 
-The function is `FluidProperties.get_darcy_friction_factor(Re, ε/D)`, shared with the [reducer](reducer.md#34-wall-friction-over-the-fitting).
+The function is `FluidProperties.get_darcy_friction_factor(Re, ε/D)`.
 
 $$f = 8\left[\left(\frac{8}{\mathrm{Re}}\right)^{12} + \frac{1}{(a + b)^{1.5}}\right]^{1/12}$$
 
@@ -134,6 +134,7 @@ The parser rejects a diameter $\le 0$ and a negative length or roughness (`Model
 - **Not modelled:**
   - elevation change along the pipe (no static head term; static head enters only at tanks, see [tank.md](tank.md));
   - fittings, bends and valves inside the pipe (add them as components);
+  - entrance shapes other than flush sharp-edged at a reservoir end: inward projecting (Crane K = 0.78) and rounded (K = 0.04–0.28) entrances use K = 0.5;
   - heat loss to the surroundings;
   - compressibility, two-phase flow and cavitation in the pipe.
 - **Roughness 0:** a hydraulically smooth wall (smooth-pipe Colebrook limit), e.g. for plastic or drawn tubing.
@@ -151,6 +152,7 @@ The parser rejects a diameter $\le 0$ and a negative length or roughness (`Model
 | `test_pipe_friction.py::test_friction_slope_is_the_exact_derivative`, `test_friction_slope_laminar_limit_is_minus_f` | $df/d\ln\mathrm{Re}$ within $10^{-5}$ of a central difference at Re 0.5 to $10^7$ (including both sides of Re 10 and the transition band), $\varepsilon/D$ = 0, 0.0009, 0.01; $-f$ at Re 0, $10^{-9}$, 1 |
 | `test_pipe_friction.py::test_pipe_has_no_friction_factor_argument` | `Pipe(..., friction_factor=0.02)` raises `TypeError` |
 | `backend/tests/unit/fluids/test_pipe_friction_oil.py::test_pipe_flow_matches_darcy_colebrook` | ISO VG 46, tanks 12 m and 2 m level, 100 m × 50 mm: gravity flow matches Darcy-Weisbach / Colebrook with entry loss within 1 % at 20 °C, 10 % at 60 °C (transition band) |
+| `test_pipe_friction_oil.py::test_pipe_friction_matches_published_oil_examples` | Pipe friction against published worked examples, 0.045 mm roughness: Crane TP-410M (1999) Ex. 4-7, 4-8, 4-9 (laminar lube oil, pipe share of Crane's own K split) and 4-13 (turbulent fuel oil); Chopey (1994) Ex. 6-3 (laminar fuel oil) and 6-4 (turbulent kerosene). Within 1 % laminar, 2 % where the source reads f from a chart; largest deviation 0.9 % |
 | `backend/tests/unit/equipment/test_pipe_reservoir_entry.py` | 0.5 bar from a tank or pressure boundary through 10 m DN50 to a tank: flow matches entry + friction within 1 %; entry term only at the end the flow leaves; only the $K$ part heats the fluid |
 | `test_pipe_reservoir_entry.py::test_stagnation_drop_adds_entry_and_exit_loss_to_friction` | The four end combinations in both flow directions: total drop = friction (+ $K h$ leaving, + $h$ entering a reservoir); derivative matches a central difference |
 | `test_pipe_reservoir_entry.py::test_expander_between_reservoirs_with_short_pipes` | Reservoir → 0.1-5 m DN50 → 2"×3" expander → DN80 → tank solves and matches an independent loss sum within 1 % |

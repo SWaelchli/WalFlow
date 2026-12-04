@@ -7,7 +7,8 @@ class Reducer(HydraulicNode):
     """
     A Reducer / Expander models an area transition in a piping network.
     It calculates:
-    1. Irreversible form and friction losses (Crane TP 410 conical contraction/diffuser)
+    1. Irreversible form loss (Crane TP-410 conical contraction/diffuser); Crane's K is the whole loss of the
+       fitting, so no wall friction is added over its length
     2. Reversible Bernoulli static pressure change due to fluid acceleration/deceleration
     3. Viscous dissipation temperature rise from irreversible head loss
     """
@@ -24,7 +25,7 @@ class Reducer(HydraulicNode):
         dn_small: int = 50,
         sch_large: str = "STD",
         sch_small: str = "STD",
-        roughness: float = 0.000045      # Absolute roughness (m)
+        roughness: float = 0.000045      # Absolute roughness (m), read from the file; not used by the loss
     ):
         super().__init__(name, node_type="reducer")
 
@@ -54,8 +55,6 @@ class Reducer(HydraulicNode):
         self.d2 = self.diameter_out
         self.area_in = math.pi * (self.d1 / 2.0) ** 2
         self.area_out = math.pi * (self.d2 / 2.0) ** 2
-        self.d_avg = (self.d1 + self.d2) / 2.0
-        self.area_avg = math.pi * (self.d_avg / 2.0) ** 2
 
         # Auto-compute cone angle if not explicitly set or <= 0
         if self.cone_angle_deg <= 0 and self.length > 0:
@@ -63,14 +62,14 @@ class Reducer(HydraulicNode):
             self.cone_angle_deg = math.degrees(2.0 * half_rad)
 
     def _crane_contraction_k(self, beta: float) -> float:
-        """Crane TP 410 (A-26) gradual contraction, K2 referenced to the small bore."""
+        """Crane TP-410 (Eq. 2-15, 2-15.1; A-26 Formulas 1, 2) gradual contraction, K1 = K2 * beta^4 on the small bore."""
         theta_rad = math.radians(max(1.0, min(180.0, self.cone_angle_deg)))
         if self.cone_angle_deg <= 45.0:
             return 0.8 * math.sin(theta_rad / 2.0) * (1.0 - beta ** 2)
         return 0.5 * (1.0 - beta ** 2) * math.sqrt(math.sin(theta_rad / 2.0))
 
     def _crane_expansion_k(self, beta: float) -> float:
-        """Crane TP 410 (A-26) gradual enlargement, K2 referenced to the small bore."""
+        """Crane TP-410 (Eq. 2-14, 2-14.1; A-26 Formulas 3, 4) gradual enlargement, K1 = K2 * beta^4 on the small bore."""
         theta_rad = math.radians(max(1.0, min(180.0, self.cone_angle_deg)))
         if self.cone_angle_deg <= 45.0:
             return 2.6 * math.sin(theta_rad / 2.0) * ((1.0 - beta ** 2) ** 2)
@@ -79,7 +78,7 @@ class Reducer(HydraulicNode):
     def _get_form_loss_k(self, flow_rate: float) -> tuple[float, float]:
         """
         Calculates the form loss coefficient K and returns (K, ref_area).
-        K is always referenced to the small-bore velocity (Crane TP 410 K2 basis).
+        K is always referenced to the small-bore velocity (Crane TP-410 K1 basis).
         """
         if self.d1 == self.d2:
             return 0.0, self.area_in
@@ -93,14 +92,6 @@ class Reducer(HydraulicNode):
             return self._crane_expansion_k(beta), small_area
         return self._crane_contraction_k(beta), small_area
 
-    def _reynolds(self, flow_rate: float, density: float, viscosity: float) -> float:
-        """Reynolds number over the average diameter."""
-        return density * abs(flow_rate) / self.area_avg * self.d_avg / max(1e-7, viscosity)
-
-    def _get_friction_factor(self, re: float) -> float:
-        """Darcy friction factor over the average diameter, Churchill (1977) shared with the pipe."""
-        return FluidProperties.get_darcy_friction_factor(re, self.roughness / self.d_avg)
-
     def calculate_losses(self, flow_rate: float, density: float, viscosity: float) -> tuple[float, float, float]:
         """
         Calculates (dp_loss, dp_bernoulli, dp_total).
@@ -108,17 +99,13 @@ class Reducer(HydraulicNode):
         """
         self._update_geometry()
         k_form, ref_area = self._get_form_loss_k(flow_rate)
-        f_fric = self._get_friction_factor(self._reynolds(flow_rate, density, viscosity))
-        k_fric = f_fric * (self.length / self.d_avg)
 
         # Dynamic heads
         q_sq_signed = flow_rate * abs(flow_rate)
         q_sq = flow_rate * flow_rate
 
-        # Irreversible head losses (opposes flow direction, signed with Q|Q|)
-        dp_form = k_form * 0.5 * density * (q_sq_signed / (ref_area ** 2))
-        dp_fric = k_fric * 0.5 * density * (q_sq_signed / (self.area_avg ** 2))
-        dp_loss = dp_form + dp_fric
+        # Irreversible loss (opposes the flow, signed with Q|Q|): the Crane K is the whole loss of the fitting
+        dp_loss = k_form * 0.5 * density * (q_sq_signed / (ref_area ** 2))
 
         # Reversible Bernoulli dynamic pressure shift: (v2^2 - v1^2) / 2 * rho
         # Pure kinetic energy difference between port 2 and port 1

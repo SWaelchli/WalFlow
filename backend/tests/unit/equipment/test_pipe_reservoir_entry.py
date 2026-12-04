@@ -9,7 +9,7 @@ import math
 
 import pytest
 
-from physics_refs import build_network, bisect_flow, darcy_friction, pipe_dp, reservoir_entry_dp, reservoir_pipe_flow, solve
+from physics_refs import build_network, bisect_flow, pipe_dp, reservoir_entry_dp, reservoir_pipe_flow, solve
 from simulation.equipment.pipe import Pipe
 from simulation.equipment.pressure_boundary import PressureBoundary
 from simulation.equipment.reducer import Reducer
@@ -63,15 +63,12 @@ def test_entry_term_follows_the_flow_direction():
 
 def _expander_dp(q):
     """Static drop across the 2"x3" expander: Crane TP 410 gradual enlargement (theta = 18.2 deg),
-    friction over the 89 mm transition, and the Bernoulli recovery rho (v2² - v1²) / 2."""
+    and the Bernoulli recovery rho (v2² - v1²) / 2. The Crane K is the whole loss: no wall friction on top."""
     a1, a2 = math.pi * D50 ** 2 / 4.0, math.pi * D80 ** 2 / 4.0
     v1, v2 = q / a1, q / a2
     beta = D50 / D80
     k_exp = 2.6 * math.sin(math.radians(18.2) / 2.0) * (1.0 - beta ** 2) ** 2
-    d_avg = (D50 + D80) / 2.0
-    v_avg = q / (math.pi * d_avg ** 2 / 4.0)
-    k_fric = darcy_friction(RHO * v_avg * d_avg / MU, ROUGH / d_avg) * 0.089 / d_avg
-    return k_exp * RHO * v1 ** 2 / 2.0 + k_fric * RHO * v_avg ** 2 / 2.0 + RHO * (v2 ** 2 - v1 ** 2) / 2.0
+    return k_exp * RHO * v1 ** 2 / 2.0 + RHO * (v2 ** 2 - v1 ** 2) / 2.0
 
 
 @pytest.mark.parametrize("kind", ["source", "tank"])

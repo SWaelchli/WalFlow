@@ -24,7 +24,7 @@ Each claim is tracked in [docs/STANDARDS_REGISTER.md](../../../docs/STANDARDS_RE
 | CR-02 | Standard | ISO 5167-2:2022 | Permanent pressure loss ratio, §5.4 Formula (7) with the model's $C_d$ | ✅ ISO 5167-2:2022 §5.4 Formula (7) |
 | CR-03 | Literature | Wuest (1954), citation not identified; Idelchik, *Handbook of Hydraulic Resistance*, 4th ed. (2008) | Laminar discharge coefficient $C_d \approx 0.2\sqrt{\mathrm{Re}}$ of small orifices | ⚪ Unverified 🚩 |
 | CR-04 | Principle | Hagen-Poiseuille law | Laminar law $\Delta P \propto \mu Q$ | ➖ Principle |
-| CR-05 | Literature | Crane TP-410, *Flow of Fluids* (edition not fixed; newest confirmed 2018) | Resistance coefficient $K$ for the quadratic law | ⚪ Unverified |
+| CR-05 | Literature | Crane TP-410M, *Flow of Fluids*, Metric Edition (1999) | Resistance coefficient $K$ for the quadratic law | ✅ TP-410M (1999) Eq. 2-2, pp. 2-8, 2-11 |
 
 ## 3. Physical & Mathematical Implementation
 
@@ -105,6 +105,7 @@ Only a missing value takes the default; 0 °C is a valid calibration temperature
 - **Recalibration:** only when a calibration input changes (see 3.1), so the first Newton solve already uses the connected pipe bore and the system fluid.
 - **Orifice limit:** $\beta$ is capped at 0.99. A calibration drop smaller than a $\beta = 0.99$ orifice gives at $Q_0$ cannot be reproduced; use the quadratic model.
 - **Operating cases:** all fields can be overridden per case.
+- **Quadratic model in laminar flow:** the fixed K follows Crane's convention of a K that is constant for all flow conditions. A real restriction becomes viscous at low Reynolds numbers ($\Delta P \propto \mu Q$), so away from the calibration point the quadratic law under-predicts the drop at lower flows and over-predicts it at higher flows there; use `orifice` or `laminar` for viscous duty.
 - **Not modelled:** cavitation and choking in the restriction, compressibility, and a law between laminar and quadratic other than the orifice $C_d(\mathrm{Re})$.
 
 ## 7. Verification & Benchmarks

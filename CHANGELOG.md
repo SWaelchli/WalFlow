@@ -27,8 +27,10 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Networks with flow boundaries on their pressure limit** solve faster: the limit is solved like a check-valve seat (Jeppson 48-pipe with all draws doubled: 0.13 s instead of 0.38 s, same flows).
 - **Faster solver Jacobian assembly** (built directly in its sparse form); results bit-identical.
 - **Faster property passes and residual evaluation** (network layout built once per solve, check-valve and relief path losses computed once per Jacobian row); ~4 % faster overall, results bit-identical.
+- **Validation:** pipe friction checked against published oil examples (Crane TP-410, Chopey), within 1 %; pipe entrance, reducer and fixed-K restriction verified against Crane TP-410M (1999).
 
 ### Fixed
+- **Reducer / expander loss** is the Crane TP-410 coefficient alone; wall friction over the fitting length is no longer added on top (Crane's K already includes it), about 10–15 % less loss for a 3" × 2".
 - **Valve chart** of a fully open valve no longer shows its operating flow twice.
 - **Undo** now takes back values typed in the inspector or the data list (one step per confirmed field) and each valve-slider drag, including case overrides.
 - **Canvas badges** no longer cover ports or names: the case-override marker, the warning icon and the OFF badge share one row above the name.

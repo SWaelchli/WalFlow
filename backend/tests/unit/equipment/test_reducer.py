@@ -61,6 +61,42 @@ def test_reducer_crane_k_factors(angle, expected_contr, expected_exp):
     assert ref_exp == pytest.approx(red.area_out)
 
 
+@pytest.mark.parametrize("d_in, d_out, q_lmin, hand_contraction_pa, hand_expansion_pa", [
+    # Crane K * rho Q^2 / (2 A_small^2), A_small = 2" STD bore; K_c = 0.8 sin(t/2)(1-b2) = 0.06913,
+    # K_e = 2.6 sin(t/2)(1-b2)^2 = 0.12276. Each row holds the hand value of both fittings the flow can see.
+    pytest.param(0.07792, 0.05248, 100.0, 20.48, 36.37, id="3x2-100lmin"),
+    pytest.param(0.07792, 0.05248, 300.0, 184.3, 327.4, id="3x2-300lmin"),
+    pytest.param(0.05248, 0.07792, 100.0, 20.48, 36.37, id="2x3-100lmin"),
+    pytest.param(0.05248, 0.07792, 300.0, 184.3, 327.4, id="2x3-300lmin"),
+])
+@pytest.mark.parametrize("direction", [+1, -1])
+def test_reducer_loss_is_the_crane_form_loss_alone(d_in, d_out, q_lmin, hand_contraction_pa, hand_expansion_pa,
+                                                   direction):
+    """The fitting's whole loss is Crane's K; the 89 mm of cone adds no wall friction on top. Reverse flow sees
+    the opposite fitting (a reversed reducer is an expander) and its K, with the sign following the flow."""
+    red = Reducer(name="R", diameter_in=d_in, diameter_out=d_out, length=0.089, cone_angle_deg=18.2)
+    q = direction * q_lmin / 60000.0
+    rho, mu = 998.2, 1.0e-3
+    a_small = math.pi * min(d_in, d_out) ** 2 / 4.0
+    beta = min(d_in, d_out) / max(d_in, d_out)
+    sin_half = math.sin(math.radians(18.2) / 2.0)
+    into_larger = (d_in < d_out) == (direction > 0)
+    k = 2.6 * sin_half * (1 - beta ** 2) ** 2 if into_larger else 0.8 * sin_half * (1 - beta ** 2)
+    expected = direction * k * rho * (q_lmin / 60000.0) ** 2 / (2.0 * a_small ** 2)
+
+    dp_loss, _, _ = red.calculate_losses(q, rho, mu)
+    assert dp_loss == pytest.approx(expected, rel=1e-6)
+    hand = hand_expansion_pa if into_larger else hand_contraction_pa
+    assert abs(expected) == pytest.approx(hand, rel=2e-3)  # hand values from the Crane coefficients
+    assert red.calculate_delta_p(q, rho, mu) == pytest.approx(expected, rel=1e-6)
+
+
+def test_reducer_with_equal_bores_has_no_loss():
+    """No area change: neither a Crane K nor a Bernoulli shift, so nothing is lost across the fitting."""
+    red = Reducer("R", diameter_in=0.05, diameter_out=0.05, length=0.5)
+    assert red.calculate_losses(1e-3, 870.0, 0.03) == (0.0, 0.0, 0.0)
+
+
 def test_graph_parser_tolerates_null_reducer_fields():
     """Null / missing geometry from the frontend falls back to the DN80 x DN50 defaults."""
     from simulation.graph_parser import GraphParser
@@ -201,13 +237,3 @@ def test_negative_reducer_roughness_is_rejected():
     from simulation.graph_parser import GraphParser, ModelInputError
     with pytest.raises(ModelInputError, match="R-1.*roughness_mm"):
         GraphParser.parse_graph(_reducer_graph({"roughness_mm": -0.1}))
-
-
-@pytest.mark.parametrize("roughness", [0.0, 0.000045])
-@pytest.mark.parametrize("q", [1e-6, 2e-5, 5e-5, 1e-4, 1e-3, 1e-2])
-def test_reducer_friction_equals_pipe_friction(roughness, q):
-    # Equal bores: no form loss and no Bernoulli term, only wall friction over the length
-    d, length, rho, mu = 0.05, 0.5, 870.0, 0.03
-    red = Reducer("R", diameter_in=d, diameter_out=d, length=length, roughness=roughness)
-    pipe = Pipe("P", length, d, roughness)
-    assert red.calculate_delta_p(q, rho, mu) == pytest.approx(pipe.calculate_delta_p(q, rho, mu), rel=1e-9)
