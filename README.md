@@ -55,7 +55,16 @@ WalFlow is checked against published pipe network solutions from R. W. Jeppson, 
 | Jeppson 7-pipe, Ch. V problem 3 | 3 reservoirs, pump removed | flow 2.3 %¹, friction loss 3.7 %¹ |
 | Jeppson 48-pipe, Ch. VI problem 3 | 2 supplies, 28 demands | flow 0.7 %, friction loss 0.6 %² |
 
-¹ On the smallest pipe flow (0.13 and 0.23 cfs); all other pipes within 0.8 % (flow) and 1.2 % (friction loss). ² Pipe 36 (published as 0.05 ft) differs by 8 % from rounding.
+¹ On the smallest pipe flow (0.13 and 0.23 cfs); all other pipes within 0.8 % (flow) and 1.2 % (friction loss). ² Except pipes 36 and 5, published as 0.05 ft and 0.22 ft: they differ by 8 % and 2.2 %, within the rounding of the published values to two decimals.
+
+Single components are checked against handbook worked examples in the test suite as well:
+
+| Check | Source | Largest difference from published values |
+| :--- | :--- | :--- |
+| Pipe friction, laminar and turbulent oil | Crane TP-410M (1999) Ex. 4-7, 4-8, 4-9, 4-13; Hicks & Chopey, *Handbook of Chemical Engineering Calculations*, 4th ed. (2012), Problems 6.3, 6.4 | 0.9 % |
+| Pump NPSHa: suction lift, flooded suction, boiling water, vacuum hotwell | *Cameron Hydraulic Data*, 18th ed., Ex. 1, 2, 3, 5 | 0.04 ft |
+
+The equations and constants of each equipment model are traced to their standard or reference book in [docs/STANDARDS_REGISTER.md](docs/STANDARDS_REGISTER.md), with the edition and clause each one was verified against.
 
 ## 🐳 Production Deployment (Docker Compose)
 
