@@ -11,10 +11,12 @@
 
 * **Interactive Drag-and-Drop Canvas:** Build Process Flow Diagrams effortlessly using a component library built on ReactFlow.
 * **Real-Time Physics Engine:** Fast Python-based steady-state static solver calculating algebraic pressure distributions, flow rates, and fluid temperatures over WebSocket connections.
-* **Hydraulic Component Library:** Tanks, pressure and flow boundaries (1 to 8 neutral ports; a flow boundary supplies or draws), centrifugal and volumetric pumps, linear, remote and 3-way temperature control valves, pressure regulators, check valves (also with orifice), orifices and calibrated restrictions, reducers, filters, heat exchangers, safety relief valves and rupture discs, junctions with 3 to 8 ports (tees, crosses, headers), and measurement points. Orifices, calibrated restrictions, filters, junctions and measurement points have neutral ports: a line to them can be drawn in either direction.
+* **Hydraulic Component Library:** Tanks, pressure and flow boundaries (1 to 8 neutral ports; a flow boundary supplies or draws), centrifugal and volumetric pumps, manual valves, remote control valves and 3-way temperature control valves, pressure regulators, check valves (also with orifice), orifices and calibrated restrictions, reducers, filters, heat exchangers, safety relief valves and rupture discs, junctions with 3 to 8 ports (tees, crosses, headers), and measurement taps. Orifices, calibrated restrictions, filters, junctions and measurement taps have neutral ports: a line to them can be drawn in either direction.
 * **Live Telemetry & Component Inspection:** Instant visual readout of pressure drops, flow rates, temperature profiles, and operating curves.
+* **Instruments & Alarms:** Place pressure, ΔP, flow, temperature, velocity and viscosity instruments on taps or component ports, with LL/L/H/HH alarm limits compared across all operating cases.
 * **Operating Cases & Relief Analysis:** Run several operating cases of one diagram side by side, and check relief valves and rupture discs in a relief analysis matrix.
 * **Custom Fluids & Solver Control:** Select standard fluids (ISO VG oils, water, etc.) or configure custom fluid properties (density, viscosity) and ambient conditions.
+* **Light & Dark Mode:** Choose Light, Dark or System theme in the settings; it covers the whole app, including the canvas, equipment symbols and charts.
 * **Examples & Cloud Storage:** Load ready-made examples, including the validation benchmarks, or save, export, and import your own simulation models.
 * **Collaborative Project Structure:** Create projects and invite your team to work on your PFDs together.
 
@@ -29,7 +31,7 @@ WalFlow is a **steady-state** simulator: it solves the algebraic balance of pres
 * **Control valves:** the viscosity correction is a simplified form of the IEC 60534-2-1 Reynolds factor (within about 12 % up to 30 cSt, 0.7 to 1.7 times the standard up to 1000 cSt); choked flow is not modelled.
 * **Not checked:** pipe class ratings, corrosion allowance, pump run-out and velocity limits are informational or unchecked. Review results against the applicable standards.
 
-The same text is in the app under **Help > Model & Limits**.
+A fuller version is in the app under **Help > Model & Limits**.
 
 ---
 <img width="1033" height="667" alt="Untitled" src="https://github.com/user-attachments/assets/5839d719-bae1-4ee6-9179-d06644e6875b" />
@@ -107,6 +109,12 @@ Copy [`.env.example`](./.env.example) to `.env` next to `docker-compose.yml` and
 | `WALFLOW_MAX_CONCURRENT_SOLVES` | number of CPUs | Simulations running at the same time; further requests wait. |
 | `UVICORN_WS_MAX_SIZE` | `2097152` (2 MiB) | Largest WebSocket message in bytes. |
 | `WALFLOW_COLLAB_BROADCAST_INTERVAL_S` | `10` | Shortest gap between "diagram updated" notices that co-editors receive. |
+| `WALFLOW_LOCK_LEASE_S`¹ | `180` | Seconds an edit lock lasts after its holder's last heartbeat or save (at least 120). |
+| `WALFLOW_LOCK_DISCONNECT_GRACE_S`¹ | `60` | Seconds an edit lock survives a dropped connection before it is released. |
+| `WALFLOW_RATE_LIMIT_ENABLED`¹ | `true` | `false` turns off the request rate limits (including the login limit). Leave on in production. |
+| `REDIS_URL`¹ | none | Redis server for edit locks and logged-out tokens, instead of memory (see Notes). `WALFLOW_REDIS_URL`, if set, takes its place for the logged-out tokens only. |
+
+¹ Not passed by the compose file; to use it, add it under `environment:` of `walflow-backend`.
 
 **Frontend / nginx (`walflow-frontend`)**
 
@@ -154,5 +162,6 @@ For complete development guidelines, graph parser extensions, and step-by-step e
 
 * 🛠️ **[Development Guide](./DEVELOPMENT.md)** — Architecture details and instructions for adding new hydraulic equipment.
 * 🗺️ **[Project Roadmap](./ROADMAP.md)** — Upcoming features, solver enhancements, and planned overlays.
-* 📜 **[Changelog](./CHANGELOG.md)** — Version history and release notes.
+* 📜 **[Changelog](./CHANGELOG.md)** — Changes in the upcoming release.
+* 🗂️ **[Release History](./docs/change_log_history.md)** — Release notes of all published versions.
 * 📄 **[License](./LICENSE.txt)** — PolyForm Noncommercial License 1.0.0.
