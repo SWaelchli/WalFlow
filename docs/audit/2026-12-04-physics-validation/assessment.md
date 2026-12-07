@@ -9,13 +9,13 @@ Input data and published result tables are copyrighted and are kept in the priva
 | Candidate | Kind of reference | Verdict | Reason |
 | :--- | :--- | :--- | :--- |
 | AFT Fathom verification cases | Textbook and handbook problems with stated inputs and answers | **Use** | Same kind of reference as Jeppson (already AFT Case 63). Complete inputs, exact answers, tight tolerances. Fits the reference-table pattern of `backend/tests/scenarios/test_literature_networks.py`. |
-| EPANET Net 3 | Real network geometry, EPANET results | Maybe later | Cross-solver check only; Hazen-Williams vs Darcy-Weisbach limits agreement to a few %. |
+| EPANET Net 3 | Real network geometry, EPANET results | **Later (roadmap)** | Cross-solver check, a fair second level of validation. Run EPANET with the Darcy-Weisbach option for the reference values (its Hazen-Williams results differ by a few %). Roadmap "Cross-Solver Validation against EPANET". |
 | BWCN / C-Town | Real network + SCADA | Not as a test | Compares calibration choices (demands, roughness, H-W conversion) more than the solver. |
 | NIST IBAL | Measured lab data | No | Incomplete pipe geometry, 30 % PG not in the fluid library, steady windows cut from a transient. |
 | ZeMA hydraulic rig | Measured lab data | No | No pipe dimensions or oil grade; cyclic duty with accumulator, no true steady state. |
 | Cranfield PRONTO | Multiphase facility | No | Water-only intervals must be dug out of 1.7 GB by video and log. |
 | DHS substation rig | Measured lab data, thermal | No | Temperatures and flows only, no pressure drops. |
-| BattLeDIM / L-Town, Zenodo WDN, GraphLeak | Synthetic or benchmark SCADA | No | Simulated, not measured; L-Town exceeds 500 nodes. |
+| BattLeDIM / L-Town, Zenodo WDN, GraphLeak | Synthetic or benchmark SCADA | Not the datasets | Simulated with leaks (pressure-dependent emitters, not modelled) and added noise. A leak-free steady snapshot of a network is usable as an EPANET cross-check (same roadmap item); L-Town exceeds 500 nodes. |
 
 **Corrections to the report:** WalFlow has no "Custom Fluid". The fluid library (`backend/simulation/fluid_utils.py`) is fixed; it includes Ethylene Glycol 30 %/50 % and Propylene Glycol 50 %, but not 30 % propylene glycol. Water is valid 0–150 °C. `WALFLOW_MAX_NODES = 500` and `WALFLOW_MAX_CASES = 20` are correct.
 

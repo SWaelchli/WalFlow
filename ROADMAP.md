@@ -189,6 +189,15 @@ Items move between releases as priorities change. 0.2.x releases add features wi
   * **Concept:** Define the temperature of a section shut in at zero flow explicitly, as the pressure already is (see Undefined Pressure in Stagnant Branches).
   * **Today (2026-10-20):** ports without flow take the temperature of their nearest live neighbour or boundary; a physically defined value (e.g. ambient after heat loss, or the leak-path temperature) is open.
 
+### 🧪 Validation
+
+- [ ] **🔀 Cross-Solver Validation against EPANET**
+  * **Concept:** Compare WalFlow with EPANET 2.2 on whole water networks, as a second level of validation next to the textbook cases (Jeppson, Crane, Cameron): agreement with an established solver on networks larger than any hand-solved example. One steady snapshot per network, no time series: tank levels and demands fixed at one time step, no leaks, no sensor noise. Reference results come from running EPANET (toolkit or WNTR) on the same network with the Darcy-Weisbach headloss option, not from Hazen-Williams results, which differ from Darcy-Weisbach by a few percent; the EPANET input and version are stored with the reference values.
+  * **Candidates:** EPANET example networks Net 1 and Net 3 (92 junctions, 117 pipes, 2 pumps, 3 tanks, 2 reservoirs); one smaller network from the Zenodo water distribution network collection. A leak-free snapshot of BattLeDIM L-Town only if `WALFLOW_MAX_NODES` (500) is raised. The leak-detection datasets themselves (BattLeDIM, GraphLeak) are not used: leaks are pressure-dependent emitters, which WalFlow does not model (see Pressure-Dependent Demand), and their noise is added on purpose.
+  * **Depends on:** Pipe Elevation (0.3.0), because every EPANET junction has an elevation, and Pump Curve from Datasheet Points (0.2.5), because EPANET pumps are given by curve points. A converter from the EPANET `.inp` file to a WalFlow drawing, as a test tool first (a user-facing import is a separate decision); EPANET minor losses map to per-pipe fittings ΣK.
+  * **Tests:** a scenario test per network with flows and junction heads against the stored EPANET results (expected within 0.5 % with matching friction and convergence settings), as `test_literature_networks.py` does for Jeppson; differences explained in the README validation table.
+  * **Engineering Value:** Confidence that WalFlow gives the same answer as the reference water network solver on realistic network sizes, which hand-solved cases cannot show.
+
 ### 🛟 Relief Devices
 
 - [ ] 🔬 **Relief Device Capacity Sizing Investigation (PSVs & Rupture Discs)**
