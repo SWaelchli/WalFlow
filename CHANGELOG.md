@@ -27,6 +27,7 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Networks with flow boundaries on their pressure limit** solve faster: the limit is solved like a check-valve seat (Jeppson 48-pipe with all draws doubled: 0.13 s instead of 0.38 s, same flows).
 - **Faster solver Jacobian assembly** (built directly in its sparse form); results bit-identical.
 - **Faster property passes and residual evaluation** (network layout built once per solve, check-valve and relief path losses computed once per Jacobian row); ~4 % faster overall, results bit-identical.
+- **Smaller start-up bundle:** result charts and detail views load when first shown, icons and the HTTP client sit in their own cached chunks; the build no longer warns about chunk size.
 - **Validation:** pipe friction checked against published oil examples (Crane TP-410, Chopey), within 1 %; pipe entrance, reducer and fixed-K restriction verified against Crane TP-410M (1999); pump NPSHa checked against Cameron Hydraulic Data Ex. 1, 2, 3, 5, within 0.05 ft.
 
 ### Fixed

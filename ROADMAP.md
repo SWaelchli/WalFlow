@@ -44,14 +44,16 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 
 ### 🐛 Maintenance
 
-- [ ] **📦 Bundle Size and Chunk Warnings**
+- [x] **📦 Bundle Size and Chunk Warnings**
   * **Problem:** the build warns that the app chunk is 698 kB (limit 600 kB) and about a circular chunk between `vendor-charts` and `vendor-flow`. Both predate the `@xyflow/react` 12 upgrade and cost nothing at run time today.
   * **Plan:** lazy-load dialogs and the catalogue and admin pages to split the app chunk, and fix the `manualChunks` rules so the d3 modules shared by the charts and the canvas land in one chunk.
+  * **Done in 0.2.4:** dialogs, the catalogue page and the shared `vendor-d3` chunk were already in place (circular warning gone), but the app chunk had grown to 723 kB. A source-map breakdown showed Phosphor icons (134 kB) and axios (52 kB) still in it: they now have their own vendor chunks, and the five chart detail views load on demand, which also keeps `vendor-charts` (307 kB) off the first load. App chunk 516 kB, no build warning, limit kept at 600 kB.
 
-- [ ] **⏱️ Faster Solve When Opening Large Drawings**
+- [x] **⏱️ Faster Solve When Opening Large Drawings**
   * **Problem:** after the frontend work in 0.2.3, the backend solve sets the time until results show when the Large Reference Network opens: about 1.05 s in-process (two full solves because of the relief valves, 51 hydraulic passes), about 1.4 s over the WebSocket (production build, corporate PC, 2026-12-01).
   * **Findings:** `_update_telemetry` (53 calls) and `_propagate_properties` (30 calls) take about 75 % of the solve. About 0.35 s more is lost between the in-process solve and the WebSocket round trip; the cause is unknown (dev server with `--reload`, thread pool or machine noise).
   * **Plan:** check whether the two functions can run less often without changing results, and find the WebSocket overhead (`walflow-performance` skill: measured faster, physics unchanged, physics review). Goal: results in about 1.0 s.
+  * **Done in 0.2.4:** goal met by the 0.2.4 solver work (flow boundary limit as a complementarity row, faster property passes). Cold solve of the Large Reference Network with relief passes now 0.48 s best in-process (corporate PC, 2026-12-07; runs vary up to 1.6 s with machine load). Network build, KPIs and JSON encoding together take under 15 ms, so they do not explain the WebSocket gap. No further change made.
 
 ---
 

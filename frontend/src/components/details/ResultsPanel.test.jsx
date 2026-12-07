@@ -1,7 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, beforeAll } from 'vitest';
+import { render, cleanup, waitFor } from '@testing-library/react';
 import { UnitProvider } from '../../context/UnitContext';
 import ResultsPanel from './ResultsPanel';
+
+// The detail views are lazy-loaded; load their modules (recharts included) once, outside the per-test time budget.
+beforeAll(async () => {
+  await Promise.all([import('./PumpDetails'), import('./ValveDetails'), import('./FilterDetails'), import('./OrificeDetails'), import('./JunctionDetails')]);
+}, 30000);
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 
@@ -9,7 +14,13 @@ const port = (flow_rate, pressure, temperature = 300) => ({ flow_rate, pressure,
 const node = (id, type, data) => ({ id, type, data: { label: id.toUpperCase(), ...data } });
 const sectionOf = (root, title) => Array.from(root.querySelectorAll('section')).find((sec) => sec.querySelector('h4')?.textContent === title);
 const rowCells = (root, label) => Array.from(Array.from(root.querySelectorAll('tr')).find((tr) => tr.firstChild.textContent === label).querySelectorAll('td')).map((td) => td.textContent);
-const renderPanel = (props) => render(<UnitProvider><ResultsPanel allNodes={[]} allEdges={[]} {...props} /></UnitProvider>);
+const renderNow = (props) => render(<UnitProvider><ResultsPanel allNodes={[]} allEdges={[]} {...props} /></UnitProvider>);
+// Detail views are lazy-loaded behind a null Suspense fallback, so wait until the view has rendered.
+const renderPanel = async (props) => {
+  const result = renderNow(props);
+  await waitFor(() => expect(result.container.textContent).not.toBe(''));
+  return result;
+};
 
 describe('ResultsPanel dispatches each node type to its view', () => {
   const ports = [port(0.001, 200000), port(-0.001, 150000)];
@@ -32,8 +43,8 @@ describe('ResultsPanel dispatches each node type to its view', () => {
     ['three-way valve', { selectedNode: node('tcv', 'three_way_tcv', { hot_port_idx: 0, set_temperature_c: 50, telemetry: { outlets: [port(0.003, 190000, 323)], opening_pct: 60 } }), allNodes: [...tcvNodes, node('tcv', 'three_way_tcv', {})], allEdges: tcvEdges },
       ['Mixing Balance', 'Port 1 (Hot)', 'Port 2 (Cold)', 'Flow Split', 'Valve Opening', 'Supply', 'Demand']],
     ['three-way valve without flow', { selectedNode: node('tcv', 'three_way_tcv', {}), allNodes: [node('tcv', 'three_way_tcv', {})] }, ['No active flow through this junction']],
-  ])('%s', (_name, props, expected) => {
-    const { container } = renderPanel(props);
+  ])('%s', async (_name, props, expected) => {
+    const { container } = await renderPanel(props);
     for (const text of expected) expect(container.textContent, text).toContain(text);
   });
 
@@ -42,20 +53,20 @@ describe('ResultsPanel dispatches each node type to its view', () => {
     ['negative flow is Out', port(-0.001, 200000), 'Out'],
     ['negligible flow is No flow', port(1e-12, 200000), 'No flow'],
     ['unconnected port after a run is Not connected', undefined, 'Not connected'],
-  ])('port direction: %s', (_name, p, expected) => {
-    const { container } = renderPanel({ selectedNode: node('j', 'junction', { num_ports: 2, telemetry: { ports: [port(0.002, 200000), ...(p ? [p] : [])] } }) });
+  ])('port direction: %s', async (_name, p, expected) => {
+    const { container } = await renderPanel({ selectedNode: node('j', 'junction', { num_ports: 2, telemetry: { ports: [port(0.002, 200000), ...(p ? [p] : [])] } }) });
     const row = Array.from(container.querySelectorAll('tr')).find((tr) => tr.firstChild.textContent === 'Direction');
     expect(Array.from(row.querySelectorAll('td')).map((td) => td.textContent)).toEqual(['Direction', 'In', expected, 'Not connected']);
   });
 
-  it('port direction before a run stays a dash for every port', () => {
-    const { container } = renderPanel({ selectedNode: node('j', 'junction', { num_ports: 2 }) });
+  it('port direction before a run stays a dash for every port', async () => {
+    const { container } = await renderPanel({ selectedNode: node('j', 'junction', { num_ports: 2 }) });
     const row = Array.from(container.querySelectorAll('tr')).find((tr) => tr.firstChild.textContent === 'Direction');
     expect(Array.from(row.querySelectorAll('td')).map((td) => td.textContent)).toEqual(['Direction', '—', '—', '—']);
   });
 
-  it('three-way valve opening section carries the mechanical trim per port', () => {
-    const { container } = renderPanel({ selectedNode: node('tcv', 'three_way_tcv', { hot_port_idx: 0, telemetry: { outlets: [port(0.003, 190000, 323)], opening_pct: 60 } }), allNodes: [...tcvNodes, node('tcv', 'three_way_tcv', {})], allEdges: tcvEdges });
+  it('three-way valve opening section carries the mechanical trim per port', async () => {
+    const { container } = await renderPanel({ selectedNode: node('tcv', 'three_way_tcv', { hot_port_idx: 0, telemetry: { outlets: [port(0.003, 190000, 323)], opening_pct: 60 } }), allNodes: [...tcvNodes, node('tcv', 'three_way_tcv', {})], allEdges: tcvEdges });
     const section = sectionOf(container, 'Valve Opening');
     expect(Array.from(section.querySelectorAll('th')).map((th) => th.textContent)).toEqual(['', 'Port 1 (Hot)', 'Port 2 (Cold)']);
     expect(rowCells(section, 'Opening')).toEqual(['Opening', '60%', '40%']);
@@ -63,14 +74,14 @@ describe('ResultsPanel dispatches each node type to its view', () => {
 
   describe('heat exchanger', () => {
     const hx = (telemetry) => node('hx', 'heat_exchanger', { telemetry });
-    it('shows heat duty and temperature change next to the generic rows', () => {
-      const { container } = renderPanel({ selectedNode: hx({ inlets: [port(0.001, 200000, 350)], outlets: [port(0.001, 190000, 330)], actual_duty_kw: 83.7 }) });
+    it('shows heat duty and temperature change next to the generic rows', async () => {
+      const { container } = await renderPanel({ selectedNode: hx({ inlets: [port(0.001, 200000, 350)], outlets: [port(0.001, 190000, 330)], actual_duty_kw: 83.7 }) });
       expect(rowCells(container, 'Heat Duty')[1]).toMatch(/^83\.7/);
       expect(rowCells(container, 'Temperature Change (ΔT)')[1]).toMatch(/^-20/);
       expect(rowCells(container, 'Upstream Pressure')).toBeTruthy();
     });
-    it('empty state asks for a run, not for a network calculation', () => {
-      const { container } = renderPanel({ selectedNode: hx(undefined) });
+    it('empty state asks for a run, not for a network calculation', async () => {
+      const { container } = await renderPanel({ selectedNode: hx(undefined) });
       expect(container.textContent).toContain('Run a simulation');
       expect(container.textContent).not.toContain('Calculate Network');
     });
@@ -85,8 +96,8 @@ describe('ResultsPanel dispatches each node type to its view', () => {
       ['volumetric pump off with telemetry', 'volumetric_pump', { active: false, telemetry: solvedPump }, true],
       ['centrifugal pump active', 'centrifugal_pump', { active: true, telemetry: solvedPump }, false],
       ['volumetric pump with no active flag', 'volumetric_pump', { telemetry: solvedPump }, false],
-    ])('%s', (_n, type, data, off) => {
-      const { container } = renderPanel({ selectedNode: node('p', type, data) });
+    ])('%s', async (_n, type, data, off) => {
+      const { container } = await renderPanel({ selectedNode: node('p', type, data) });
       const badge = container.querySelector('.status-badge-danger');
       expect(badge?.textContent ?? null).toBe(off ? 'OFF' : null);
       expect(container.textContent.includes('Pump is off, so there is no curve to show.')).toBe(off);
@@ -102,8 +113,8 @@ describe('ResultsPanel dispatches each node type to its view', () => {
     it.each([
       ['within the limit', { ...bp }, 'WITHIN LIMIT'],
       ['over the limit', { ...bp, bp_exceeded: true, bp_pct_of_set: 12 }, 'EXCEEDS 10 % LIMIT'],
-    ])('backpressure badge: %s', (_n, backpressure, badge) => {
-      const { container } = renderPanel(psv({ set_pressure_barg: 5 }, psvTel(backpressure)));
+    ])('backpressure badge: %s', async (_n, backpressure, badge) => {
+      const { container } = await renderPanel(psv({ set_pressure_barg: 5 }, psvTel(backpressure)));
       expect(sectionOf(container, 'Backpressure').querySelector('.status-badge').textContent).toBe(badge);
       const limit = Array.from(sectionOf(container, 'Backpressure').querySelectorAll('tr')).find((tr) => tr.firstChild.textContent.startsWith('Limit'));
       expect(limit.querySelectorAll('td').length).toBe(3);   // label, pressure, % of set
@@ -113,25 +124,25 @@ describe('ResultsPanel dispatches each node type to its view', () => {
       ['pop action with a blowdown outside the ISO range shows the issue', 'pop_action', { valid: false, issues: ['X'] }, true],
       ['pop action with a valid blowdown shows nothing', 'pop_action', { valid: true, issues: [] }, false],
       ['modulating valve ignores blowdown', 'modulating', { valid: false, issues: ['X'] }, false],
-    ])('blowdown check: %s', (_n, action_mode, blowdown_check, shown) => {
-      const { container } = renderPanel(psv({ set_pressure_barg: 5, action_mode }, { ...psvTel(bp), blowdown_check }));
+    ])('blowdown check: %s', async (_n, action_mode, blowdown_check, shown) => {
+      const { container } = await renderPanel(psv({ set_pressure_barg: 5, action_mode }, { ...psvTel(bp), blowdown_check }));
       expect(container.textContent.includes('X')).toBe(shown);
     });
 
-    it('a blowdown above 100 % is shown as 100 % when the result carries no reseat pressure', () => {
-      const { container } = renderPanel(psv({ set_pressure_barg: 5, action_mode: 'pop_action', blowdown_pct: 150 }, psvTel(bp)));
+    it('a blowdown above 100 % is shown as 100 % when the result carries no reseat pressure', async () => {
+      const { container } = await renderPanel(psv({ set_pressure_barg: 5, action_mode: 'pop_action', blowdown_pct: 150 }, psvTel(bp)));
       expect(container.textContent).toContain('(100 % blowdown)');
     });
 
-    it('without a set pressure the Limit row is absent and the badge still shows', () => {
-      const { container } = renderPanel(psv({}, psvTel(bp)));
+    it('without a set pressure the Limit row is absent and the badge still shows', async () => {
+      const { container } = await renderPanel(psv({}, psvTel(bp)));
       const section = sectionOf(container, 'Backpressure');
       expect(section.querySelector('.status-badge').textContent).toBe('WITHIN LIMIT');
       expect(Array.from(section.querySelectorAll('tr')).some((tr) => tr.firstChild.textContent.startsWith('Limit'))).toBe(false);
     });
 
-    it('capacity used row, its meter and the rated caption sit together', () => {
-      const { container } = renderPanel(psv({ set_pressure_barg: 5 }, psvTel(bp)));
+    it('capacity used row, its meter and the rated caption sit together', async () => {
+      const { container } = await renderPanel(psv({ set_pressure_barg: 5 }, psvTel(bp)));
       const body = sectionOf(container, 'Relief Result').querySelector('.result-section-body');
       const rows = body.querySelectorAll('tr');
       expect(rows[rows.length - 1].firstChild.textContent).toBe('Capacity used (of rated)');
@@ -142,7 +153,7 @@ describe('ResultsPanel dispatches each node type to its view', () => {
   });
 
   it('renders nothing when nothing is selected', () => {
-    const { container } = renderPanel({});
+    const { container } = renderNow({});
     expect(container.textContent).toBe('');
   });
 });

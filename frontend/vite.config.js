@@ -18,7 +18,7 @@ const wlfPlugin = () => ({
 export default defineConfig({
   plugins: [react(), wlfPlugin(), thirdPartyLicenses()],
   build: {
-    chunkSizeWarningLimit: 600,   // app chunk is about 565 kB after the split (was 1.27 MB in one file)
+    chunkSizeWarningLimit: 600,   // keep: split the app chunk (lazy views, vendor chunks) instead of raising it
     rollupOptions: {
       output: {
         // Libraries change rarely, so they cache separately from the app code
@@ -30,6 +30,8 @@ export default defineConfig({
           if (/node_modules[\\/](recharts|victory-vendor|decimal\.js-light|es-toolkit|eventemitter3|immer|redux|@reduxjs|reselect|react-redux)[\\/]/.test(id)) return 'vendor-charts';
           if (/node_modules[\\/](@xyflow|zustand|classcat)[\\/]/.test(id)) return 'vendor-flow';
           if (/node_modules[\\/](react|react-dom|scheduler|use-sync-external-store)[\\/]/.test(id)) return 'vendor-react';
+          if (/node_modules[\\/]@phosphor-icons[\\/]/.test(id)) return 'vendor-icons';
+          if (/node_modules[\\/]axios[\\/]/.test(id)) return 'vendor-axios';
           return undefined;
         },
       },

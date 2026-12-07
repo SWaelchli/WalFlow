@@ -1,13 +1,15 @@
-import React from 'react';
-import PumpDetails from './PumpDetails';
-import ValveDetails from './ValveDetails';
-import FilterDetails from './FilterDetails';
-import OrificeDetails from './OrificeDetails';
-import JunctionDetails from './JunctionDetails';
+import React, { Suspense, lazy } from 'react';
 import JunctionPortsDetails from './JunctionPortsDetails';
 import GenericDetails from './GenericDetails';
 import PressureSafetyValveDetails from './PressureSafetyValveDetails';
 import RuptureDiscDetails from './RuptureDiscDetails';
+
+// Detail views that draw charts pull in recharts, so they load on first use.
+const PumpDetails = lazy(() => import('./PumpDetails'));
+const ValveDetails = lazy(() => import('./ValveDetails'));
+const FilterDetails = lazy(() => import('./FilterDetails'));
+const OrificeDetails = lazy(() => import('./OrificeDetails'));
+const JunctionDetails = lazy(() => import('./JunctionDetails'));
 
 export default function ResultsPanel({ selectedNode, selectedEdge, allNodes, allEdges, unmitigatedTelemetry }) {
   if (!selectedNode && !selectedEdge) return null;
@@ -54,5 +56,5 @@ export default function ResultsPanel({ selectedNode, selectedEdge, allNodes, all
     }
   };
 
-  return <div className="result-list">{renderContent()}</div>;
+  return <div className="result-list"><Suspense fallback={null}>{renderContent()}</Suspense></div>;
 }
