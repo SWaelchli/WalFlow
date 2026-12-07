@@ -3,8 +3,11 @@ import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import DataList from './DataList';
 import { UnitProvider } from '../../context/UnitContext';
 import { UNIT_SYSTEMS, FT_TO_M } from '../../utils/converters';
+import { notify } from '../../utils/dialogs';
+import { blobBytes, zipText } from '../../test/zipRead';
 
 // The schedule catalogue request has no server in jsdom; the bundled datasets are used instead
+vi.mock('../../utils/dialogs', async (importOriginal) => ({ ...(await importOriginal()), notify: vi.fn() }));
 vi.mock('axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }));
 
 afterEach(() => { cleanup(); localStorage.clear(); });
@@ -94,7 +97,7 @@ describe('mass flow column and node names in the lists', () => {
   });
 });
 
-describe('CSV export', () => {
+describe('results export', () => {
   const rho = 990;
   const qIn = 0.001;
   const qOut = -(qIn * 980) / rho;
@@ -108,33 +111,39 @@ describe('CSV export', () => {
     { id: 'feed', source: 'j', target: 't', targetHandle: 'port-0', data: pipeData({ telemetry: { inlets: [{ density: 1000 }], outlets: [{ density: 980 }] } }) },
     { id: 'drain', source: 't', sourceHandle: 'port-1', target: 's', data: pipeData({ label: 'Pipe 2', telemetry: { inlets: [{ density: rho }], outlets: [{ density: rho }] } }) },
   ];
+  // The solved case holds the results; here they are taken from the telemetry the fixtures carry
+  const solvedCase = (ns, es) => ({
+    id: 'case_base', name: 'Case 1', is_base: true, overrides: { nodes: {} }, kpis: {}, result_hash: 'h',
+    telemetry: { nodes: Object.fromEntries(ns.map((n) => [n.id, n.data.telemetry])), edges: Object.fromEntries(es.map((e) => [e.id, e.data.telemetry])) },
+  });
 
-  const exportedRows = async (tab, exportNodes = csvNodes, exportEdges = csvEdges) => {
-    let blob;
-    const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { blob = b; return 'blob:x'; });
+  const splitCsv = (text) => text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.split(','));
+  // Mounts the panel and runs an export command; the downloaded zip bytes, or null when nothing was downloaded
+  const runExport = async ({ nodes: ns = csvNodes, edges: es = csvEdges, cases = [solvedCase(ns, es)], action = 'exportCsvZip' } = {}) => {
+    let blob = null;
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { blob = b; return 'blob:x'; });
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const commandsRef = { current: null };
     render(
       <UnitProvider initialUnitSystem={UNIT_SYSTEMS.METRIC}>
-        <DataList nodes={exportNodes} edges={exportEdges} rawNodes={exportNodes} rawEdges={exportEdges} commandsRef={commandsRef} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
+        <DataList nodes={ns} edges={es} rawNodes={ns} rawEdges={es} cases={cases} activeCaseId="case_base" caseInputHashes={{ case_base: 'h' }}
+          commandsRef={commandsRef} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
       </UnitProvider>
     );
-    fireEvent.click(screen.getByRole('button', { name: tab }));
-    act(() => { commandsRef.current.exportCsv(); });
-    const text = await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsText(blob); });
-    create.mockRestore();
-    return text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.split(','));
+    await act(async () => { await commandsRef.current[action](); });
+    return blob ? blobBytes(blob) : null;
   };
+  const exportedRows = async (file, opts) => splitCsv(zipText(await runExport(opts), file));
 
   afterEach(() => vi.restoreAllMocks());
 
-  it('pipe export has the size, schedule and class columns, with a row per cell', async () => {
-    const [header, row] = await exportedRows('Pipes');
-    expect(header.slice(0, 2)).toEqual(['Type', 'Name']);
-    expect(header.slice(2, 4)).toEqual(['From', 'To']);
+  it('pipes.csv has the case first, the size, schedule and class columns, and a row per cell', async () => {
+    const [header, row] = await exportedRows('pipes.csv');
+    expect(header.slice(0, 5)).toEqual(['Case', 'Type', 'Name', 'From', 'To']);
     expect(row).toHaveLength(header.length);
     const cell = (name) => row[header.indexOf(name)];
+    expect(cell('Case')).toBe('Case 1');
     expect(header).toContain('Shut in');
     expect([cell('NPS / Size'), cell('Schedule'), cell('Pipe Class'), cell('Length [m]')]).toEqual(['"2"""', 'STD', 'Custom / Manual', '25']);
     expect(cell('Shut in')).toBe('');
@@ -151,24 +160,75 @@ describe('CSV export', () => {
       unit('both', 'TCV-both', 400, { inlets: [on], outlets: [on, {}] }),
     ];
     const shutEdges = [{ id: 'p', source: 'full', target: 'none', data: pipeData({ telemetry: { inlets: [on], outlets: [{}] } }) }];
-    const shutIn = async (tab, nodesIn, edgesIn) => {
-      const [header, ...rows] = await exportedRows(tab, nodesIn, edgesIn);
-      return Object.fromEntries(rows.filter((r) => r.length >= header.length).map((r) => [r[1], r.slice(header.indexOf('Shut in'), header.indexOf('Shut in') + r.length - header.length + 1).join(',').replace(/^"|"$/g, '')]));
+    const shutIn = async (file, nodesIn, edgesIn) => {
+      const [header, ...rows] = await exportedRows(file, { nodes: nodesIn, edges: edgesIn });
+      // The last column holds a comma for a two-sided value, so join what is left of the row
+      return Object.fromEntries(rows.map((r) => [r[2], r.slice(header.indexOf('Shut in')).join(',').replace(/^"|"$/g, '')]));
     };
-    expect(await shutIn('Equipment', shutNodes, [])).toMatchObject({ 'HX-full': 'yes', 'HX-in': 'inlet', 'HX-out': 'outlet', 'HX-none': '', 'TCV-both': 'inlet, outlet' });
+    expect(await shutIn('equipment.csv', shutNodes, [])).toMatchObject({ 'HX-full': 'yes', 'HX-in': 'inlet', 'HX-out': 'outlet', 'HX-none': '', 'TCV-both': 'inlet, outlet' });
     cleanup();
-    expect(await shutIn('Pipes', shutNodes, shutEdges)).toEqual({ 'Pipe 1': 'yes' });
+    expect(await shutIn('pipes.csv', shutNodes, shutEdges)).toEqual({ 'Pipe 1': 'yes' });
   });
 
-  it('equipment export has a Mass Flow column with a unit in the header; a tank has a bare number there and an empty Flow cell', async () => {
-    const [header, ...rows] = await exportedRows('Equipment');
-    expect(header.slice(0, 4)).toEqual(['Type', 'Name', 'Flow [L/min]', 'Mass Flow [kg/s]']);
-    const cells = (name) => rows.find((r) => r[1] === name);
-    expect(Number(cells('J-1')[2])).toBeCloseTo(180, 6);
-    expect(cells('J-1')[3]).toBe('');
+  it('equipment.csv has a Mass Flow column with a unit in the header; a tank has a bare number there and an empty Flow cell', async () => {
+    const [header, ...rows] = await exportedRows('equipment.csv');
+    expect(header.slice(0, 5)).toEqual(['Case', 'Type', 'Name', 'Flow [L/min]', 'Mass Flow [kg/s]']);
+    const cells = (name) => rows.find((r) => r[2] === name);
+    expect(Number(cells('J-1')[3])).toBeCloseTo(180, 6);
+    expect(cells('J-1')[4]).toBe('');
     // A balanced tank reads 0 net mass flow, as a number without unit text
-    expect(cells('T-1')[2]).toBe('');
-    expect(cells('T-1')[3]).toBe('0.000');
+    expect(cells('T-1')[3]).toBe('');
+    expect(cells('T-1')[4]).toBe('0.000');
+  });
+
+  it('the Excel export is a workbook with the five sheets', async () => {
+    const bytes = await runExport({ action: 'exportXlsx' });
+    expect(zipText(bytes, 'xl/workbook.xml').match(/<sheet name="([^"]+)"/g).map((s) => s.slice(13, -1))).toEqual(['Pipes', 'Equipment', 'Cases', 'Relief', 'Measurements']);
+  });
+
+  describe('cases without results or out of date', () => {
+    const results = (...list) => ({ ok: true, json: () => Promise.resolve({ results: list }) });
+    const batchOf = (id, name, status) => ({ case_id: id, case_name: name, status, telemetry: status === 'error' ? undefined : { nodes: {}, edges: { feed: { inlets: [{ pressure: 3e5 }], outlets: [{ pressure: 2e5, flow_rate: 0.001 }] } } } });
+    const unsolved = { id: 'case_2', name: 'Case 2', overrides: { nodes: {} } };
+    const twoCases = [solvedCase(csvNodes, csvEdges), unsolved];
+    const pStartOf = (rows, header, caseName) => rows.find((r) => r[0] === caseName && r[2] === 'Pipe 1')[header.indexOf('P Start [bar(a)]')];
+    afterEach(() => { vi.unstubAllGlobals(); notify.mockClear(); });
+
+    it('are solved by one batch before the export, and the export holds the new results', async () => {
+      const fetchMock = vi.fn(() => Promise.resolve(results(batchOf('case_base', 'Case 1', 'ok'), batchOf('case_2', 'Case 2', 'ok'))));
+      vi.stubGlobal('fetch', fetchMock);
+      const [header, ...rows] = await exportedRows('pipes.csv', { cases: twoCases });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/simulation/batch');
+      expect(rows.map((r) => r[0])).toEqual(['Case 1', 'Case 1', 'Case 2', 'Case 2']);
+      expect(pStartOf(rows, header, 'Case 2')).toBe('3.00');
+      expect(notify).not.toHaveBeenCalled();
+    });
+
+    it('a case that is up to date alone does not start a batch', async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      await exportedRows('pipes.csv');
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('a case the batch failed on is named in a toast and exported blank', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(results(batchOf('case_base', 'Case 1', 'ok'), batchOf('case_2', 'Case 2', 'error')))));
+      const [header, ...rows] = await exportedRows('pipes.csv', { cases: twoCases });
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls[0][0]).toMatch(/Case 2/);
+      expect(notify.mock.calls[0][0]).not.toMatch(/Case 1/);
+      expect(pStartOf(rows, header, 'Case 1')).toBe('3.00');
+      expect(pStartOf(rows, header, 'Case 2')).toBe('');
+    });
+
+    it('exports nothing and says so when the whole batch fails', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: false, status: 500 })));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await runExport({ cases: twoCases })).toBeNull();
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify.mock.calls[0][1]).toBe('error');
+    });
   });
 });
 

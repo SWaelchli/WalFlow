@@ -76,8 +76,8 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 - [ ] **📏 Valve Opening Instrument**: Add instrument functionality to measure valve opening (control valves, regulators, 3-way TCV), so the opening of each valve can be compared per operating case in the Measurements tab, with alarm limits like the other instruments.
 
 - [ ] **📤 Rework of CSV Reports**
-  * **Concept:** Today File › Export table as CSV exports only the Pipes or Equipment table of the results panel, whichever tab is open. Rework it into an export dialog with scope settings (which list, active case or all cases, selected items or the whole drawing, units as displayed or SI) and more result lists to export (cases matrix, relief summary, measurements, per-equipment results).
-  * **Implementation notes:** one command in the File menu opening a dialog (per the `walflow-ui-layout` skill); the CSV builders move out of `DataList.jsx` into a shared export module; Vitest cases per list and scope.
+  * **Concept:** Today File › Export results as CSV (.zip) or as Excel (.xlsx) writes all five results tables (Pipes, Equipment, Cases, Relief, Measurements) for every case, in display units. Still open: an export dialog with scope settings (which lists, active case or all cases, selected items or the whole drawing, units as displayed or SI) and per-equipment results.
+  * **Implementation notes:** one command in the File menu opening a dialog (per the `walflow-ui-layout` skill); the table builders are already shared in `utils/resultsExport.js`; Vitest cases per scope.
   * **Engineering Value:** Results go into reports and spreadsheets without copying tables by hand.
 
 ---

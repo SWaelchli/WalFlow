@@ -25,9 +25,3 @@ export function sanitizeFileSegment(name) {
     .replace(/[\\/:*?"<>|\u0000-\u001f\s]+/g, '-')
     .replace(/^-+|-+$/g, '');
 }
-
-/** `walflow_export_<case>_<tab>.csv`; the case segment is left out when the name sanitises to nothing. */
-export function buildCsvFileName(caseName, tab) {
-  const segment = sanitizeFileSegment(caseName);
-  return segment ? `walflow_export_${segment}_${tab}.csv` : `walflow_export_${tab}.csv`;
-}

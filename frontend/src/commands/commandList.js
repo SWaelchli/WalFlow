@@ -72,6 +72,13 @@ const paneCommand = (id, label, icon, pane) => ({
   run: (ctx, arg) => (arg?.open ? ctx.actions.openPane(pane, arg.tab) : ctx.actions.selectPane(pane)),
 });
 
+// The results export solves unsolved or out-of-date cases first, so it needs only the results panel and no running batch
+const canExportResults = (ctx) => {
+  const results = ctx.getResults();
+  if (!results) return 'The results panel is not available';
+  return results.isBatchLoading ? 'Cases are being solved' : true;
+};
+
 const DRAWING_COMMANDS = defineCommands([
   // File
   { id: 'file.new', label: 'New drawing…', menu: 'File', group: 'document', icon: PlusIcon,
@@ -90,13 +97,10 @@ const DRAWING_COMMANDS = defineCommands([
     isEnabled: () => true, run: (ctx) => ctx.actions.importFile() },
   { id: 'file.export', label: 'Export .wlf file', menu: 'File', group: 'files', icon: ExportIcon,
     isEnabled: () => true, run: (ctx) => ctx.actions.exportFile() },
-  { id: 'file.export-csv', label: 'Export table as CSV', menu: 'File', group: 'files', icon: DownloadIcon,
-    isEnabled: (ctx) => {
-      const results = ctx.getResults();
-      if (!results) return 'The results panel is not available';
-      return results.canExportCsv ? true : 'Open the Pipes or Equipment tab in the results panel';
-    },
-    run: (ctx) => ctx.getResults()?.exportCsv() },
+  { id: 'file.export-results-csv', label: 'Export results as CSV (.zip)', menu: 'File', group: 'files', icon: DownloadIcon,
+    isEnabled: canExportResults, run: (ctx) => ctx.getResults()?.exportCsvZip() },
+  { id: 'file.export-results-xlsx', label: 'Export results as Excel (.xlsx)', menu: 'File', group: 'files', icon: DownloadIcon,
+    isEnabled: canExportResults, run: (ctx) => ctx.getResults()?.exportXlsx() },
 
   // Edit
   { id: 'edit.undo', label: 'Undo', menu: 'Edit', group: 'history',

@@ -1,10 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { confirmDialog, notify } from '../../utils/dialogs';
-import { componentLabel } from '../../constants/componentLabels';
-import { NEUTRAL_TYPES } from '../../utils/networkValidation';
-import { BOUNDARY_PORT_TYPES } from '../../utils/boundaryLayout';
-import { neutralPorts, firstPiped, netPortFlow, junctionThroughflow, netMassFlow, ownerNodeId } from '../../utils/nodeReadouts';
-import { isPortStagnant, isNodeStagnant, isPipeStagnant, shutInCsvValue, SHUT_IN_LABEL, SHUT_IN_TITLE } from '../../utils/stagnant';
+import { SHUT_IN_LABEL, SHUT_IN_TITLE } from '../../utils/stagnant';
 import StatusBadge from '../common/StatusBadge';
 import { npsLabel, pipeSummaryText } from '../../utils/pipeSizeLabel';
 import { TrashIcon, SpinnerIcon, ArrowUpIcon, ArrowDownIcon, SortIcon, WarningIcon, CheckIcon, DragHandleIcon, CrossIcon } from '../symbols/IconLibrary';
@@ -18,10 +14,10 @@ import { BAR_TO_PA, FT_TO_M, mToFt, absPaToDisplayPressure, formatAbsPressureFro
 import { resolvePipeSelection, findPipeClass, manualSelectionPatch, classSelectionPatch, classSizePatch, schedulePatch, matchScheduleByInnerDiameter, nearestDnByInnerDiameter, unavailablePipeClassLabel } from '../../utils/pipeDefaults';
 import DraftNumberInput from '../common/DraftNumberInput';
 import MeasurementsTable from './MeasurementsTable';
-import { buildCsv, buildCsvFileName } from '../../utils/csvExport';
 import usePanelHeight from '../../hooks/usePanelHeight';
 import { toSolverGraph } from '../../utils/diagramFile';
 import { computeCaseInputHashes, isCaseResultStale } from '../../utils/resultHash';
+import { buildResultRows, casesMatrixRows, CAVITATION_TEXT, reliefBadge, reliefTypeLabel, reliefRatingLabel, reliefSummaryCells, casesWithFreshResults, failedCaseNames } from '../../utils/resultRows';
 
 
 import { clickableProps, clickableRowProps } from '../../utils/a11yProps';
@@ -107,62 +103,6 @@ function SortHeader({ label, sortKey, sortConfig, requestSort, align = 'left' })
     </th>
   );
 }
-
-const formatDelta = (val, baseVal, unit = '') => {
-  if (val === undefined || baseVal === undefined || val === null || baseVal === null) return null;
-  const delta = val - baseVal;
-  if (Math.abs(delta) < 1e-4) return null;
-  const pct = baseVal !== 0 ? (delta / baseVal) * 100 : 0;
-  const sign = delta > 0 ? '+' : '';
-  return `${sign}${delta.toFixed(2)} ${unit} (${sign}${pct.toFixed(1)}%)`;
-};
-
-const calculateMaxPressureBar = (telemetry) => {
-  if (!telemetry) return undefined;
-  if (telemetry.kpis?.max_pressure_bar !== undefined) return telemetry.kpis.max_pressure_bar;
-  let maxPa = 0;
-  if (telemetry.nodes) {
-    Object.values(telemetry.nodes).forEach(node => {
-      (node.inlets || []).forEach(port => {
-        if (typeof port.pressure === 'number' && port.pressure > maxPa) maxPa = port.pressure;
-      });
-      (node.outlets || []).forEach(port => {
-        if (typeof port.pressure === 'number' && port.pressure > maxPa) maxPa = port.pressure;
-      });
-      (node.ports || []).forEach(port => {
-        if (typeof port?.pressure === 'number' && port.pressure > maxPa) maxPa = port.pressure;
-      });
-    });
-  }
-  if (telemetry.edges) {
-    Object.values(telemetry.edges).forEach(edge => {
-      (edge.inlets || []).forEach(port => {
-        if (typeof port.pressure === 'number' && port.pressure > maxPa) maxPa = port.pressure;
-      });
-      (edge.outlets || []).forEach(port => {
-        if (typeof port.pressure === 'number' && port.pressure > maxPa) maxPa = port.pressure;
-      });
-    });
-  }
-  return maxPa > 0 ? maxPa / 100000.0 : undefined;
-};
-
-// Relief device result badge (status as text, colour is secondary)
-const RELIEF_BADGES = {
-  open: { color: 'var(--color-warning-text)', bg: 'var(--color-warning-bg)', border: 'var(--color-warning-border)' },
-  overcapacity: { color: 'var(--color-danger-text)', bg: 'var(--color-danger-tint)', border: 'var(--color-danger-border)' },
-  closed: { color: 'var(--color-text-secondary)', bg: 'var(--color-surface-muted)', border: 'var(--color-border)' },
-};
-
-const reliefBadge = (result) => {
-  if (result.forced_state === 'forced_closed') return { label: 'Forced closed', ...RELIEF_BADGES.closed };
-  if (result.status === 'overcapacity') return { label: 'Overcapacity', ...RELIEF_BADGES.overcapacity };
-  if (result.status === 'burst') return { label: 'Burst', ...RELIEF_BADGES.open };
-  if (result.status === 'cycling') return { label: 'Cycling', ...RELIEF_BADGES.open, title: 'Pop valve oversized for this load: the inlet cycles between reseat and set pressure. The flow is the average relief load.' };
-  if (result.status === 'modulating') return { label: result.lift_pct != null ? `Modulating ${Math.round(result.lift_pct)} %` : 'Modulating', ...RELIEF_BADGES.open };
-  if (result.status === 'open' || result.status === 'cracked') return { label: result.forced_state === 'forced_open' ? 'Forced open' : 'Open', ...RELIEF_BADGES.open };
-  return { label: 'Closed', ...RELIEF_BADGES.closed };
-};
 
 function ReliefDeviceResult({ result, hasResults, formatPressure, unit, formatPressureGauge, formatFlow, flowUnit }) {
   const muted = { fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' };
@@ -493,11 +433,12 @@ export default function DataList({
   projectRulesLoaded = true,
   allowCustomPipes = true,
   commandsRef,
+  exportName = '',
   onSelectCase,
   isBoxSelecting = false,
   onSolveAll
 }) {
-  const { labels, isImperial, unitSystem, pressureBasis, lminToDisplay, formatPressure, formatDiffPressure, formatPressureGauge, formatFlow, formatFlowM3s, formatMassFlow, formatPower, formatTemperatureK, formatVelocity } = useUnits();
+  const { labels, isImperial, unitSystem, pressureBasis, lminToDisplay, formatPressure, formatDiffPressure, formatPressureGauge, formatFlow, formatFlowM3s, formatMassFlow, formatPower, formatTemperatureK, formatVelocity, atmosphericPa, flowUnit } = useUnits();
 
   const classList = useMemo(() => availablePipeClasses || NO_CLASSES, [availablePipeClasses]);
 
@@ -505,6 +446,8 @@ export default function DataList({
   const caseAtmPa = (c) => c?.overrides?.global_settings?.atmospheric_pressure ?? globalSettings?.atmospheric_pressure;
   const caseFormatPressure = (c) => (valBar, decimals = 2) => formatAbsPressureFromBar(valBar, unitSystem, pressureBasis, caseAtmPa(c), decimals);
   const caseDisplayPressure = (c, valBar) => absPaToDisplayPressure(valBar === undefined || valBar === null ? null : valBar * BAR_TO_PA, { unitSystem, basis: pressureBasis, atmPa: caseAtmPa(c) });
+  // Formatters of the Cases matrix rows (shared with the export)
+  const matrixFmt = { labels, isImperial, formatFlow, formatPower, lminToDisplay, formatPressureFor: caseFormatPressure, displayPressureFor: caseDisplayPressure };
 
 
 
@@ -561,9 +504,11 @@ export default function DataList({
       if (onBatchResults) {
         onBatchResults(resList, inputHashes);
       }
+      return resList;
     } catch (err) {
       console.error("Batch simulation failed:", err);
       setBatchError(err.message || 'Failed to run batch simulation');
+      return null;
     } finally {
       setIsBatchLoading(false);
     }
@@ -765,70 +710,8 @@ export default function DataList({
   const processedItems = useMemo(() => {
     const filterType = activeTab === 'pipes' ? 'edge' : 'node';
     
-    // Filter manualOrder to exclude any items that are SIGNAL edges
-    const nodeById = new Map(nodes.map(n => [n.id, n]));
-    let items = manualOrder.map((ref, index) => {
-      if (ref.type === 'node') {
-        const node = nodeById.get(ref.id);
-        if (!node || node.type === 'text_bubble' || node.type === 'note') return null;
-        // Missing results stay null and show as "—", never as 0 bar / 20 °C
-        const telemetry = node.data?.telemetry;
-        // Two-port components list their upstream port first
-        const neutral = NEUTRAL_TYPES.has(node.type) ? neutralPorts(telemetry) : null;
-        // Tank and boundaries report per port: the first piped port stands for the node, flow is the net exchange
-        const isBoundary = BOUNDARY_PORT_TYPES.has(node.type);
-        const bPort = isBoundary ? firstPiped(telemetry) : null;
-        const bNet = isBoundary ? netPortFlow(telemetry) : null;
-        // A tank shows its net exchange as mass flow (volumes at different temperatures do not balance); a junction its throughflow
-        const massFlow = node.type === 'tank' ? netMassFlow(node.id, telemetry, edges) : null;
-        const startPort = isBoundary ? bPort : neutral ? neutral.up : telemetry?.inlets?.[0];
-        const endPort = isBoundary ? bPort : neutral ? neutral.down : telemetry?.outlets?.[0];
-        const tempPort = isBoundary ? bPort : neutral ? neutral.down : (telemetry?.outlets?.[0]?.temperature != null ? telemetry.outlets[0] : telemetry?.inlets?.[0]);
-        const pStart = startPort?.pressure ?? null;
-        const pEnd = endPort?.pressure ?? null;
-        return {
-          ...ref, originalIndex: index, item: node, label: node.data.label || node.id,
-          displayType: componentLabel(node.type),
-          massFlow,
-          flow: node.type === 'tank' ? null : isBoundary ? (bNet != null ? Math.abs(bNet) : null) : neutral ? neutral.flow : node.type === 'junction' ? junctionThroughflow(telemetry) : (telemetry?.outlets?.[0]?.flow_rate ?? null),
-          dp: pStart != null && pEnd != null ? Math.abs(pStart - pEnd) / 100000 : null,
-          pStart: pStart != null ? pStart / 100000 : null,
-          pEnd: pEnd != null ? pEnd / 100000 : null,
-          temp: isBoundary ? (bPort?.temperature ?? null) : neutral ? (neutral.down.temperature ?? null) : (telemetry?.outlets?.[0]?.temperature ?? telemetry?.inlets?.[0]?.temperature ?? null),
-          // Shut in: the whole node, or only the cells read from a flagged port
-          shutIn: isNodeStagnant(telemetry),
-          stagStart: isPortStagnant(startPort),
-          stagEnd: isPortStagnant(endPort),
-          stagTemp: isPortStagnant(tempPort),
-          length: 0,
-          velocity: null
-        };
-      } else {
-        const edge = edges.find(e => e.id === ref.id);
-        if (!edge) return null;
-        
-        // EXCLUDE SIGNALS
-        if (edge.data?.type === 'SIGNAL') return null;
-
-        const telemetry = edge.data?.telemetry;
-        const pStart = telemetry?.inlets?.[0]?.pressure ?? null;
-        const pEnd = telemetry?.outlets?.[0]?.pressure ?? null;
-        const flow = telemetry?.outlets?.[0]?.flow_rate ?? null;
-        const nameOfNode = (id) => { const n = nodeById.get(ownerNodeId(id)); return n ? (n.data?.label || n.id) : ownerNodeId(id); };
-        const diaValue = edge.data.diameter_m || 0.1;
-        const area = Math.PI * Math.pow(diaValue, 2) / 4;
-        return {
-          ...ref, originalIndex: index, item: edge, label: edge.data.label || edge.id, displayType: 'Pipe', from: nameOfNode(edge.source), to: nameOfNode(edge.target), massFlow: null,
-          flow: flow, dp: pStart != null && pEnd != null ? Math.abs(pStart - pEnd) / 100000 : null,
-          pStart: pStart != null ? pStart / 100000 : null, pEnd: pEnd != null ? pEnd / 100000 : null,
-          temp: telemetry?.outlets?.[0]?.temperature ?? telemetry?.inlets?.[0]?.temperature ?? null,
-          velocity: flow != null && area > 0 ? flow / area : null,
-          shutIn: isPipeStagnant(telemetry),
-          stagStart: false, stagEnd: false, stagTemp: false,
-          length: edge.data.length_m || 0
-        };
-      }
-    }).filter(i => i !== null && i.type === filterType);
+    // Signal lines and notes are not listed
+    let items = buildResultRows({ manualOrder, nodes, edges, kind: filterType });
 
     if (filterText) {
       const lower = filterText.toLowerCase();
@@ -931,44 +814,66 @@ export default function DataList({
     setSortConfig({ key: null, direction: 'asc' });
   };
 
-  const exportCSV = useCallback(() => {
-    const isPipes = activeTab === 'pipes';
-    const headers = ["Type", "Name", ...(isPipes ? ["From", "To"] : []), `Flow [${labels.flow}]`, ...(isPipes ? [] : [`Mass Flow [${labels.massFlow}]`]), `Velocity [${labels.velocity}]`, `ΔP [${labels.pressureDiff}]`, `P Start [${labels.pressureAbs}]`, `P End [${labels.pressureAbs}]`, `Temp [${labels.temperature}]`];
-    if (isPipes) headers.push("NPS / Size", "Schedule", "Pipe Class", `Length [${labels.length}]`);
-    headers.push("Shut in");
-    const rows = processedItems.map(i => {
-      const lenDisplay = isImperial ? (i.length * 3.280839895).toFixed(2) : i.length;
-      const flowCell = i.massFlow != null ? '' : formatFlowM3s(i.flow);
-      const massFlowCell = i.massFlow != null ? formatMassFlow(i.massFlow) : '';
-      const row = [i.displayType, i.label, ...(isPipes ? [i.from, i.to] : []), flowCell, ...(isPipes ? [] : [massFlowCell]), formatVelocity(i.velocity), formatDiffPressure(i.dp, 3), formatPressure(i.pStart), formatPressure(i.pEnd), formatTemperatureK(i.temp)];
-      if (isPipes) {
-        const sum = pipeSummaryText(i.item.data, scheduleOptions, classList);
-        row.push(sum.size, sum.schedule, sum.pipeClass, lenDisplay);
+  // Exports every operating case: cases without results, or with results older than the diagram, are solved first
+  const exportResults = async (format) => {
+    let exportCases = displayCases;
+    if (displayCases.some(c => !(c.telemetry || c.kpis) || isCaseResultStale(c, caseInputHashes))) {
+      const resList = await fetchBatchSimulations();
+      if (!resList) {
+        notify('The cases could not be solved, so nothing was exported.', 'error');
+        return;
       }
-      // 'yes' for a fully shut-in pipe or component; a component shut in on one side names that side
-      row.push(i.shutIn ? 'yes' : shutInCsvValue(i.item?.data?.telemetry));
-      return row;
-    });
-    const blob = new Blob([buildCsv(headers, rows)], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url); link.setAttribute("download", buildCsvFileName(cases.find(c => c.id === activeCaseId)?.name, activeTab)); link.click();
-    URL.revokeObjectURL(url);
-  }, [processedItems, activeTab, cases, activeCaseId, labels, isImperial, scheduleOptions, classList, formatMassFlow, formatFlowM3s, formatVelocity, formatPressure, formatDiffPressure, formatTemperatureK]);
+      exportCases = casesWithFreshResults(displayCases, resList);
+      const failed = failedCaseNames(displayCases, resList);
+      if (failed.length > 0) notify(`No results for ${failed.join(', ')}; these cases are blank in the export.`, 'warning');
+    }
+    const { exportResults: run } = await import('../../utils/resultsExport');
+    run(format, {
+      cases: exportCases,
+      nodes: rawNodes || nodes,
+      edges: rawEdges || edges,
+      manualOrder,
+      activeCaseId,
+      telemetryMode,
+      telemetryUnmitigated,
+      globalSettings,
+      pressureBasis,
+      atmosphericPa,
+      flowUnit,
+      isImperial,
+      labels,
+      pipeSummary: (data) => pipeSummaryText(data, scheduleOptions, classList),
+      fmt: {
+        formatFlowM3s, formatMassFlow, formatVelocity, formatDiffPressure, formatTemperatureK, formatFlow, formatPower,
+        lminToDisplay, formatPressureGauge,
+        formatPressureFor: caseFormatPressure,
+        displayPressureFor: caseDisplayPressure,
+      },
+    }, exportName);
+  };
 
-  // The command list reaches the results panel's actions through this ref (Solve all cases, Export table as CSV, collapse)
+  // The command list reaches the results panel's actions through this ref (Solve all cases, Export results, collapse)
   useEffect(() => {
     if (!commandsRef) return undefined;
     commandsRef.current = {
       solveAll: () => fetchBatchSimulations(),
       isBatchLoading,
-      exportCsv: exportCSV,
-      canExportCsv: activeTab === 'pipes' || activeTab === 'all',
+      exportCsvZip: () => exportResults('zip'),
+      exportXlsx: () => exportResults('xlsx'),
       collapsed: panel.collapsed,
       toggleCollapsed: () => panel.setCollapsed(!panel.collapsed),
     };
     return () => { commandsRef.current = null; };
   });
+
+  // Summary rows of the Relief matrix (shared with the export)
+  const reliefSummary = activeTab === 'relief' ? displayCases.map((c) => reliefSummaryCells(c, {
+    devices: reliefDevices,
+    formatPressureFor: caseFormatPressure,
+    formatFlow,
+    deviceLabel: reliefDeviceLabel,
+    unmitigatedTelemetry: (c.id || c.case_id) === activeCaseId ? (telemetryUnmitigated || c.telemetry_unmitigated) : c.telemetry_unmitigated,
+  })) : [];
 
   return (
     <section className="shell-results" aria-label="Results" style={{ height: `${panel.height}px` }}>
@@ -1140,92 +1045,36 @@ export default function DataList({
                   </tr>
                 </thead>
                 <tbody>
-                  {/* Max Pressure */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px' }}>
-                    <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>System Max Pressure [{labels.pressureAbs}]</td>
-                    {displayCases.map((c, colIdx) => {
-                      const baseKpis = displayCases.find(b => b.is_base)?.kpis;
-                      const kpis = c.kpis || {};
-                      const val = kpis.max_pressure_bar;
-                      const deltaStr = !c.is_base && baseKpis ? formatDelta(caseDisplayPressure(c, val), caseDisplayPressure(displayCases.find(b => b.is_base), baseKpis.max_pressure_bar), labels.pressureDiff) : null;
-                      return (
-                        <td key={c.case_id || c.id} style={{ padding: '6px 12px', background: (c.case_id || c.id) === activeCaseId ? ACTIVE_CASE_BG : 'inherit', borderLeft: caseDragOverIdx === colIdx ? '3px solid var(--color-primary)' : '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>{val !== undefined ? caseFormatPressure(c)(val) : '—'}</span>
-                          {deltaStr && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text)', marginLeft: '8px' }}>{deltaStr}</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                  {/* Min Pressure */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: 'var(--color-surface-hover)', height: '36px' }}>
-                    <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>System Min Pressure [{labels.pressureAbs}]</td>
-                    {displayCases.map((c, colIdx) => {
-                      const baseKpis = displayCases.find(b => b.is_base)?.kpis;
-                      const kpis = c.kpis || {};
-                      const val = kpis.min_pressure_bar;
-                      const deltaStr = !c.is_base && baseKpis ? formatDelta(caseDisplayPressure(c, val), caseDisplayPressure(displayCases.find(b => b.is_base), baseKpis.min_pressure_bar), labels.pressureDiff) : null;
-                      return (
-                        <td key={c.case_id || c.id} style={{ padding: '6px 12px', background: (c.case_id || c.id) === activeCaseId ? ACTIVE_CASE_BG : 'inherit', borderLeft: caseDragOverIdx === colIdx ? '3px solid var(--color-primary)' : '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>{val !== undefined ? caseFormatPressure(c)(val) : '—'}</span>
-                          {deltaStr && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text)', marginLeft: '8px' }}>{deltaStr}</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                  {/* Sum of Pump Flows */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px' }}>
-                    <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>Sum of Pump Flows [{labels.flow}]</td>
-                    {displayCases.map((c, colIdx) => {
-                      const baseKpis = displayCases.find(b => b.is_base)?.kpis;
-                      const kpis = c.kpis || {};
-                      const val = kpis.total_flow_lmin;
-                      const deltaStr = !c.is_base && baseKpis ? formatDelta(lminToDisplay(val), lminToDisplay(baseKpis.total_flow_lmin), labels.flow) : null;
-                      return (
-                        <td key={c.case_id || c.id} style={{ padding: '6px 12px', background: (c.case_id || c.id) === activeCaseId ? ACTIVE_CASE_BG : 'inherit', borderLeft: caseDragOverIdx === colIdx ? '3px solid var(--color-primary)' : '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>{val !== undefined ? formatFlow(val) : '—'}</span>
-                          {deltaStr && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text)', marginLeft: '8px' }}>{deltaStr}</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                  {/* Total Pump Power */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: 'var(--color-surface-hover)', height: '36px' }}>
-                    <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>Total Pump Power [{labels.power}]</td>
-                    {displayCases.map((c, colIdx) => {
-                      const baseKpis = displayCases.find(b => b.is_base)?.kpis;
-                      const kpis = c.kpis || {};
-                      const val = kpis.total_pump_power_kw;
-                      const deltaStr = !c.is_base && baseKpis ? formatDelta(isImperial ? val * 1.34102209 : val, isImperial ? baseKpis.total_pump_power_kw * 1.34102209 : baseKpis.total_pump_power_kw, labels.power) : null;
-                      return (
-                        <td key={c.case_id || c.id} style={{ padding: '6px 12px', background: (c.case_id || c.id) === activeCaseId ? ACTIVE_CASE_BG : 'inherit', borderLeft: caseDragOverIdx === colIdx ? '3px solid var(--color-primary)' : '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>{val !== undefined ? formatPower(val) : '—'}</span>
-                          {deltaStr && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text)', marginLeft: '8px' }}>{deltaStr}</span>}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                  {/* Cavitation Warning */}
-                  <tr style={{ borderBottom: '1px solid var(--color-border-hover)', height: '36px' }}>
-                    <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>Cavitation Risk Status</td>
-                    {displayCases.map((c, colIdx) => {
-                      const hasCav = c.kpis?.has_cavitation_warning;
-                      return (
-                        <td key={c.case_id || c.id} style={{ padding: '6px 12px', background: (c.case_id || c.id) === activeCaseId ? ACTIVE_CASE_BG : 'inherit', borderLeft: caseDragOverIdx === colIdx ? '3px solid var(--color-primary)' : '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          {!c.kpis ? (
-                            <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>—</span>
-                          ) : hasCav ? (
-                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-danger-text)', background: 'var(--color-danger-tint)', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--color-danger-border)' }}>
-                              <WarningIcon size={11} style={{ marginRight: '3px', verticalAlign: '-1px' }} />Cavitation risk
-                            </span>
-                          ) : (
-                            <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-success-text)', background: 'var(--color-success-tint)', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--color-success-border)' }}>
-                              <CheckIcon size={11} style={{ marginRight: '3px', verticalAlign: '-1px' }} />Normal
-                            </span>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
+                  {casesMatrixRows(displayCases, matrixFmt).map((row, rowIdx) => (
+                    <tr key={row.key} style={{ borderBottom: '1px solid var(--color-border-hover)', background: rowIdx % 2 === 1 ? 'var(--color-surface-hover)' : undefined, height: '36px' }}>
+                      <td style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle', minWidth: '200px', whiteSpace: 'nowrap' }}>{row.label}</td>
+                      {displayCases.map((c, colIdx) => {
+                        const cell = row.cells[colIdx];
+                        return (
+                          <td key={c.case_id || c.id} style={{ padding: '6px 12px', background: (c.case_id || c.id) === activeCaseId ? ACTIVE_CASE_BG : 'inherit', borderLeft: caseDragOverIdx === colIdx ? '3px solid var(--color-primary)' : '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                            {row.kind === 'cavitation' ? (
+                              cell.status === 'none' ? (
+                                <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>{CAVITATION_TEXT.none}</span>
+                              ) : cell.status === 'risk' ? (
+                                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-danger-text)', background: 'var(--color-danger-tint)', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--color-danger-border)' }}>
+                                  <WarningIcon size={11} style={{ marginRight: '3px', verticalAlign: '-1px' }} />{CAVITATION_TEXT.risk}
+                                </span>
+                              ) : (
+                                <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '700', color: 'var(--color-success-text)', background: 'var(--color-success-tint)', padding: '2px 8px', borderRadius: '10px', border: '1px solid var(--color-success-border)' }}>
+                                  <CheckIcon size={11} style={{ marginRight: '3px', verticalAlign: '-1px' }} />{CAVITATION_TEXT.normal}
+                                </span>
+                              )
+                            ) : (
+                              <>
+                                <span style={{ fontWeight: '700', color: 'var(--color-text-primary)' }}>{cell.text}</span>
+                                {cell.delta && <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text)', marginLeft: '8px' }}>{cell.delta}</span>}
+                              </>
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             )}
@@ -1286,12 +1135,8 @@ export default function DataList({
                 </thead>
                 <tbody>
                   {reliefDevices.map((dev, idx) => {
-                    const devTypeLabel = dev.type === 'rupture_disc'
-                      ? 'Rupture Disc'
-                      : (dev.data?.action_mode === 'modulating' ? 'PSV (Modulating)' : 'PSV (Pop Action)');
-                    // Set / burst pressure in gauge; older files without it show "missing"
-                    const ratingBarg = dev.type === 'rupture_disc' ? dev.data?.burst_pressure_barg : dev.data?.set_pressure_barg;
-                    const ratingLabel = ratingBarg ? formatPressureGauge(Number(ratingBarg)) : 'missing';
+                    const devTypeLabel = reliefTypeLabel(dev);
+                    const ratingLabel = reliefRatingLabel(dev, formatPressureGauge);
 
                     return (
                       <tr key={dev.id} style={{ borderBottom: '1px solid var(--color-border-hover)', background: idx % 2 === 0 ? 'var(--color-surface)' : 'var(--color-surface-hover)', height: '36px' }}>
@@ -1362,14 +1207,11 @@ export default function DataList({
                      <td colSpan={3} title="Steady-state maximum pressure with the relief devices in their final state" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-success-text)', verticalAlign: 'middle' }}>
                        Relieved system pressure [{labels.pressureAbs}]
                      </td>
-                     {displayCases.map(c => {
-                       const pRelieved = c.kpis?.relieved_pressure_bara ?? c.kpis?.max_pressure_bar ?? calculateMaxPressureBar(c.telemetry);
-                       return (
-                         <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-success-text)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
-                           {pRelieved !== undefined ? caseFormatPressure(c)(pRelieved) : '—'}
-                         </td>
-                       );
-                     })}
+                     {displayCases.map((c, ci) => (
+                       <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-success-text)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
+                         {reliefSummary[ci].relieved}
+                       </td>
+                     ))}
                    </tr>
 
                    {/* Peak System Pressure */}
@@ -1377,21 +1219,10 @@ export default function DataList({
                      <td colSpan={3} title="Highest steady-state pressure at the moment a relief device reaches its set pressure (pumps and sources ramped up), or the relieved pressure if higher" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-warning-text)', verticalAlign: 'middle' }}>
                        Peak system pressure [{labels.pressureAbs}]
                      </td>
-                     {displayCases.map(c => {
-                       const caseId = c.id || c.case_id;
-                       const peak = c.telemetry?.relief?.peak;
-                       let value = '—';
-                       let note = c.telemetry ? 'Re-run the simulation' : null;
-                       let title;
-                       if (peak && !peak.available) {
-                         note = 'Not available';
-                         title = peak.reason;
-                       } else if (peak) {
-                         value = caseFormatPressure(c)(peak.pressure_bara);
-                         note = peak.source === 'opening' ? null : 'Equals the relieved state';
-                       }
+                     {displayCases.map((c, ci) => {
+                       const { value, note, title } = reliefSummary[ci].peak;
                        return (
-                         <td key={caseId} title={title} style={{ padding: '6px 12px', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                         <td key={c.id || c.case_id} title={title} style={{ padding: '6px 12px', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
                            <div style={{ fontWeight: '700', color: 'var(--color-warning-text)' }}>{value}</div>
                            {note && <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>{note}</div>}
                          </td>
@@ -1404,16 +1235,11 @@ export default function DataList({
                      <td colSpan={3} title="Steady-state maximum pressure with all relief devices held closed" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-danger-text)', verticalAlign: 'middle' }}>
                        Unmitigated peak pressure [{labels.pressureAbs}]
                      </td>
-                     {displayCases.map(c => {
-                       const caseId = c.id || c.case_id;
-                       const unmit = caseId === activeCaseId ? (telemetryUnmitigated || c.telemetry_unmitigated) : c.telemetry_unmitigated;
-                       const pMaxUnmit = c.kpis?.unmitigated_peak_pressure_bara ?? calculateMaxPressureBar(unmit);
-                       return (
-                         <td key={caseId} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-danger-text)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
-                           {pMaxUnmit !== undefined ? caseFormatPressure(c)(pMaxUnmit) : '—'}
-                         </td>
-                       );
-                     })}
+                     {displayCases.map((c, ci) => (
+                       <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-danger-text)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
+                         {reliefSummary[ci].unmitigated}
+                       </td>
+                     ))}
                    </tr>
 
                   {/* First Relief Opening */}
@@ -1421,40 +1247,21 @@ export default function DataList({
                     <td colSpan={3} title="Relief device that reaches its set pressure first, and the driver load (pumps and sources, % of their case value) at which it does" style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle' }}>
                       First relief opening
                     </td>
-                    {displayCases.map(c => {
-                      const devices = c.telemetry?.relief?.devices;
-                      const first = devices ? Object.entries(devices).filter(([, d]) => d.opening_order === 1) : [];
-                      let text = '—';
-                      if (c.telemetry?.relief?.peak?.available === false) {
-                        text = 'Not available';
-                      } else if (devices) {
-                        text = first.length
-                          ? `${first.map(([id]) => reliefDeviceLabel(id)).join(', ')} · ${first[0][1].opening_ramp_pct} % load`
-                          : 'None (no device reaches its set pressure)';
-                      }
-                      return (
-                        <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '600', color: 'var(--color-text-primary)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
-                          {text}
-                        </td>
-                      );
-                    })}
+                    {displayCases.map((c, ci) => (
+                      <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '600', color: 'var(--color-text-primary)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>
+                        {reliefSummary[ci].firstOpening}
+                      </td>
+                    ))}
                   </tr>
 
                   {/* Total Relief Flow */}
                   <tr style={{ borderBottom: '1px solid var(--color-border-hover)', background: 'var(--color-surface-hover)', height: '36px' }}>
                     <td colSpan={3} style={{ padding: '6px 12px', fontWeight: '700', color: 'var(--color-text-primary)', verticalAlign: 'middle' }}>Total Relief Flow [{labels.flow}]</td>
-                    {displayCases.map(c => {
-                      const totalReliefFlow = reliefDevices.reduce((sum, dev) => {
-                        const devTel = c.telemetry?.nodes?.[dev.id];
-                        const qOut = devTel?.outlets?.[0]?.flow_rate || 0;
-                        return sum + Math.abs(qOut);
-                      }, 0) * 60000;
-                      return (
-                        <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '600', color: 'var(--color-text-primary)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
-                          {c.telemetry ? formatFlow(totalReliefFlow) : '—'}
-                        </td>
-                      );
-                    })}
+                    {displayCases.map((c, ci) => (
+                      <td key={c.id || c.case_id} style={{ padding: '6px 12px', fontWeight: '600', color: 'var(--color-text-primary)', borderLeft: '1px solid var(--color-border)', verticalAlign: 'middle' }}>
+                        {reliefSummary[ci].totalFlow}
+                      </td>
+                    ))}
                   </tr>
 
                 </tbody>

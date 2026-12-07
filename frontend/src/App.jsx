@@ -2370,6 +2370,7 @@ function WalFlowContent() {
           onSetCaseOverride={handleSetCaseOverride}
           runSimulation={runChecked}
           commandsRef={resultsCommandsRef}
+          exportName={activeProject?.title || activeDiagram?.title || ''}
           onSelectCase={(caseId) => getCommand('simulation.active-case').children(commandCtx).find((c) => c.id === `simulation.active-case.${caseId}`)?.run()}
           isBoxSelecting={isBoxSelecting}
           onSolveAll={() => runCommand('simulation.solve-all', commandCtx)}

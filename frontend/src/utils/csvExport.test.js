@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { csvEscape, buildCsv, sanitizeFileSegment, buildCsvFileName } from './csvExport';
+import { csvEscape, buildCsv, sanitizeFileSegment } from './csvExport';
 
 // Minimal RFC 4180 reader for the round-trip check
 const parseCsv = (text) => {
@@ -63,23 +63,18 @@ describe('buildCsv', () => {
   });
 });
 
-describe('buildCsvFileName', () => {
+describe('sanitizeFileSegment', () => {
   it.each([
-    ['plain name', 'Case 2', 'pipes', 'walflow_export_Case-2_pipes.csv'],
-    ['reserved characters', 'a/b:c*d?', 'all', 'walflow_export_a-b-c-d_all.csv'],
-    ['quotes, brackets and pipes', 'x"<y>|z', 'cases', 'walflow_export_x-y-z_cases.csv'],
-    ['empty name', '', 'pipes', 'walflow_export_pipes.csv'],
-    ['whitespace only name', '   ', 'pipes', 'walflow_export_pipes.csv'],
-    ['missing name', undefined, 'pipes', 'walflow_export_pipes.csv'],
-  ])('%s', (_, name, tab, expected) => {
-    expect(buildCsvFileName(name, tab)).toBe(expected);
-  });
-
-  it.each([
-    ['control character and spaces', 'a\u0001b  c', 'a-b-c'],
-    ['tab between spaces', 'b \t c', 'b-c'],
+    ['plain name', 'Case 2', 'Case-2'],
+    ['reserved characters', 'a/b:c*d?', 'a-b-c-d'],
+    ['quotes, brackets and pipes', 'x"<y>|z', 'x-y-z'],
+    ['empty name', '', ''],
+    ['whitespace only name', '   ', ''],
+    ['missing name', undefined, ''],
+    ['control character and spaces', 'ab  c', 'a-b-c'],
+    ['tab between spaces', 'b 	 c', 'b-c'],
     ['surrounding slashes', '/Case 2/', 'Case-2'],
-  ])('sanitizeFileSegment: %s', (_, name, expected) => {
+  ])('%s', (_, name, expected) => {
     expect(sanitizeFileSegment(name)).toBe(expected);
   });
 });

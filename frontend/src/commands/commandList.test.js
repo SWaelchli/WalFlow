@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   runCommand, getCommand, listCommandsByMenu, shortcutGroups, getPageDefinition, commandLabel, findCommandForKey,
   COMMANDS, KEY_ONLY_COMMANDS,
@@ -64,13 +64,24 @@ describe('relief scenario commands', () => {
   });
 });
 
-describe('Export table as CSV', () => {
-  it.each([
-    ['no results panel', null, 'The results panel is not available'],
-    ['a tab without a list', { canExportCsv: false }, 'Open the Pipes or Equipment tab in the results panel'],
-    ['the Pipes or Equipment tab', { canExportCsv: true }, true],
-  ])('is enabled only with a list tab open: %s', (_n, results, expected) => {
-    expect(getCommand('file.export-csv').isEnabled(makeCommandCtx({ getResults: () => results }))).toBe(expected);
+describe('results export commands', () => {
+  const IDS = [['file.export-results-csv', 'exportCsvZip'], ['file.export-results-xlsx', 'exportXlsx']];
+
+  it.each(IDS.flatMap(([id]) => [
+    [id, 'no results panel', null, 'The results panel is not available'],
+    [id, 'a batch solve running', { isBatchLoading: true }, 'Cases are being solved'],
+    [id, 'any tab, no batch running', { isBatchLoading: false }, true],
+  ]))('%s is enabled unless the panel is missing or a batch runs: %s', (id, _n, results, expected) => {
+    expect(getCommand(id).isEnabled(makeCommandCtx({ getResults: () => results }))).toBe(expected);
+  });
+
+  it.each(IDS)('%s runs its own panel action and the old single-table export is gone', (id, action) => {
+    const results = { exportCsvZip: vi.fn(), exportXlsx: vi.fn() };
+    runCommand(id, makeCommandCtx({ getResults: () => results }));
+    const other = action === 'exportCsvZip' ? 'exportXlsx' : 'exportCsvZip';
+    expect(results[action]).toHaveBeenCalledTimes(1);
+    expect(results[other]).not.toHaveBeenCalled();
+    expect(getCommand('file.export-csv')).toBeUndefined();
   });
 });
 
