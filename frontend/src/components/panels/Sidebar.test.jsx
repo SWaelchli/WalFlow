@@ -172,3 +172,56 @@ describe('Sidebar project pipe classes', () => {
     expect(updater(mine)[key]).toEqual(value);
   });
 });
+
+describe('Sidebar drawings pane', () => {
+  const DIAGRAMS = { '/api/projects': [{ id: 'p1', title: 'Plant' }], '/api/diagrams': [{ id: 'd1', title: 'Loose' }], '/api/diagrams?project_id=p1': [{ id: 'd2', title: 'Inside' }] };
+
+  it.each([
+    ['a standalone drawing', 'Loose', null, { id: 'd1', title: 'Loose', project_id: null }],
+    ['a drawing in a project folder', 'Inside', 'Plant', { id: 'd2', title: 'Inside', project_id: 'p1' }],
+  ])('the Make a copy button of %s passes that drawing and its project', async (_n, title, folder, expected) => {
+    axios.get.mockImplementation((url) => (url in DIAGRAMS ? Promise.resolve({ data: DIAGRAMS[url] }) : Promise.reject({ response: { status: 404 } })));
+    const onCopyDrawing = vi.fn();
+    render(
+      <UnitProvider>
+        <Sidebar globalSettings={{}} userSettings={{ solver: {} }} templates={{}} onLoad={() => {}} activeTab="drawings"
+          isAuthenticated currentUser={{ id: 'u1', username: 'me' }} onCopyDrawing={onCopyDrawing} />
+      </UnitProvider>
+    );
+    if (folder) fireEvent.click(await screen.findByText(folder));
+    fireEvent.click(await screen.findByText(title));
+    fireEvent.click(screen.getByRole('button', { name: 'Make a copy' }));
+    expect(onCopyDrawing).toHaveBeenCalledTimes(1);
+    expect(onCopyDrawing).toHaveBeenCalledWith(expected);
+  });
+
+  it('a refresh key change drops the cached list of a collapsed folder, so expanding it again shows the new drawing', async () => {
+    let inside = [{ id: 'd2', title: 'Inside' }];
+    axios.get.mockImplementation((url) => {
+      if (url === '/api/projects') return Promise.resolve({ data: [{ id: 'p1', title: 'Plant' }] });
+      if (url === '/api/diagrams') return Promise.resolve({ data: [] });
+      if (url === '/api/diagrams?project_id=p1') return Promise.resolve({ data: inside });
+      return Promise.reject({ response: { status: 404 } });
+    });
+    const tree = (key) => (
+      <UnitProvider>
+        <Sidebar globalSettings={{}} userSettings={{ solver: {} }} templates={{}} onLoad={() => {}} activeTab="drawings"
+          isAuthenticated currentUser={{ id: 'u1', username: 'me' }} diagramsRefreshKey={key} />
+      </UnitProvider>
+    );
+    const folderFetches = () => axios.get.mock.calls.filter(([u]) => u === '/api/diagrams?project_id=p1').length;
+    const { rerender } = render(tree(0));
+    fireEvent.click(await screen.findByText('Plant'));
+    await screen.findByText('Inside');
+    fireEvent.click(screen.getByText('Plant'));
+    await waitFor(() => expect(screen.queryByText('Inside')).toBeNull());
+    const before = folderFetches();
+
+    inside = [{ id: 'd2', title: 'Inside' }, { id: 'd3', title: 'Copy of Inside' }];
+    rerender(tree(1));
+    await waitFor(() => expect(axios.get.mock.calls.filter(([u]) => u === '/api/diagrams').length).toBeGreaterThan(1));
+    fireEvent.click(screen.getByText('Plant'));
+    expect(await screen.findByText('Copy of Inside')).toBeTruthy();
+    expect(folderFetches()).toBeGreaterThan(before);
+  });
+});

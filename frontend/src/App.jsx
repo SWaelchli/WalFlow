@@ -57,7 +57,7 @@ import DataList from './components/panels/DataList';
 
 import PipeEdge from './edges/PipeEdge';
 import SignalEdge from './edges/SignalEdge';
-import { CataloguePage, HelpInfoModal, LoginModal, ProjectManagerModal, AdminSetupModal, AdminHubModal, SaveAsModal, NewDrawingModal, LazyModal, LazyPage } from './components/common/LazyModal';
+import { CataloguePage, HelpInfoModal, LoginModal, ProjectManagerModal, AdminSetupModal, AdminHubModal, SaveAsModal, NewDrawingModal, CopyDrawingModal, LazyModal, LazyPage } from './components/common/LazyModal';
 import HeatmapLegend from './components/overlays/HeatmapLegend';
 
 import CanvasLoadingOverlay from './components/overlays/CanvasLoadingOverlay';
@@ -219,14 +219,16 @@ function WalFlowContent() {
   const [edges, setEdges] = useEdgesState([]);
   const {
     isHelpModalOpen, helpModalInitialTab, isAuthModalOpen, isProjectManagerModalOpen, isAdminHubOpen,
-    isSaveAsModalOpen, isNewDrawingModalOpen, activeModal, projectManagerProjectId,
+    isSaveAsModalOpen, isNewDrawingModalOpen, isCopyDrawingModalOpen, copyDrawingSource, activeModal, projectManagerProjectId,
     handleOpenHelpModal, handleCloseModal, handleOpenAdminHub, handleOpenAuthModal,
-    handleOpenSaveAsModal, handleOpenNewDrawingModal, handleOpenProjectManagerModal,
+    handleOpenSaveAsModal, handleOpenNewDrawingModal, handleOpenCopyDrawingModal, handleOpenProjectManagerModal,
   } = useModalManager();
 
   // Active Cloud Project & Auto-Save Session Hook
   const [activeProject, setActiveProject] = useState(null);
   const [activeDiagram, setActiveDiagram] = useState(null);
+  // Bumped when drawings are added elsewhere (a copy), so the Drawings pane reloads its lists
+  const [diagramsRefreshKey, setDiagramsRefreshKey] = useState(0);
   const [showRestoredToast, setShowRestoredToast] = useState(false);
 
   // Routing State (/ vs /catalogue); the old /pipes address forwards to /catalogue
@@ -1555,6 +1557,57 @@ function WalFlowContent() {
     }
   }, [resetCanvas, clearLocalDraft, setActiveDiagram, setActiveProject, loadData, markLoaded, showCanvasLoading]);
 
+  // Entry point of the Make a copy dialog for the command, the Drawings pane and the Project Manager.
+  // The copy is made from the saved server state, so the dialog says so when the open drawing has unsaved changes.
+  const requestCopyDrawing = useCallback((source) => {
+    const isOpenDrawing = source.id === activeDiagram?.id;
+    const hasUnsavedChanges = isOpenDrawing
+      && ((hasEdits() && saveStatus !== 'saved_cloud') || saveStatus === 'saving_cloud' || saveStatus === 'error');
+    handleOpenCopyDrawingModal({ ...source, hasUnsavedChanges });
+  }, [activeDiagram, saveStatus, hasEdits, handleOpenCopyDrawingModal]);
+
+  // Opens the new copy the way the Drawings pane opens a drawing (the load is accepted before it becomes active)
+  const handleCopiedDrawing = useCallback(async (detail, project) => {
+    const copiedMessage = `Copied as '${detail.title}'`;
+    setDiagramsRefreshKey((k) => k + 1);
+    let parsed;
+    try {
+      parsed = JSON.parse(detail.diagram_data);
+    } catch {
+      notify(`${copiedMessage}. It could not be opened; open it from the Drawings pane.`, 'warning');
+      return;
+    }
+    const accepted = await handleLoadDiagramWithCheck(parsed, detail.title, { skipProjectCheck: true });
+    if (accepted === false) {
+      notify(`${copiedMessage}. Open it from the Drawings pane.`, 'success');
+      return;
+    }
+    markLoaded(parsed);
+    setActiveDiagram({
+      id: detail.id,
+      title: detail.title,
+      description: detail.description,
+      updated_at: detail.updated_at
+    });
+    if (detail.project_id) {
+      try {
+        const projRes = await axios.get(`/api/projects/${detail.project_id}`);
+        setActiveProject(activeProjectFromDetail(projRes.data));
+      } catch {
+        setActiveProject({
+          id: detail.project_id,
+          title: project?.title || '',
+          description: project?.description,
+          allowed_pipe_classes: project?.allowed_pipe_classes,
+          allow_custom_pipes: project?.allow_custom_pipes !== false
+        });
+      }
+    } else {
+      setActiveProject(null);
+    }
+    notify(copiedMessage, 'success');
+  }, [handleLoadDiagramWithCheck, markLoaded, setActiveDiagram, setActiveProject]);
+
   // The solver gets the graph again only when something it uses changes: not on drag, selection or
   // when results arrive. The key is cheap; the graph itself is read from a ref when the timer fires.
   const solverKey = useMemo(
@@ -1790,6 +1843,7 @@ function WalFlowContent() {
       isAuthenticated,
       isAdmin,
       isSimulating,
+      hasSavedDrawing: !!activeDiagram?.id,
       selection: { nodes: selectedNodes, edges: selectedEdges },
       hasClipboard: () => clipboardRef.current.nodes.length > 0,
       cases,
@@ -1820,6 +1874,11 @@ function WalFlowContent() {
       getResults: () => resultsCommandsRef.current,
       actions: {
         newDrawing: handleOpenNewDrawingModal,
+        copyDrawing: () => requestCopyDrawing({
+          id: activeDiagram.id,
+          title: activeDiagram.title,
+          project_id: activeProject?.id ?? null,
+        }),
         openDrawings: () => handleOpenProjectManagerModal(null),
         save: triggerManualCloudSave,
         saveAs: handleOpenSaveAsModal,
@@ -1858,6 +1917,7 @@ function WalFlowContent() {
     nodes, edges, selectedNode, selectedEdge, contextMenu, isReadOnly, isAuthenticated, isAdmin, isSimulating,
     cases, activeCaseId, showReliefScenarios, telemetryMode, heatmapSettings.mode, sidePane, sidePaneOpen, inspectorCollapsed, canvasLocked, reactFlowInstance,
     handleOpenNewDrawingModal, handleOpenProjectManagerModal, triggerManualCloudSave, handleOpenSaveAsModal, onSave,
+    activeDiagram, activeProject, requestCopyDrawing,
     undo, redo, copySelected, pasteCopied, duplicateSelected, deleteSelected, selectAllNodes, rotateSelectedNode, deselectAll,
     addInstrumentAtPin, insertTapOnEdge, selectPane, openPane, fitView, toggleLock, setHeatmapSettings, setShowReliefScenarios, setTelemetryMode,
     runChecked, setActiveCaseId, handleAddCaseGuarded, currentPath, toggleCatalogue, handleOpenAdminHub, handleOpenHelpModal,
@@ -1987,6 +2047,8 @@ function WalFlowContent() {
           onCheckout={checkoutDiagram}
           onCheckin={checkinDiagram}
           onSaveAsClick={handleOpenSaveAsModal}
+          onCopyDrawing={requestCopyDrawing}
+          diagramsRefreshKey={diagramsRefreshKey}
           onOpenProjectsModal={(projId) => {
             handleOpenProjectManagerModal(projId || null);
           }}
@@ -2174,6 +2236,7 @@ function WalFlowContent() {
     initialProjectId={projectManagerProjectId}
     showCanvasLoading={showCanvasLoading}
     hideCanvasLoading={hideCanvasLoading}
+    onCopyDrawing={requestCopyDrawing}
   />
 
   <LazyModal
@@ -2189,6 +2252,14 @@ function WalFlowContent() {
     isOpen={isNewDrawingModalOpen}
     onClose={handleCloseModal}
     onCreateNew={handleCreateNewDrawing}
+  />
+
+  <LazyModal
+    as={CopyDrawingModal}
+    isOpen={isCopyDrawingModalOpen}
+    onClose={handleCloseModal}
+    source={copyDrawingSource}
+    onCopied={handleCopiedDrawing}
   />
 
           <CollabNotice notice={collabNotice} onDismiss={dismissCollabNotice} />

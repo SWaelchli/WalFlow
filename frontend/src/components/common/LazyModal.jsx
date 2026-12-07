@@ -8,6 +8,7 @@ export const AdminSetupModal = lazy(() => import('../modals/AdminSetupModal'));
 export const AdminHubModal = lazy(() => import('../modals/AdminHubModal'));
 export const SaveAsModal = lazy(() => import('../modals/SaveAsModal'));
 export const NewDrawingModal = lazy(() => import('../modals/NewDrawingModal'));
+export const CopyDrawingModal = lazy(() => import('../modals/CopyDrawingModal'));
 export const CataloguePage = lazy(() => import('../../pages/CataloguePage'));
 
 /**

@@ -14,7 +14,7 @@ const project = { id: 'p1', title: 'Plant', description: '', role: 'owner', diag
 
 describe('create drawing form', () => {
   it('posts a blank diagram, not a copy of the open canvas', async () => {
-    axios.get = vi.fn((url) => Promise.resolve({ data: url === '/api/projects' ? [project] : url.includes('lock-status') ? { is_locked: false } : project }));
+    axios.get = vi.fn((url) => Promise.resolve({ data: url === '/api/projects' ? [project] : url === '/api/pipe-classes' ? [] : url.includes('lock-status') ? { is_locked: false } : project }));
     axios.post = vi.fn().mockResolvedValue({ data: { id: 'd9', title: 'Fresh' } });
     const openCanvas = {
       nodes: [{ id: 'tank_1', type: 'tank', position: { x: 1, y: 2 }, data: { label: 'T1' } }],
@@ -37,5 +37,16 @@ describe('create drawing form', () => {
     expect(data.edges).toEqual([]);
     expect(data.cases).toHaveLength(1);
     expect(data.active_case_id).toBe('case_base');
+  });
+});
+
+describe('drawing list', () => {
+  it('the Make a copy button passes the drawing and its project to onCopyDrawing', async () => {
+    const detail = { ...project, diagrams: [{ id: 'd1', title: 'Loop', description: '' }] };
+    axios.get = vi.fn((url) => Promise.resolve({ data: url === '/api/projects' ? [project] : url === '/api/pipe-classes' ? [] : url.includes('lock-status') ? { is_locked: false } : detail }));
+    const onCopyDrawing = vi.fn();
+    render(<ProjectManagerModal isOpen onClose={() => {}} initialProjectId="p1" onCopyDrawing={onCopyDrawing} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Make a copy' }));
+    expect(onCopyDrawing).toHaveBeenCalledWith({ id: 'd1', title: 'Loop', project_id: 'p1' });
   });
 });

@@ -146,6 +146,42 @@ def create_diagram(
     db.refresh(new_diagram)
     return new_diagram
 
+class DiagramCopySchema(BaseModel):
+    title: Optional[str] = None
+    project_id: Optional[str] = None  # target project; None makes an unassigned drawing
+
+@router.post("/{diagram_id}/copy", response_model=DiagramDetailSchema, status_code=status.HTTP_201_CREATED)
+def copy_diagram(
+    diagram_id: str,
+    payload: DiagramCopySchema,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """New drawing owned by the current user, from the saved state of a drawing they can open."""
+    source = db.query(Diagram).filter(Diagram.id == diagram_id).first()
+    if not source:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Diagram not found.")
+    require_diagram_access(db, source, current_user)
+
+    if payload.project_id and not get_user_project_role(db, payload.project_id, current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You cannot add diagrams to a project you don't belong to."
+        )
+
+    title = (payload.title or "").strip() or f"Copy of {source.title}"
+    new_diagram = Diagram(
+        user_id=current_user.id,
+        project_id=payload.project_id or None,
+        title=title,
+        description=source.description or "",
+        diagram_data=source.diagram_data
+    )
+    db.add(new_diagram)
+    db.commit()
+    db.refresh(new_diagram)
+    return new_diagram
+
 @router.put("/{diagram_id}", response_model=DiagramDetailSchema)
 async def update_diagram(
     diagram_id: str,

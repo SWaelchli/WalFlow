@@ -10,6 +10,8 @@ export function useModalManager() {
   const [isAdminHubOpen, setIsAdminHubOpen] = useState(false);
   const [isSaveAsModalOpen, setIsSaveAsModalOpen] = useState(false);
   const [isNewDrawingModalOpen, setIsNewDrawingModalOpen] = useState(false);
+  const [isCopyDrawingModalOpen, setIsCopyDrawingModalOpen] = useState(false);
+  const [copyDrawingSource, setCopyDrawingSource] = useState(null);
   const [activeModal, setActiveModal] = useState(null);
   const [projectManagerProjectId, setProjectManagerProjectId] = useState(null);
 
@@ -26,6 +28,7 @@ export function useModalManager() {
     setIsAdminHubOpen(false);
     setIsSaveAsModalOpen(false);
     setIsNewDrawingModalOpen(false);
+    setIsCopyDrawingModalOpen(false);
     setActiveModal(null);
   };
 
@@ -65,6 +68,14 @@ export function useModalManager() {
     setActiveModal('newDrawing');
   };
 
+  // source: { id, title, project_id, hasUnsavedChanges } of the drawing to copy; replaces the Project Manager when it is open
+  const handleOpenCopyDrawingModal = (source) => {
+    setIsProjectManagerModalOpen(false);
+    setCopyDrawingSource(source);
+    setIsCopyDrawingModalOpen(true);
+    setActiveModal('copyDrawing');
+  };
+
   const handleOpenProjectManagerModal = (projectId = null) => {
     setProjectManagerProjectId(projectId);
     setIsProjectManagerModalOpen(true);
@@ -73,9 +84,9 @@ export function useModalManager() {
 
   return {
     isHelpModalOpen, helpModalInitialTab, isAuthModalOpen, isProjectManagerModalOpen, isAdminHubOpen,
-    isSaveAsModalOpen, isNewDrawingModalOpen, activeModal, projectManagerProjectId,
+    isSaveAsModalOpen, isNewDrawingModalOpen, isCopyDrawingModalOpen, copyDrawingSource, activeModal, projectManagerProjectId,
     handleOpenHelpModal, handleCloseModal, handleOpenAdminHub, handleOpenAuthModal,
-    handleOpenSaveAsModal, handleOpenNewDrawingModal, handleOpenProjectManagerModal,
+    handleOpenSaveAsModal, handleOpenNewDrawingModal, handleOpenCopyDrawingModal, handleOpenProjectManagerModal,
   };
 }
 

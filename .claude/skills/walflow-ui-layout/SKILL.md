@@ -58,7 +58,7 @@ Each page has its own menus and keys (see "The command list"). Tools and Help ar
 
 | Menu | Items (current command → place) |
 |---|---|
-| **File** | New drawing… · Open… (Drawings pane) · Save `Ctrl+S` · Save as… · — · Import .wlf file… · Export .wlf file · Export results as CSV (.zip) · Export results as Excel (.xlsx) |
+| **File** | New drawing… · Make a copy… · Open… (Drawings pane) · Save `Ctrl+S` · Save as… · — · Import .wlf file… · Export .wlf file · Export results as CSV (.zip) · Export results as Excel (.xlsx) |
 | **Edit** | Undo `Ctrl+Z` · Redo `Ctrl+Y` · — · Copy `Ctrl+C` · Paste `Ctrl+V` · Duplicate `Ctrl+D` · Delete `Del` · — · Select all `Ctrl+A` · Rotate `R` · — · Add instrument · Insert measurement tap |
 | **View** | Components · Examples · Drawings · Settings (side panes) · Inspector · Results panel · — · Zoom in · Zoom out · Fit view · Lock canvas · — · Heatmap ▸ · Relief scenario ▸ |
 | **Simulation** | Run simulation `Ctrl+Enter` · Solve all cases · — · Active case ▸ (radio list) · New case… |
@@ -118,7 +118,7 @@ top, then units and the global solver settings. Signed-out users keep the theme 
 - Tabs at most two levels deep: rail item → tabs inside the pane (Settings uses this). Never a third level.
 - Clicking the active rail item collapses the pane; the rail stays. Links into a pane from elsewhere (empty-canvas
   hint, status bar) run the pane command with `{ open: true, tab }`, which opens and never collapses.
-- No duplicate commands in panes: New, Save as, Import, Export live in the File menu only.
+- No duplicate commands in panes: New, Save as, Import, Export live in the File menu only. Make a copy is also a per-row icon action (beside Delete) in the Drawings pane and the Project Manager drawing list, because it acts on that row; all three open the one "Make a copy" dialog.
 - A new rail item needs the user's approval; keep the rail at 6 items or fewer.
 
 ### Canvas

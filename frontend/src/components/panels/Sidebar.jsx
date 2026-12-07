@@ -5,7 +5,7 @@ import { getTabId, isMyTabLock } from '../../utils/draftStorage';
 import { CLIENT_ID } from '../../hooks/useAutoSaveSession';
 import { describeLockState } from '../../utils/lockState';
 import { EquipmentSymbol } from '../symbols/SymbolLibrary';
-import { CrossIcon, FolderIcon, SearchIcon, TrashIcon, LockIcon, UnlockIcon, FolderOpenIcon, CaretDownIcon, CaretRightIcon, GearIcon, FileIcon, NoteEditIcon, DotIcon } from '../symbols/IconLibrary';
+import { CrossIcon, FolderIcon, SearchIcon, TrashIcon, CopyIcon, LockIcon, UnlockIcon, FolderOpenIcon, CaretDownIcon, CaretRightIcon, GearIcon, FileIcon, NoteEditIcon, DotIcon } from '../symbols/IconLibrary';
 import { FLUID_CATEGORIES, FLUID_LIBRARY } from '../../constants/fluid_library';
 import { useUnits } from '../../context/UnitContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -16,6 +16,7 @@ import { blankDiagram } from '../../utils/diagramFile';
 import { resolveSolverSettings, SOLVER_KEYS } from '../../utils/settingsLevels';
 import SolverSettingsGroup from './SolverSettingsGroup';
 import DraftNumberInput from '../common/DraftNumberInput';
+import AllowedPipeClassesEditor from '../common/AllowedPipeClassesEditor';
 
 
 
@@ -241,7 +242,7 @@ function ProjectFolderRow({ project, isExpanded, onToggle, onManage }) {
   );
 }
 
-function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggleLock, onDelete, currentUser }) {
+function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggleLock, onCopy, onDelete, currentUser }) {
   const [hovered, setHovered] = useState(false);
 
   const lock = diagram.lock_info;
@@ -302,6 +303,26 @@ function DiagramRow({ diagram, isActive, isHighlighted, onClick, onOpen, onToggl
               }}
             >
               <FolderOpenIcon size={12} color={isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-ink)'} />
+            </button>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onCopy();
+              }}
+              title="Make a copy"
+              aria-label="Make a copy"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-ink)',
+                cursor: 'pointer',
+                padding: '2px 4px',
+                display: 'flex',
+                alignItems: 'center',
+                borderRadius: '4px'
+              }}
+            >
+              <CopyIcon size={12} color={isActive ? 'var(--color-text-inverse)' : 'var(--color-brand-ink)'} />
             </button>
             <button
               onClick={(e) => {
@@ -402,6 +423,8 @@ export default function Sidebar({
   onCheckout,
   onCheckin,
   onSaveAsClick,
+  onCopyDrawing,
+  diagramsRefreshKey = 0,
   onOpenProjectsModal,
   settingsRequest = null,
   activeTab = 'components'
@@ -448,11 +471,6 @@ export default function Sidebar({
   const [loadingFiles, setLoadingFiles] = useState(false);
   const [highlightedDiagramId, setHighlightedDiagramId] = useState(null);
 
-  // Pipe classes catalog & Project Settings state
-  const [pipeClasses, setPipeClasses] = useState([]);
-  const [savingPipeSpecs, setSavingPipeSpecs] = useState(false);
-  const [pipeSpecSearch, setPipeSpecSearch] = useState('');
-
   // Drawing metadata state
   const [drawingTitle, setDrawingTitle] = useState(activeDiagram?.title || 'Local Draft');
   const [drawingDesc, setDrawingDesc] = useState(activeDiagram?.description || '');
@@ -468,103 +486,15 @@ export default function Sidebar({
     }
   }, [activeDiagram]);
 
-  const fetchPipeClasses = useCallback(async () => {
-    try {
-      const res = await axios.get('/api/pipe-classes');
-      setPipeClasses(res.data);
-    } catch {
-      console.warn("Failed to load pipe classes catalog in sidebar.");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (activeTab === 'settings' && settingsSubTab === 'project') {
-      fetchPipeClasses();
-    }
-  }, [activeTab, settingsSubTab, fetchPipeClasses]);
-
   // Owner only: a project without its members loaded (still loading) is read-only
   const isOwnerOfActiveProject = Boolean(
     activeProject?.members?.some(m => m.user_id === currentUser?.id && m.role === 'owner')
   );
-  // undefined: the saved list has not arrived yet; null: all allowed; []: none
-  const pipeClassesLoaded = activeProject?.allowed_pipe_classes !== undefined;
 
-  const handleTogglePipeClass = async (classId) => {
-    if (!activeProject || !isOwnerOfActiveProject || !pipeClassesLoaded) return;
-    setSavingPipeSpecs(true);
-    try {
-      // Allow-lists may hold class codes (older projects); toggle on ids so both forms are handled
-      const currentAllowed = activeProject.allowed_pipe_classes
-        ? pipeClasses
-          .filter(c => activeProject.allowed_pipe_classes.includes(c.id) || activeProject.allowed_pipe_classes.includes(c.code))
-          .map(c => c.id)
-        : pipeClasses.map(c => c.id);
-      let nextAllowed;
-      if (currentAllowed.includes(classId)) {
-        nextAllowed = currentAllowed.filter(id => id !== classId);
-      } else {
-        nextAllowed = [...currentAllowed, classId];
-      }
-      const isAllSelected = pipeClasses.length > 0 && nextAllowed.length === pipeClasses.length;
-      const finalAllowed = isAllSelected ? null : nextAllowed;
-
-      const res = await axios.put(`/api/projects/${activeProject.id}`, {
-        allowed_pipe_classes: finalAllowed
-      });
-
-      if (setActiveProject) {
-        setActiveProject(prev => (prev && prev.id === activeProject.id ? {
-          ...prev,
-          allowed_pipe_classes: res.data.allowed_pipe_classes
-        } : prev));
-      }
-    } catch {
-      notify("Failed to update the project pipe classes.", 'error');
-    } finally {
-      setSavingPipeSpecs(false);
-    }
-  };
-
-  const handleSetAllPipeClasses = async (enableAll) => {
-    if (!activeProject || !isOwnerOfActiveProject || !pipeClassesLoaded) return;
-    setSavingPipeSpecs(true);
-    try {
-      const finalAllowed = enableAll ? null : [];
-      const res = await axios.put(`/api/projects/${activeProject.id}`, {
-        allowed_pipe_classes: finalAllowed
-      });
-      if (setActiveProject) {
-        setActiveProject(prev => (prev && prev.id === activeProject.id ? {
-          ...prev,
-          allowed_pipe_classes: res.data.allowed_pipe_classes
-        } : prev));
-      }
-    } catch {
-      notify("Failed to update the project pipe classes.", 'error');
-    } finally {
-      setSavingPipeSpecs(false);
-    }
-  };
-
-  const handleSetAllowCustomPipes = async (allow) => {
-    if (!activeProject || !isOwnerOfActiveProject || !pipeClassesLoaded) return;
-    if ((activeProject.allow_custom_pipes !== false) === allow) return;
-    setSavingPipeSpecs(true);
-    try {
-      const res = await axios.put(`/api/projects/${activeProject.id}`, {
-        allow_custom_pipes: allow
-      });
-      if (setActiveProject) {
-        setActiveProject(prev => (prev && prev.id === activeProject.id ? {
-          ...prev,
-          allow_custom_pipes: res.data.allow_custom_pipes !== false
-        } : prev));
-      }
-    } catch {
-      notify("Failed to update custom dimensions setting.", 'error');
-    } finally {
-      setSavingPipeSpecs(false);
+  // The open drawing's pipe choices follow the saved project rules
+  const handlePipeRulesSaved = (patch) => {
+    if (setActiveProject) {
+      setActiveProject(prev => (prev && prev.id === activeProject.id ? { ...prev, ...patch } : prev));
     }
   };
 
@@ -747,6 +677,16 @@ export default function Sidebar({
   // background. On regaining focus the expanded folders and the standalone list are refetched (data only).
   const expandedProjectsRef = React.useRef(expandedProjects);
   expandedProjectsRef.current = expandedProjects;
+  // A drawing added elsewhere (a copy) shows up in the lists that are already loaded
+  useEffect(() => {
+    if (!diagramsRefreshKey || !isAuthenticated) return;
+    fetchWorkspaceFiles();
+    const expanded = expandedProjectsRef.current;
+    // Collapsed folders drop their cached list, so expanding one loads it again with the copy in it
+    setProjectDiagrams(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => expanded[id])));
+    Object.keys(expanded).filter(id => expanded[id]).forEach(fetchProjectDiagrams);
+  }, [diagramsRefreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let timer = null;
@@ -1184,187 +1124,15 @@ export default function Sidebar({
                       backgroundColor: 'var(--color-surface)',
                       border: '1px solid var(--color-border)',
                       borderRadius: '8px',
-                      padding: '14px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px'
+                      padding: '14px'
                     }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <h3 style={{ margin: 0, color: 'var(--color-primary-text)', fontSize: 'var(--fs-xs)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                          Available Pipe Classes
-                        </h3>
-                        {isOwnerOfActiveProject && pipeClassesLoaded && (
-                          <div style={{ display: 'flex', gap: '4px' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleSetAllPipeClasses(true)}
-                              disabled={savingPipeSpecs}
-                              className="btn-secondary"
-                              style={{ height: '20px', fontSize: 'var(--fs-xs)', padding: '0 6px', borderRadius: '4px', backgroundColor: 'var(--color-surface-muted)', border: '1px solid var(--color-border)' }}
-                            >
-                              All
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSetAllPipeClasses(false)}
-                              disabled={savingPipeSpecs}
-                              className="btn-secondary"
-                              style={{ height: '20px', fontSize: 'var(--fs-xs)', padding: '0 6px', borderRadius: '4px', backgroundColor: 'var(--color-surface-muted)', border: '1px solid var(--color-border)' }}
-                            >
-                              None
-                            </button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-                        <p style={{ margin: 0, fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>
-                          {projectDetailsFailed
-                            ? "Could not load this project's settings."
-                            : !pipeClassesLoaded
-                            ? "Loading project pipe classes…"
-                            : !activeProject.allowed_pipe_classes
-                            ? "All pipe classes are active for this project."
-                            : `${activeProject.allowed_pipe_classes.length} of ${pipeClasses.length} pipe classes enabled.`}
-                        </p>
-                        {projectDetailsFailed && (
-                          <button
-                            type="button"
-                            onClick={onRetryProjectDetails}
-                            className="btn-secondary"
-                            style={{ height: '20px', fontSize: 'var(--fs-xs)', padding: '0 6px', borderRadius: '4px', backgroundColor: 'var(--color-surface-muted)', border: '1px solid var(--color-border)' }}
-                          >
-                            Retry
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Pipe class search filter */}
-                      <div>
-                        <input
-                          type="text"
-                          value={pipeSpecSearch}
-                          onChange={(e) => setPipeSpecSearch(e.target.value)}
-                          placeholder="Filter pipe classes by code or name..."
-                          className="form-input"
-                          style={{ width: '100%', height: '28px', fontSize: 'var(--fs-xs)', padding: '0 8px' }}
-                        />
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '200px', overflowY: 'auto', paddingRight: '4px' }}>
-                        {pipeClasses.length === 0 ? (
-                          <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', textAlign: 'center', padding: '12px' }}>
-                            Loading pipe classes...
-                          </div>
-                        ) : (
-                          pipeClasses
-                            .filter(pc => {
-                              if (!pipeSpecSearch.trim()) return true;
-                              const q = pipeSpecSearch.toLowerCase();
-                              return (
-                                pc.code.toLowerCase().includes(q) ||
-                                pc.name.toLowerCase().includes(q) ||
-                                (pc.material_grade && pc.material_grade.toLowerCase().includes(q))
-                              );
-                            })
-                            .map(pc => {
-                              const isAllowed = pipeClassesLoaded && (!activeProject.allowed_pipe_classes || activeProject.allowed_pipe_classes.includes(pc.id) || activeProject.allowed_pipe_classes.includes(pc.code));
-                              return (
-                                <label
-                                  key={pc.id}
-                                  style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    padding: '6px 8px',
-                                    borderRadius: '6px',
-                                    backgroundColor: isAllowed ? 'var(--color-surface-muted)' : 'transparent',
-                                    border: `1px solid ${isAllowed ? 'var(--color-border)' : 'transparent'}`,
-                                    fontSize: 'var(--fs-xs)',
-                                    color: isAllowed ? 'var(--color-text-primary)' : 'var(--color-text-muted)',
-                                    cursor: isOwnerOfActiveProject ? 'pointer' : 'default'
-                                  }}
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={isAllowed}
-                                    disabled={!isOwnerOfActiveProject || !pipeClassesLoaded || savingPipeSpecs}
-                                    onChange={() => handleTogglePipeClass(pc.id)}
-                                    style={{ cursor: isOwnerOfActiveProject ? 'pointer' : 'default' }}
-                                  />
-                                  <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                    <span style={{ fontWeight: '600' }}>
-                                      <span style={{ color: 'var(--color-primary-text)', marginRight: '4px' }}>[{pc.code}]</span>
-                                      {pc.name}
-                                    </span>
-                                    <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>
-                                      {pc.rating_class} • {pc.material_grade} • ε={pc.roughness_mm}mm
-                                    </span>
-                                  </div>
-                                </label>
-                              );
-                            })
-                        )}
-                      </div>
-
-                      {/* Allow Manual / Custom Dimensions Toggle */}
-                      <div style={{
-                        marginTop: '6px',
-                        paddingTop: '10px',
-                        borderTop: '1px solid var(--color-border)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                      }}>
-                        <div>
-                          <span style={{ fontSize: 'var(--fs-xs)', fontWeight: '600', color: 'var(--color-text-primary)', display: 'block' }}>
-                            Custom Dimensions
-                          </span>
-                          <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)' }}>
-                            Allow manual pipe diameters
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', gap: '4px', backgroundColor: 'var(--color-surface-muted)', padding: '2px', borderRadius: '6px', border: '1px solid var(--color-border)' }}>
-                          <button
-                            type="button"
-                            onClick={() => handleSetAllowCustomPipes(true)}
-                            disabled={!isOwnerOfActiveProject || !pipeClassesLoaded || savingPipeSpecs}
-                            style={{
-                              padding: '2px 10px',
-                              fontSize: 'var(--fs-xs)',
-                              fontWeight: '700',
-                              borderRadius: '4px',
-                              border: 'none',
-                              cursor: isOwnerOfActiveProject ? 'pointer' : 'default',
-                              backgroundColor: activeProject.allow_custom_pipes !== false ? 'var(--color-brand-dark)' : 'transparent',
-                              color: activeProject.allow_custom_pipes !== false ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                              boxShadow: activeProject.allow_custom_pipes !== false ? 'var(--shadow-sm)' : 'none',
-                              transition: 'all 0.15s ease'
-                            }}
-                          >
-                            Yes
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleSetAllowCustomPipes(false)}
-                            disabled={!isOwnerOfActiveProject || !pipeClassesLoaded || savingPipeSpecs}
-                            style={{
-                              padding: '2px 10px',
-                              fontSize: 'var(--fs-xs)',
-                              fontWeight: '700',
-                              borderRadius: '4px',
-                              border: 'none',
-                              cursor: isOwnerOfActiveProject ? 'pointer' : 'default',
-                              backgroundColor: activeProject.allow_custom_pipes === false ? 'var(--color-brand-dark)' : 'transparent',
-                              color: activeProject.allow_custom_pipes === false ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
-                              boxShadow: activeProject.allow_custom_pipes === false ? 'var(--shadow-sm)' : 'none',
-                              transition: 'all 0.15s ease'
-                            }}
-                          >
-                            No
-                          </button>
-                        </div>
-                      </div>
+                      <AllowedPipeClassesEditor
+                        project={activeProject}
+                        canEdit={isOwnerOfActiveProject}
+                        onSaved={handlePipeRulesSaved}
+                        loadFailed={projectDetailsFailed}
+                        onRetry={onRetryProjectDetails}
+                      />
                     </div>
 
                     {/* Project solver settings (owner edits) */}
@@ -1768,6 +1536,7 @@ export default function Sidebar({
                                     onClick={() => setHighlightedDiagramId(d.id)}
                                     onOpen={() => handleLoadCloudDiagram(d.id, p)}
                                     onToggleLock={() => handleToggleLock(d)}
+                                    onCopy={() => onCopyDrawing?.({ id: d.id, title: d.title, project_id: p.id })}
                                     onDelete={(e) => handleDeleteDiagram(e, d.id, d.title)}
                                     currentUser={currentUser}
                                   />
@@ -1798,6 +1567,7 @@ export default function Sidebar({
                             onClick={() => setHighlightedDiagramId(d.id)}
                             onOpen={() => handleLoadCloudDiagram(d.id, null)}
                             onToggleLock={() => handleToggleLock(d)}
+                            onCopy={() => onCopyDrawing?.({ id: d.id, title: d.title, project_id: null })}
                             onDelete={(e) => handleDeleteDiagram(e, d.id, d.title)}
                             currentUser={currentUser}
                           />

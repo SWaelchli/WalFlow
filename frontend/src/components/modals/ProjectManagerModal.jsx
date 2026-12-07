@@ -5,11 +5,12 @@ import axios from 'axios';
 import { useAuth } from '../../hooks/useAuth';
 import { FILE_EXTENSION } from '../../constants';
 import { blankDiagram } from '../../utils/diagramFile';
-import { CloudIcon, ExportIcon, TrashIcon, CrossIcon, PlusIcon } from '../symbols/IconLibrary';
+import { CloudIcon, ExportIcon, CopyIcon, TrashIcon, CrossIcon, PlusIcon } from '../symbols/IconLibrary';
 
 import { modalA11yRef } from '../../hooks/useModalA11y';
 import { clickableProps } from '../../utils/a11yProps';
 import { activeProjectFromDetail } from '../../utils/activeProject';
+import AllowedPipeClassesEditor from '../common/AllowedPipeClassesEditor';
 const ProjectManagerModal = ({
   isOpen,
   onClose,
@@ -21,7 +22,8 @@ const ProjectManagerModal = ({
   setActiveDiagram,
   initialProjectId,
   showCanvasLoading,
-  hideCanvasLoading
+  hideCanvasLoading,
+  onCopyDrawing
 }) => {
   const { isAuthenticated, currentUser } = useAuth();
   
@@ -401,6 +403,15 @@ const ok = await confirmDialog({
     m => m.user_id === currentUser?.id && m.role === "owner"
   );
 
+  // Keep the detail view and, when this is the open project, the app's active project in step with the saved rules
+  const handlePipeRulesSaved = (patch) => {
+    const projectId = projectDetail.id;
+    setProjectDetail(prev => (prev && prev.id === projectId ? { ...prev, ...patch } : prev));
+    if (setActiveProject) {
+      setActiveProject(prev => (prev && prev.id === projectId ? { ...prev, ...patch } : prev));
+    }
+  };
+
   return (
     <div className="modal-overlay">
       <div className="modal-container" ref={modalA11yRef} aria-busy={isCreatingProject || isCreatingDiagram || isAddingMember || isGeneratingLink} style={{ maxWidth: '820px', maxHeight: '90vh' }}>
@@ -652,6 +663,12 @@ const ok = await confirmDialog({
                                 <ExportIcon size={10} />
                               </button>
  
+                              {onCopyDrawing && (
+                                <button aria-label="Make a copy" title="Make a copy" onClick={() => onCopyDrawing({ id: d.id, title: d.title, project_id: projectDetail.id })} className="btn-secondary" style={{ height: 'var(--control-h)', padding: '0 var(--space-md)', borderRadius: 'var(--radius-sm)', fontSize: 'var(--fs-xs)', color: 'var(--color-text-primary)', backgroundColor: 'var(--color-surface-hover)', border: '1px solid var(--color-border)' }}>
+                                  <CopyIcon size={10} />
+                                </button>
+                              )}
+
                               {(isOwnerOfActiveProject || d.user_id === currentUser?.id) && (
                                 <button aria-label="Delete drawing" title="Delete drawing" onClick={() => handleDeleteDiagram(d.id, d.title)} className="btn-danger-ghost" style={{ height: '28px', width: '28px', padding: 0, borderRadius: '6px' }}>
                                   <TrashIcon size={12} />
@@ -731,7 +748,16 @@ const ok = await confirmDialog({
                   </div>
                        </div>
 
-
+                {/* Allowed Pipe Classes (owners edit, members read) */}
+                <div className="modal-metric-card" style={{ padding: 'var(--space-xl)' }}>
+                  <AllowedPipeClassesEditor
+                    project={projectDetail}
+                    canEdit={!!isOwnerOfActiveProject}
+                    onSaved={handlePipeRulesSaved}
+                    title="Allowed Pipe Classes"
+                    titleSize="var(--fs-sm)"
+                  />
+                </div>
 
                 {/* Share Token Link Generator */}
                 {isOwnerOfActiveProject && (

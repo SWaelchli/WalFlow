@@ -83,6 +83,9 @@ const DRAWING_COMMANDS = defineCommands([
   // File
   { id: 'file.new', label: 'New drawing…', menu: 'File', group: 'document', icon: PlusIcon,
     isEnabled: () => true, run: (ctx) => ctx.actions.newDrawing() },
+  { id: 'file.copy-drawing', label: 'Make a copy…', menu: 'File', group: 'document',
+    isEnabled: (ctx) => (ctx.hasSavedDrawing ? true : 'Save the drawing to the cloud first'),
+    run: (ctx) => ctx.actions.copyDrawing() },
   { id: 'file.open', label: 'Open…', menu: 'File', group: 'document', icon: FolderOpenIcon,
     isEnabled: (ctx) => (ctx.isAuthenticated ? true : 'Sign in to open cloud drawings'),
     run: (ctx) => ctx.actions.openDrawings() },

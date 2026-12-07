@@ -64,6 +64,22 @@ describe('relief scenario commands', () => {
   });
 });
 
+describe('make a copy command', () => {
+  it.each([
+    ['a saved cloud drawing', true, true],
+    ['a drawing not saved to the cloud', false, 'Save the drawing to the cloud first'],
+  ])('is enabled only for %s', (_n, hasSavedDrawing, expected) => {
+    expect(getCommand('file.copy-drawing').isEnabled(makeCommandCtx({ hasSavedDrawing }))).toBe(expected);
+  });
+
+  it('sits in the File menu document group and runs copyDrawing', () => {
+    expect(getCommand('file.copy-drawing')).toMatchObject({ label: 'Make a copy…', menu: 'File', group: 'document' });
+    const ctx = makeCommandCtx();
+    runCommand('file.copy-drawing', ctx);
+    expect(ctx.actions.copyDrawing).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('results export commands', () => {
   const IDS = [['file.export-results-csv', 'exportCsvZip'], ['file.export-results-xlsx', 'exportXlsx']];
 

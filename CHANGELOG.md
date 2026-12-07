@@ -10,6 +10,8 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Dark mode:** a Theme setting (Light / Dark / System, default Light) in Settings > Global, remembered per user. It covers the whole app, including the canvas, equipment symbols and charts.
 - **Shut-in sections:** pipes and equipment shut in at zero flow (behind a stopped PD pump, a seated check valve or a closed relief device) are marked "Shut in"; their assumed pressure and temperature are greyed in the data list and results, left out of the pipe heatmap, and flagged in the CSV.
 - **Export all results:** File > Export results as CSV (.zip) or as Excel (.xlsx) writes all five results tables (Pipes, Equipment, Cases, Relief, Measurements) for every operating case, solving out-of-date cases first. Replaces the single-table CSV export.
+- **Make a copy of a drawing:** File > Make a copy…, or the copy button on a drawing in the Drawings pane or Project Manager, makes a new drawing of your own from the saved version of any drawing you can open, into a project of your choice or none.
+- **Allowed pipe classes in the Project Manager:** project owners can set them there as well as in Settings › Project; other members see them read-only.
 
 ### Changed
 - **Pressure instruments** follow the global gauge/absolute setting unless their basis is set on the instrument; alarm limits keep their meaning when the basis changes.

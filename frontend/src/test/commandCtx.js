@@ -9,6 +9,7 @@ export function makeCommandCtx(over = {}) {
     isSimulating: false,
     isAuthenticated: true,
     isAdmin: false,
+    hasSavedDrawing: true,
     selection: { nodes: [], edges: [] },
     hasClipboard: () => false,
     getResults: () => null,

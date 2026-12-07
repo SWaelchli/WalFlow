@@ -51,10 +51,10 @@ def _project(owner_id, members=()):
         db.close()
 
 
-def _diagram(user_id, project_id=None):
+def _diagram(user_id, project_id=None, title="D", data="{}"):
     db = SessionLocal()
     try:
-        d = Diagram(user_id=user_id, project_id=project_id, title="D", diagram_data="{}")
+        d = Diagram(user_id=user_id, project_id=project_id, title=title, description="desc", diagram_data=data)
         db.add(d)
         db.commit()
         return d.id
@@ -193,3 +193,64 @@ def test_project_detail_with_diagrams_returns_200(client):
     data = r.json()
     assert len(data["diagrams"]) == 1
     assert data["diagrams"][0]["title"] == "D"
+
+
+def _stored(diagram_id):
+    db = SessionLocal()
+    try:
+        d = db.query(Diagram).filter(Diagram.id == diagram_id).first()
+        return d and (d.user_id, d.project_id, d.title, d.description, d.diagram_data)
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("target", ["same_project", "no_project"])
+@pytest.mark.parametrize("body_title, expected", [
+    ({}, "Copy of Source"),
+    ({"title": "   "}, "Copy of Source"),
+    ({"title": "  Mine  "}, "Mine"),
+], ids=["default", "blank", "custom_trimmed"])
+def test_copy_diagram_belongs_to_copier(client, target, body_title, expected):
+    owner, _ = _user()
+    member, member_h = _user()
+    pid = _project(owner, [member])
+    src = _diagram(owner, pid, title="Source", data='{"nodes": [1]}')
+    before = _stored(src)
+    body = dict(body_title)
+    if target == "same_project":
+        body["project_id"] = pid
+    r = client.post(f"/api/diagrams/{src}/copy", json=body, headers=member_h)
+    assert r.status_code == 201
+    new = r.json()
+    assert new["id"] != src and new["title"] == expected
+    assert _stored(new["id"]) == (member, pid if target == "same_project" else None,
+                                  expected, "desc", '{"nodes": [1]}')
+    assert _stored(src) == before
+
+
+def test_copy_diagram_into_foreign_project_is_refused(client):
+    me, me_h = _user()
+    other, _ = _user()
+    src = _diagram(me)
+    foreign = _project(other)
+    assert client.post(f"/api/diagrams/{src}/copy", json={"project_id": foreign}, headers=me_h).status_code == 403
+
+
+def test_copy_diagram_requires_source_access_and_existence(client):
+    owner, _ = _user()
+    _, stranger_h = _user()
+    private = _diagram(owner)
+    assert client.post(f"/api/diagrams/{private}/copy", json={}, headers=stranger_h).status_code == 403
+    assert client.post("/api/diagrams/does-not-exist/copy", json={}, headers=stranger_h).status_code == 404
+
+
+def test_admin_duplicate_keeps_owner_without_project(client):
+    _, admin_h = _user(role="admin")
+    owner, owner_h = _user()
+    pid = _project(owner)
+    src = _diagram(owner, pid, title="Source", data='{"nodes": [2]}')
+    r = client.post(f"/api/admin/diagrams/{src}/duplicate", headers=admin_h)
+    assert r.status_code == 200
+    assert _stored(r.json()["id"]) == (owner, None, "Copy of Source", "desc", '{"nodes": [2]}')
+    assert client.post("/api/admin/diagrams/does-not-exist/duplicate", headers=admin_h).status_code == 404
+    assert client.post(f"/api/admin/diagrams/{src}/duplicate", headers=owner_h).status_code == 403
