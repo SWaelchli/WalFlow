@@ -557,7 +557,7 @@ themselves.
 .node-readout-unit   { font-weight: 500; }
 .node-readout-meta   { font-size: var(--fs-canvas-meta); font-weight: 500; color: var(--color-text-secondary); }
 
-.status-badge          { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-sm); border: 1px solid; border-radius: var(--radius-full); font-size: var(--fs-canvas-meta); font-weight: 700; line-height: 1.5; }
+.status-badge          { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-sm); border: 1px solid; border-radius: var(--radius-full); font-size: var(--fs-canvas-meta); font-weight: 700; line-height: 1.5; white-space: nowrap; flex-shrink: 0; }
 .status-badge-neutral  { color: var(--color-text-secondary);      background: var(--color-surface-muted); border-color: var(--color-border); }
 .status-badge-success  { color: var(--color-success-text);        background: var(--color-success-tint);  border-color: var(--color-success-border); }
 .status-badge-warning  { color: var(--color-warning-text-strong); background: var(--color-warning-bg);    border-color: var(--color-warning-border); }
@@ -591,6 +591,10 @@ Rules:
   the label stack, above the name, side by side: the case-override marker (`.node-case-badge`), the warning icon
   (`.node-warning-icon`) and the OFF badge. Nothing is absolutely positioned on or around the symbol, because ports and routed pipes can reach any
   side of it.
+* **Shut in:** a node whose ports are all flagged `stagnant` by the solver (a section shut in at zero flow, where
+  pressure and temperature are assumed) shows a neutral "Shut in" badge in the same row; its numbers keep the value
+  style. A node shut in on one side only gets no badge. A shut-in pipe is left out of the heatmap and drawn in the
+  neutral pipe colour. The rule lives in one helper, `utils/stagnant.js`.
 * Helper classes in `index.css` for the rest of the node text: `.node-readout-row/-label/-badges`,
   `.symbol-text-meta/-value` (SVG letters in symbols), `.port-letter-hot/-cold`, `.instrument-*`, `.note-*`
   (text bubble sizes from `--fs-*`), `.node-warning-icon`, `.node-off-badge`, `.node-case-badge`.
@@ -620,6 +624,12 @@ Rules:
   `formatDimensionless(value, quantity)` uses fixed decimals: `percent` 1, `percentWhole` 0, `ratio` 3, `reynolds` 0,
   `cv` 2, `temperatureDiff` 1.
 * A number never carries colour here either; colour belongs to a badge or callout.
+* **Assumed values are muted:** pressure and temperature of a port in a shut-in section (`stagnant`) use
+  `--color-text-muted`, never opacity, here and in the results panel tables, with a neutral "Shut in" badge or note
+  explaining "No flow: pressure and temperature are assumed, not calculated." Only the flagged side is muted; a fully
+  shut-in pipe or node also gets the badge. This is the one muted number, and only off the canvas. `ResultRow`'s
+  `assumed` prop (or `{ value, assumed }` per column) gives `.result-value-assumed`; `ResultShutIn` is the badge block
+  (`.result-shutin`); the data list puts its badge in `.datalist-name-cell`.
 * A section's overall verdict or state (OFF, WITHIN LIMIT, EXCEEDS 10 % LIMIT) is its `ResultSection` badge, not a
   table cell. Canvas and Results take a shared state from one helper in `utils/nodeReadouts.js`, so they cannot disagree.
 * A meter sits directly under the row it illustrates, and its heading or caption says what it shows. A valve opening has

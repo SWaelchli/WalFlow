@@ -109,7 +109,7 @@ describe('CSV export', () => {
     { id: 'drain', source: 't', sourceHandle: 'port-1', target: 's', data: pipeData({ label: 'Pipe 2', telemetry: { inlets: [{ density: rho }], outlets: [{ density: rho }] } }) },
   ];
 
-  const exportedRows = async (tab) => {
+  const exportedRows = async (tab, exportNodes = csvNodes, exportEdges = csvEdges) => {
     let blob;
     const create = vi.spyOn(URL, 'createObjectURL').mockImplementation((b) => { blob = b; return 'blob:x'; });
     vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
@@ -117,7 +117,7 @@ describe('CSV export', () => {
     const commandsRef = { current: null };
     render(
       <UnitProvider initialUnitSystem={UNIT_SYSTEMS.METRIC}>
-        <DataList nodes={csvNodes} edges={csvEdges} rawNodes={csvNodes} rawEdges={csvEdges} commandsRef={commandsRef} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
+        <DataList nodes={exportNodes} edges={exportEdges} rawNodes={exportNodes} rawEdges={exportEdges} commandsRef={commandsRef} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
       </UnitProvider>
     );
     fireEvent.click(screen.getByRole('button', { name: tab }));
@@ -131,10 +131,33 @@ describe('CSV export', () => {
 
   it('pipe export has the size, schedule and class columns, with a row per cell', async () => {
     const [header, row] = await exportedRows('Pipes');
-    expect(header.slice(0, 2).concat(header.slice(-4))).toEqual(['Type', 'Name', 'NPS / Size', 'Schedule', 'Pipe Class', 'Length [m]']);
+    expect(header.slice(0, 2)).toEqual(['Type', 'Name']);
     expect(header.slice(2, 4)).toEqual(['From', 'To']);
     expect(row).toHaveLength(header.length);
-    expect(row.slice(-4)).toEqual(['"2"""', 'STD', 'Custom / Manual', '25']);
+    const cell = (name) => row[header.indexOf(name)];
+    expect(header).toContain('Shut in');
+    expect([cell('NPS / Size'), cell('Schedule'), cell('Pipe Class'), cell('Length [m]')]).toEqual(['"2"""', 'STD', 'Custom / Manual', '25']);
+    expect(cell('Shut in')).toBe('');
+  });
+
+  it('the Shut in column says yes for a shut-in pipe or component, names the flagged side of a partial one, else blank', async () => {
+    const on = { stagnant: true };
+    const unit = (id, label, y, telemetry) => ({ id, type: 'heat_exchanger', position: { x: 0, y }, data: { label, telemetry } });
+    const shutNodes = [
+      unit('full', 'HX-full', 0, { inlets: [on], outlets: [on] }),
+      unit('inlet', 'HX-in', 100, { inlets: [on], outlets: [{}] }),
+      unit('outlet', 'HX-out', 200, { inlets: [{}], outlets: [on] }),
+      unit('none', 'HX-none', 300, { inlets: [{}], outlets: [{}] }),
+      unit('both', 'TCV-both', 400, { inlets: [on], outlets: [on, {}] }),
+    ];
+    const shutEdges = [{ id: 'p', source: 'full', target: 'none', data: pipeData({ telemetry: { inlets: [on], outlets: [{}] } }) }];
+    const shutIn = async (tab, nodesIn, edgesIn) => {
+      const [header, ...rows] = await exportedRows(tab, nodesIn, edgesIn);
+      return Object.fromEntries(rows.filter((r) => r.length >= header.length).map((r) => [r[1], r.slice(header.indexOf('Shut in'), header.indexOf('Shut in') + r.length - header.length + 1).join(',').replace(/^"|"$/g, '')]));
+    };
+    expect(await shutIn('Equipment', shutNodes, [])).toMatchObject({ 'HX-full': 'yes', 'HX-in': 'inlet', 'HX-out': 'outlet', 'HX-none': '', 'TCV-both': 'inlet, outlet' });
+    cleanup();
+    expect(await shutIn('Pipes', shutNodes, shutEdges)).toEqual({ 'Pipe 1': 'yes' });
   });
 
   it('equipment export has a Mass Flow column with a unit in the header; a tank has a bare number there and an empty Flow cell', async () => {
@@ -877,5 +900,56 @@ describe('two-port neutral component row', () => {
     const reverse = rowCells(-0.01);
     expect(forward.at(-1)).toBe('26.9');
     expect(reverse.at(-1)).toBe('76.9');
+  });
+});
+
+describe('shut-in rows', () => {
+  const on = { stagnant: true };
+  const unit = (id, label, y, telemetry) => ({
+    id, type: 'heat_exchanger', position: { x: 0, y },
+    data: { label, telemetry: { ...telemetry, inlets: telemetry.inlets.map((p) => ({ pressure: 3e5, temperature: 300, ...p })), outlets: telemetry.outlets.map((p) => ({ pressure: 2e5, temperature: 310, ...p })) } },
+  });
+  const rowOf = (name, tab) => {
+    if (tab === 'Equipment') fireEvent.click(screen.getByRole('button', { name: 'Equipment' }));
+    return screen.getByDisplayValue(name).closest('tr');
+  };
+  const muted = (tr) => [...tr.querySelectorAll('td.result-value')].map((td) => td.classList.contains('result-value-assumed'));
+  const mount = (ns, es) => render(
+    <UnitProvider initialUnitSystem={UNIT_SYSTEMS.METRIC}>
+      <DataList nodes={ns} edges={es} rawNodes={ns} rawEdges={es} onUpdateEdge={vi.fn()} onUpdateNode={vi.fn()} onSelectNode={vi.fn()} onSelectEdge={vi.fn()} />
+    </UnitProvider>
+  );
+
+  it('a shut-in pipe shows the badge and mutes its pressure and temperature cells', () => {
+    const pipe = { id: 'e1', source: 'n1', target: 'n2', data: { type: 'PIPE', label: 'Pipe 1', length_m: 25, diameter_m: 0.1, telemetry: { inlets: [{ ...on, pressure: 3e5, temperature: 300 }], outlets: [{ pressure: 3e5, temperature: 300 }] } } };
+    mount(nodes, [pipe]);
+    const tr = rowOf('Pipe 1');
+    expect(tr.textContent).toContain('Shut in');
+    expect(muted(tr).filter(Boolean)).toHaveLength(3);
+  });
+
+  it('a pipe at flow has no badge and no muted cells', () => {
+    const pipe = { id: 'e1', source: 'n1', target: 'n2', data: { type: 'PIPE', label: 'Pipe 1', length_m: 25, diameter_m: 0.1, telemetry: { inlets: [{ pressure: 3e5, temperature: 300 }], outlets: [{ pressure: 2e5, temperature: 300 }] } } };
+    mount(nodes, [pipe]);
+    expect(rowOf('Pipe 1').textContent).not.toContain('Shut in');
+    expect(muted(rowOf('Pipe 1')).some(Boolean)).toBe(false);
+  });
+
+  it('a component shut in on one side mutes only that side, with no badge', () => {
+    const ns = [unit('a', 'HX-A', 0, { inlets: [on], outlets: [{}] })];
+    mount(ns, []);
+    const tr = rowOf('HX-A', 'Equipment');
+    expect(tr.textContent).not.toContain('Shut in');
+    const cells = [...tr.querySelectorAll('td')];
+    const assumed = cells.filter((td) => td.classList.contains('result-value-assumed')).map((td) => td.textContent);
+    // P Start (inlet pressure) is muted; P End is not. The temperature comes from the outlet, which is not flagged.
+    expect(assumed).toEqual(['3.00']);
+  });
+
+  it('a component with every port flagged shows the badge and mutes all three cells', () => {
+    mount([unit('a', 'HX-A', 0, { inlets: [on], outlets: [on] })], []);
+    const tr = rowOf('HX-A', 'Equipment');
+    expect(tr.textContent).toContain('Shut in');
+    expect(muted(tr).filter(Boolean)).toHaveLength(3);
   });
 });

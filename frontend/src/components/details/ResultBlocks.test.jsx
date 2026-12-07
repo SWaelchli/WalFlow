@@ -57,6 +57,20 @@ describe('ResultRow', () => {
     expect(container.querySelector('.result-table-wrap table').className).toContain('result-table-dense');
   });
 
+  it('assumed mutes the whole row or single values of a multi-column row, and only values with a result carry the hover text', () => {
+    render(
+      <ResultTable columns={['Port 1', 'Port 2']}>
+        <ResultRow label="Pressure" values={[{ value: '1.0', assumed: true }, { value: '2.0' }]} />
+        <ResultRow label="Temperature" values={['20', null]} assumed />
+      </ResultTable>
+    );
+    const muted = (label) => Array.from(screen.getByText(label).closest('tr').querySelectorAll('td.result-value')).map((td) => td.classList.contains('result-value-assumed'));
+    expect(muted('Pressure')).toEqual([true, false]);
+    expect(muted('Temperature')).toEqual([true, true]);
+    expect(screen.getByText('1.0').title).toMatch(/assumed/);
+    expect(screen.getByText('2.0').title).toBe('');
+  });
+
   it('puts the hover explanation on the row', () => {
     render(<table><tbody><ResultRow label="Load" value="50" unit="%" title="Shaft power over rating" /></tbody></table>);
     expect(screen.getByText('Load').closest('tr').getAttribute('title')).toBe('Shaft power over rating');

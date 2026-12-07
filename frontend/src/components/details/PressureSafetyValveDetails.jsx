@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { useUnits } from '../../context/UnitContext';
 import { ResultSection, ResultTable, ResultRow, ResultCallout, ResultMeter } from './ResultBlocks';
 import LinePressureRows from './LinePressureRows';
+import { isSideStagnant } from '../../utils/stagnant';
 import { utilisationTone } from './resultTone';
 
 const VALVE_TYPE_LABELS = {
@@ -168,7 +169,7 @@ const PressureSafetyValveDetails = memo(function PressureSafetyValveDetails({ no
           {isCycling ? (
             <ResultRow label="Inlet cycles between" value={`${formatGaugeValue(cycleLow)} – ${formatGaugeValue(cycleHigh)}`} unit={gaugeUnit} />
           ) : (
-            <LinePressureRows label="Inlet pressure" pPa={hasResult ? pIn : null} pBarg={inletBarg} />
+            <LinePressureRows label="Inlet pressure" pPa={hasResult ? pIn : null} pBarg={inletBarg} assumed={isSideStagnant(telemetry, 'in')} />
           )}
           <ResultRow label={isCycling ? 'Average relief load' : 'Relief flow'} value={formatFlowM3s(currentQ)} unit={labels.flow} />
           <ResultRow label="Lift" text value={liftText} />

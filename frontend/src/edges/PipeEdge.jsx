@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { getSmoothStepPath } from '@xyflow/react';
 import { useUnits } from '../context/UnitContext';
+import { isPipeStagnant } from '../utils/stagnant';
 
 /**
  * Custom Color Interpolation Utilities for Heatmaps
@@ -12,6 +13,10 @@ export function getHeatmapColor(edgeData, heatmapMode = 'default', activeRange) 
   }
 
   const telemetry = edgeData?.telemetry || {};
+  // Assumed pressure and temperature of a shut-in pipe are not shown on the heatmap
+  if ((heatmapMode === 'pressure' || heatmapMode === 'temperature') && isPipeStagnant(telemetry)) {
+    return edgeData?.selected ? 'var(--color-primary)' : 'var(--color-brand-ink)';
+  }
   // Compute average pressure/temp/flow across inlet and outlet ports if available
   const p_in = telemetry.inlets?.[0]?.pressure != null ? telemetry.inlets[0].pressure / 100000.0 : 0;
   const p_out = telemetry.outlets?.[0]?.pressure != null ? telemetry.outlets[0].pressure / 100000.0 : 0;

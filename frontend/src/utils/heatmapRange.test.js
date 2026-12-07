@@ -28,6 +28,22 @@ describe('computeHeatmapRange', () => {
     expect(v.max).toBeCloseTo(2e-3 / area, 6);
   });
 
+  it.each([
+    ['pressure', { min: 2.123456, max: 5 }],
+    ['temperature', { min: 300 - 273.15, max: 305 - 273.15 }],
+  ])('a shut-in pipe does not stretch the %s scale', (mode, expected) => {
+    const shutIn = edge('s', 90e5, 90e5, 0);
+    shutIn.data.telemetry.inlets[0] = { ...shutIn.data.telemetry.inlets[0], temperature: 500, stagnant: true };
+    expect(computeHeatmapRange({ ...base, edges: [...edges, shutIn], mode })).toEqual(expected);
+  });
+
+  it.each(['volumeflow', 'velocity'])('a shut-in pipe still counts in the %s scale', (mode) => {
+    const shutIn = edge('s', 1e5, 1e5, 5e-3);
+    shutIn.data.telemetry.inlets[0].stagnant = true;
+    const without = computeHeatmapRange({ ...base, edges, mode });
+    expect(computeHeatmapRange({ ...base, edges: [...edges, shutIn], mode }).max).toBeGreaterThan(without.max);
+  });
+
   it('falls back when there are no results or all values are equal', () => {
     expect(computeHeatmapRange({ ...base, edges: [{ id: 'x', data: {} }], mode: 'pressure' })).toEqual({ min: 0, max: 6 });
     expect(computeHeatmapRange({ ...base, edges: [edge('a', 3e5, 3e5, 0)], mode: 'pressure' })).toEqual({ min: 0, max: 6 });

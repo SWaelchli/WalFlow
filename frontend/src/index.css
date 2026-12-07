@@ -802,6 +802,11 @@ textarea:focus-visible,
   color: var(--color-text-primary);
 }
 .result-value-text { font-family: var(--font-sans); font-weight: 600; white-space: normal; }
+/* An assumed value of a shut-in section (no flow): muted text, never opacity. Also used in the data list cells. */
+.result-value-assumed { color: var(--color-text-muted); }
+.result-shutin { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-sm); }
+/* Name input and its shut-in badge in a data list row */
+.datalist-name-cell { display: flex; align-items: center; gap: var(--space-sm); }
 .result-unit { margin-left: var(--space-sm); white-space: nowrap; font-family: var(--font-sans); font-size: var(--fs-xs); font-weight: 500; color: var(--color-text-secondary); }
 .result-caption { font-size: var(--fs-sm); color: var(--color-text-secondary); }
 .result-caption-sm { font-size: var(--fs-xs); color: var(--color-text-secondary); }
@@ -2103,7 +2108,7 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
 .node-readout-meta   { font-size: var(--fs-canvas-meta); font-weight: 500; color: var(--color-text-secondary); }
 .node-readout-badges { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); -webkit-text-stroke: 0; text-shadow: none; }
 
-.status-badge          { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-sm); border: 1px solid; border-radius: var(--radius-full); font-size: var(--fs-canvas-meta); font-weight: 700; line-height: 1.5; }
+.status-badge          { display: inline-flex; align-items: center; gap: var(--space-xs); padding: 0 var(--space-sm); border: 1px solid; border-radius: var(--radius-full); font-size: var(--fs-canvas-meta); font-weight: 700; line-height: 1.5; white-space: nowrap; flex-shrink: 0; }
 .status-badge-neutral  { color: var(--color-text-secondary);      background: var(--color-surface-muted); border-color: var(--color-border); }
 .status-badge-success  { color: var(--color-success-text);        background: var(--color-success-tint);  border-color: var(--color-success-border); }
 .status-badge-warning  { color: var(--color-warning-text-strong); background: var(--color-warning-bg);    border-color: var(--color-warning-border); }

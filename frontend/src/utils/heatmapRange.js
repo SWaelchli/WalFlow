@@ -1,4 +1,5 @@
 import { getEffectiveEdgeData } from './case_resolver';
+import { isPipeStagnant } from './stagnant';
 
 // Range shown when there is nothing to scale to (no results yet, or all values equal)
 const FALLBACK_RANGE = {
@@ -41,6 +42,8 @@ export function computeHeatmapRange({ edges, cases, activeCaseId, telemetryMode,
     edges.forEach((e) => {
       const effective = getEffectiveEdgeData(e, cases, c.id, telemetryMode);
       const tele = effective.telemetry || e.data?.telemetry || {};
+      // Assumed pressure and temperature of a shut-in pipe must not stretch the scale
+      if ((mode === 'pressure' || mode === 'temperature') && isPipeStagnant(tele)) return;
       [tele.inlets?.[0], tele.outlets?.[0]].forEach((port) => {
         const v = portValue(mode, port, e.data);
         if (v !== null) {

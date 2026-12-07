@@ -3,6 +3,8 @@ import JunctionPortsDetails from './JunctionPortsDetails';
 import GenericDetails from './GenericDetails';
 import PressureSafetyValveDetails from './PressureSafetyValveDetails';
 import RuptureDiscDetails from './RuptureDiscDetails';
+import { ResultShutIn } from './ResultBlocks';
+import { isNodeStagnant, isPipeStagnant } from '../../utils/stagnant';
 
 // Detail views that draw charts pull in recharts, so they load on first use.
 const PumpDetails = lazy(() => import('./PumpDetails'));
@@ -56,5 +58,13 @@ export default function ResultsPanel({ selectedNode, selectedEdge, allNodes, all
     }
   };
 
-  return <div className="result-list"><Suspense fallback={null}>{renderContent()}</Suspense></div>;
+  const telemetry = (selectedEdge || selectedNode).data?.telemetry;
+  const shutIn = isEdge ? isPipeStagnant(telemetry) : isNodeStagnant(telemetry);
+
+  return (
+    <div className="result-list">
+      {shutIn && <ResultShutIn />}
+      <Suspense fallback={null}>{renderContent()}</Suspense>
+    </div>
+  );
 }

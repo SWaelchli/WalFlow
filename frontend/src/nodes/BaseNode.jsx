@@ -4,6 +4,7 @@ import { RotateButton } from '../components/canvas/NodeRotationHandle';
 import StatusBadge from '../components/common/StatusBadge';
 import { WarningIcon } from '../components/symbols/IconLibrary';
 import { isNodeOff } from '../utils/nodeReadouts';
+import { isNodeStagnant, SHUT_IN_LABEL, SHUT_IN_TITLE } from '../utils/stagnant';
 import { readoutSide, sideReadoutStyle } from '../utils/readoutPlacement';
 
 /**
@@ -28,6 +29,7 @@ export default function BaseNode({
   const rotation = data.rotation || 0;
   const sensing = useMemo(() => data.sensing || {}, [data.sensing]);
   const off = isNodeOff(data);
+  const shutIn = isNodeStagnant(data.telemetry);
   const sideways = Math.abs(rotation % 180) === 90;
   // Sides that a port or signal pin faces on screen, as measured by React Flow (only needed for the sideways readout)
   const facing = useStore((s) => {
@@ -56,9 +58,9 @@ export default function BaseNode({
 
       {/* Centred under the symbol and kept out of the node box, so a long readout neither shifts the text nor moves the pins.
           On a node turned 90 or 270 degrees it sits beside the symbol, clear of the vertical pipe runs. */}
-      {(footer || off || data.hasCaseOverrides || warningMessage) && (
+      {(footer || off || shutIn || data.hasCaseOverrides || warningMessage) && (
         <div style={footerStyle || (side !== 'below' ? sideReadoutStyle(side, height) : { position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', width: 'max-content', textAlign: 'center', marginTop: `${5 + footerOffset}px` })}>
-          {(off || data.hasCaseOverrides || warningMessage) && (
+          {(off || shutIn || data.hasCaseOverrides || warningMessage) && (
             <div className="node-off-badge">
               {data.hasCaseOverrides && (
                 <span
@@ -83,6 +85,7 @@ export default function BaseNode({
                 </span>
               )}
               {off && <StatusBadge kind="danger" title="Component is currently inactive (Off)">OFF</StatusBadge>}
+              {shutIn && <StatusBadge kind="neutral" title={SHUT_IN_TITLE}>{SHUT_IN_LABEL.toUpperCase()}</StatusBadge>}
             </div>
           )}
           {footer}

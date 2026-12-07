@@ -2,6 +2,7 @@ import { useUnits } from '../../context/UnitContext';
 import { junctionPortCount } from '../../utils/junctionLayout';
 import { boundaryPortCount, BOUNDARY_PORT_TYPES } from '../../utils/boundaryLayout';
 import { NO_FLOW_M3S, netMassFlow, flowBoundarySetpoint } from '../../utils/nodeReadouts';
+import { isPortStagnant, SHUT_IN_LABEL, SHUT_IN_TITLE } from '../../utils/stagnant';
 import { ResultSection, ResultTable, ResultRow } from './ResultBlocks';
 
 // Flow is positive into the component; a port without a pipe has no result
@@ -41,8 +42,11 @@ export default function JunctionPortsDetails({ node, allEdges = [] }) {
         <ResultRow label="Direction" text title="In: flow enters this component; Out: flow leaves it; Not connected: no pipe on this port"
           values={perPort((p) => directionOf(p.flow_rate || 0), telemetryPorts ? 'Not connected' : null)} />
         <ResultRow label="Flow" labelUnit={labels.flow} values={perPort((p) => formatFlowM3s(Math.abs(p.flow_rate || 0)))} />
-        <ResultRow label="Pressure" labelUnit={labels.pressureAbs} values={perPort((p) => formatPressurePa(p.pressure))} />
-        <ResultRow label="Temperature" labelUnit={labels.temperature} values={perPort((p) => formatTemperatureK(p.temperature))} />
+        {indices.some((k) => isPortStagnant(ports[k])) && (
+          <ResultRow label="State" text title={SHUT_IN_TITLE} values={perPort((p) => (isPortStagnant(p) ? SHUT_IN_LABEL : '—'))} />
+        )}
+        <ResultRow label="Pressure" labelUnit={labels.pressureAbs} values={perPort((p) => ({ value: formatPressurePa(p.pressure), assumed: isPortStagnant(p) }))} />
+        <ResultRow label="Temperature" labelUnit={labels.temperature} values={perPort((p) => ({ value: formatTemperatureK(p.temperature), assumed: isPortStagnant(p) }))} />
       </ResultTable>
     </ResultSection>
       {isTank && (

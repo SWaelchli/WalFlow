@@ -152,6 +152,43 @@ describe('ResultsPanel dispatches each node type to its view', () => {
     });
   });
 
+  describe('shut-in sections', () => {
+    const flagged = (flow, p) => ({ ...port(flow, p), stagnant: true });
+    const mutedCells = (container, label) => Array.from(Array.from(container.querySelectorAll('tr')).find((tr) => tr.firstChild.textContent.startsWith(label)).querySelectorAll('td.result-value')).map((td) => td.classList.contains('result-value-assumed'));
+
+    it.each([
+      ['component with every port flagged', { selectedNode: node('x', 'check_valve', { telemetry: { inlets: [flagged(0, 200000)], outlets: [flagged(0, 200000)] } }) }, true],
+      ['component with only the inlet flagged', { selectedNode: node('x', 'check_valve', { telemetry: { inlets: [flagged(0, 200000)], outlets: [port(0, 100000)] } }) }, false],
+      ['component without a flag', { selectedNode: node('x', 'check_valve', { telemetry: { inlets: [port(0.001, 200000)], outlets: [port(0.001, 190000)] } }) }, false],
+      ['pipe with one flagged end', { selectedEdge: { id: 'e1', source: 'a', target: 'b', data: { diameter_m: 0.05, length_m: 10, telemetry: { inlets: [flagged(0, 200000)], outlets: [port(0, 200000)] } } }, allNodes: [node('a', 'tank', {}), node('b', 'tank', {})] }, true],
+    ])('badge: %s', async (_n, props, shown) => {
+      const { container } = await renderPanel(props);
+      expect(container.querySelector('.result-shutin') !== null).toBe(shown);
+    });
+
+    it('generic component mutes only the flagged port values', async () => {
+      const { container } = await renderPanel({ selectedNode: node('x', 'check_valve', { telemetry: { inlets: [flagged(0, 200000)], outlets: [port(0.001, 100000)] } }) });
+      expect(mutedCells(container, 'Upstream Pressure')).toEqual([true]);
+      expect(mutedCells(container, 'Downstream Pressure')).toEqual([false]);
+    });
+
+    it('junction shows a State row and mutes the pressure and temperature of the flagged port only', async () => {
+      const { container } = await renderPanel({ selectedNode: node('j', 'junction', { num_ports: 2, telemetry: { ports: [port(0.002, 200000), flagged(0, 150000)] } }) });
+      expect(rowCells(container, 'State')).toEqual(['State', '—', 'Shut in', '—']);
+      expect(mutedCells(container, 'Pressure')).toEqual([false, true, false]);
+      expect(mutedCells(container, 'Temperature')).toEqual([false, true, false]);
+      expect(container.querySelector('.result-shutin')).toBeNull();
+    });
+
+    it.each([
+      ['junction without a flagged port', [port(0.002, 200000), port(-0.002, 190000)]],
+      ['junction whose only flagged port is beyond the shown ports', [port(0.002, 200000), port(-0.002, 190000), port(0, 190000), flagged(0, 150000)]],
+    ])('%s has no State row', async (_n, ports) => {
+      const { container } = await renderPanel({ selectedNode: node('j', 'junction', { num_ports: 3, telemetry: { ports } }) });
+      expect(Array.from(container.querySelectorAll('tr')).some((tr) => tr.firstChild.textContent === 'State')).toBe(false);
+    });
+  });
+
   it('renders nothing when nothing is selected', () => {
     const { container } = renderNow({});
     expect(container.textContent).toBe('');

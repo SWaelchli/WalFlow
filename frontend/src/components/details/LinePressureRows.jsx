@@ -7,14 +7,14 @@ import { ResultRow } from './ResultBlocks';
  * its gauge value in a row of its own (the gauge value is a result, not part of the unit). `pPa` is absolute in Pa,
  * `pBarg` the same pressure in bar(g); both null while there is no result.
  */
-export default function LinePressureRows({ label, pPa, pBarg }) {
+export default function LinePressureRows({ label, pPa, pBarg, assumed = false }) {
   const { labels, formatGaugeValue, formatPressurePa, pressureBasis } = useUnits();
   const none = pPa == null || pBarg == null;
-  const gaugeRow = (text) => <ResultRow label={text} value={none ? null : formatGaugeValue(pBarg)} unit={none ? null : labels.pressureGauge} />;
+  const gaugeRow = (text) => <ResultRow label={text} value={none ? null : formatGaugeValue(pBarg)} unit={none ? null : labels.pressureGauge} assumed={assumed} />;
   if (pressureBasis === 'gauge') return gaugeRow(label);
   return (
     <>
-      <ResultRow label={label} value={none ? null : formatPressurePa(pPa)} unit={none ? null : labels.pressureAbs} />
+      <ResultRow label={label} value={none ? null : formatPressurePa(pPa)} unit={none ? null : labels.pressureAbs} assumed={assumed} />
       {gaugeRow(`${label} (gauge)`)}
     </>
   );

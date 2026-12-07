@@ -4,6 +4,8 @@ import { componentLabel } from '../../constants/componentLabels';
 import { NEUTRAL_TYPES } from '../../utils/networkValidation';
 import { BOUNDARY_PORT_TYPES } from '../../utils/boundaryLayout';
 import { neutralPorts, firstPiped, netPortFlow, junctionThroughflow, netMassFlow, ownerNodeId } from '../../utils/nodeReadouts';
+import { isPortStagnant, isNodeStagnant, isPipeStagnant, shutInCsvValue, SHUT_IN_LABEL, SHUT_IN_TITLE } from '../../utils/stagnant';
+import StatusBadge from '../common/StatusBadge';
 import { npsLabel, pipeSummaryText } from '../../utils/pipeSizeLabel';
 import { TrashIcon, SpinnerIcon, ArrowUpIcon, ArrowDownIcon, SortIcon, WarningIcon, CheckIcon, DragHandleIcon, CrossIcon } from '../symbols/IconLibrary';
 import { getScheduleStandardOptions, getScheduleDataset, listSchedules, scheduleLabel, DEFAULT_SCHEDULE_STANDARD } from '../../utils/pipe_schedules';
@@ -213,7 +215,7 @@ function ReliefDeviceResult({ result, hasResults, formatPressure, unit, formatPr
 
 // A case has results once the solver has returned KPIs or telemetry for it
 
-const ROW_ENTRY_KEYS = ['type', 'id', 'originalIndex', 'label', 'displayType', 'flow', 'dp', 'pStart', 'pEnd', 'temp', 'velocity', 'length', 'massFlow', 'from', 'to'];
+const ROW_ENTRY_KEYS = ['type', 'id', 'originalIndex', 'label', 'displayType', 'flow', 'dp', 'pStart', 'pEnd', 'temp', 'velocity', 'length', 'massFlow', 'from', 'to', 'shutIn', 'stagStart', 'stagEnd', 'stagTemp'];
 // An entry is rebuilt on every list change; a row only needs to render again when what it shows has changed
 function sameRowProps(prev, next) {
   const keys = Object.keys(next);
@@ -326,6 +328,7 @@ const DataListRow = React.memo(function DataListRow({
             <td style={{ padding: '8px', color: 'var(--color-text-muted)', fontSize: 'var(--fs-xs)' }} title={sortActive ? 'Clear sorting to reorder rows' : 'Drag to reorder'}>{sortActive ? "—" : <DragHandleIcon size={12} />}</td>
             <td style={{ padding: '8px', color: 'var(--color-text-secondary)', fontWeight: '600' }}>{entry.displayType}</td>
             <td style={{ padding: '8px' }}>
+              <div className="datalist-name-cell">
               <input 
                 aria-label={`${rowLabel} name`}
                 style={{ width: '110px', fontSize: 'var(--fs-xs)', border: '1px solid var(--color-border)', padding: '3px 6px', borderRadius: '5px', fontWeight: '700', color: 'var(--color-text-primary)', outline: 'none' }}
@@ -338,6 +341,8 @@ const DataListRow = React.memo(function DataListRow({
                 onDragStart={(e) => e.stopPropagation()}
                 draggable={false}
               />
+              {entry.shutIn && <StatusBadge kind="neutral" title={SHUT_IN_TITLE}>{SHUT_IN_LABEL}</StatusBadge>}
+              </div>
             </td>
             {activeTab === 'pipes' && <td style={{ padding: '8px', color: 'var(--color-text-secondary)' }}>{entry.from}</td>}
             {activeTab === 'pipes' && <td style={{ padding: '8px', color: 'var(--color-text-secondary)' }}>{entry.to}</td>}
@@ -353,9 +358,9 @@ const DataListRow = React.memo(function DataListRow({
               {formatVelocity(entry.velocity)}
             </td>
             <td className="result-value" style={{ padding: '8px' }}>{formatDiffPressure(entry.dp, 3)}</td>
-            <td className="result-value" style={{ padding: '8px' }}>{formatPressure(entry.pStart)}</td>
-            <td className="result-value" style={{ padding: '8px' }}>{formatPressure(entry.pEnd)}</td>
-            <td className="result-value" style={{ padding: '8px' }}>{formatTemperatureK(entry.temp)}</td>
+            <td className={`result-value${entry.shutIn || entry.stagStart ? ' result-value-assumed' : ''}`} style={{ padding: '8px' }} title={entry.stagStart && !entry.shutIn ? SHUT_IN_TITLE : undefined}>{formatPressure(entry.pStart)}</td>
+            <td className={`result-value${entry.shutIn || entry.stagEnd ? ' result-value-assumed' : ''}`} style={{ padding: '8px' }} title={entry.stagEnd && !entry.shutIn ? SHUT_IN_TITLE : undefined}>{formatPressure(entry.pEnd)}</td>
+            <td className={`result-value${entry.shutIn || entry.stagTemp ? ' result-value-assumed' : ''}`} style={{ padding: '8px' }} title={entry.stagTemp && !entry.shutIn ? SHUT_IN_TITLE : undefined}>{formatTemperatureK(entry.temp)}</td>
             {activeTab === 'pipes' && (
               <td style={{ padding: '8px' }} onClick={(e) => e.stopPropagation()}>
                 {!isNode ? (
@@ -776,8 +781,11 @@ export default function DataList({
         const bNet = isBoundary ? netPortFlow(telemetry) : null;
         // A tank shows its net exchange as mass flow (volumes at different temperatures do not balance); a junction its throughflow
         const massFlow = node.type === 'tank' ? netMassFlow(node.id, telemetry, edges) : null;
-        const pStart = (isBoundary ? bPort : neutral ? neutral.up : telemetry?.inlets?.[0])?.pressure ?? null;
-        const pEnd = (isBoundary ? bPort : neutral ? neutral.down : telemetry?.outlets?.[0])?.pressure ?? null;
+        const startPort = isBoundary ? bPort : neutral ? neutral.up : telemetry?.inlets?.[0];
+        const endPort = isBoundary ? bPort : neutral ? neutral.down : telemetry?.outlets?.[0];
+        const tempPort = isBoundary ? bPort : neutral ? neutral.down : (telemetry?.outlets?.[0]?.temperature != null ? telemetry.outlets[0] : telemetry?.inlets?.[0]);
+        const pStart = startPort?.pressure ?? null;
+        const pEnd = endPort?.pressure ?? null;
         return {
           ...ref, originalIndex: index, item: node, label: node.data.label || node.id,
           displayType: componentLabel(node.type),
@@ -787,6 +795,11 @@ export default function DataList({
           pStart: pStart != null ? pStart / 100000 : null,
           pEnd: pEnd != null ? pEnd / 100000 : null,
           temp: isBoundary ? (bPort?.temperature ?? null) : neutral ? (neutral.down.temperature ?? null) : (telemetry?.outlets?.[0]?.temperature ?? telemetry?.inlets?.[0]?.temperature ?? null),
+          // Shut in: the whole node, or only the cells read from a flagged port
+          shutIn: isNodeStagnant(telemetry),
+          stagStart: isPortStagnant(startPort),
+          stagEnd: isPortStagnant(endPort),
+          stagTemp: isPortStagnant(tempPort),
           length: 0,
           velocity: null
         };
@@ -810,6 +823,8 @@ export default function DataList({
           pStart: pStart != null ? pStart / 100000 : null, pEnd: pEnd != null ? pEnd / 100000 : null,
           temp: telemetry?.outlets?.[0]?.temperature ?? telemetry?.inlets?.[0]?.temperature ?? null,
           velocity: flow != null && area > 0 ? flow / area : null,
+          shutIn: isPipeStagnant(telemetry),
+          stagStart: false, stagEnd: false, stagTemp: false,
           length: edge.data.length_m || 0
         };
       }
@@ -920,6 +935,7 @@ export default function DataList({
     const isPipes = activeTab === 'pipes';
     const headers = ["Type", "Name", ...(isPipes ? ["From", "To"] : []), `Flow [${labels.flow}]`, ...(isPipes ? [] : [`Mass Flow [${labels.massFlow}]`]), `Velocity [${labels.velocity}]`, `ΔP [${labels.pressureDiff}]`, `P Start [${labels.pressureAbs}]`, `P End [${labels.pressureAbs}]`, `Temp [${labels.temperature}]`];
     if (isPipes) headers.push("NPS / Size", "Schedule", "Pipe Class", `Length [${labels.length}]`);
+    headers.push("Shut in");
     const rows = processedItems.map(i => {
       const lenDisplay = isImperial ? (i.length * 3.280839895).toFixed(2) : i.length;
       const flowCell = i.massFlow != null ? '' : formatFlowM3s(i.flow);
@@ -929,6 +945,8 @@ export default function DataList({
         const sum = pipeSummaryText(i.item.data, scheduleOptions, classList);
         row.push(sum.size, sum.schedule, sum.pipeClass, lenDisplay);
       }
+      // 'yes' for a fully shut-in pipe or component; a component shut in on one side names that side
+      row.push(i.shutIn ? 'yes' : shutInCsvValue(i.item?.data?.telemetry));
       return row;
     });
     const blob = new Blob([buildCsv(headers, rows)], { type: 'text/csv;charset=utf-8;' });

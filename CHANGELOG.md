@@ -8,6 +8,7 @@ All notable changes to the WälFlow project will be documented in this file.
 
 ### Added
 - **Dark mode:** a Theme setting (Light / Dark / System, default Light) in Settings > Global, remembered per user. It covers the whole app, including the canvas, equipment symbols and charts.
+- **Shut-in sections:** pipes and equipment shut in at zero flow (behind a stopped PD pump, a seated check valve or a closed relief device) are marked "Shut in"; their assumed pressure and temperature are greyed in the data list and results, left out of the pipe heatmap, and flagged in the CSV.
 
 ### Changed
 - **Pressure instruments** follow the global gauge/absolute setting unless their basis is set on the instrument; alarm limits keep their meaning when the basis changes.

@@ -3,6 +3,7 @@ import { useUnits } from '../../context/UnitContext';
 import { ResultSection, ResultTable, ResultRow, ResultMeter } from './ResultBlocks';
 import { utilisationTone } from './resultTone';
 import LinePressureRows from './LinePressureRows';
+import { isSideStagnant } from '../../utils/stagnant';
 
 const STATUS_BADGES = {
   intact: { text: 'INTACT', kind: 'success' },
@@ -58,7 +59,7 @@ export default function RuptureDiscDetails({ node, unmitigatedTelemetry }) {
 
       <ResultSection title="Operational Telemetry & Safety Baseline">
         <ResultTable>
-          <LinePressureRows label="Mitigated Line Pressure" pPa={pIn} pBarg={pInBarg} />
+          <LinePressureRows label="Mitigated Line Pressure" pPa={pIn} pBarg={pInBarg} assumed={isSideStagnant(telemetry, 'in')} />
           <ResultRow label="Relief Flow (Q relief)" value={formatFlowM3s(Math.abs(actualFlow))} unit={labels.flow} />
           <ResultRow label="Unmitigated Peak Pressure" value={formatPressurePa(pUnmitigatedIn)} unit={labels.pressureAbs} />
           <ResultRow label="Capacity Used (of rated flow at 110 % burst)" value={formatDimensionless(capacityPct, 'percent')} unit="%" />

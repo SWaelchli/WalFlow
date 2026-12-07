@@ -2,6 +2,7 @@ import React from 'react';
 import { WarningIcon, InfoIcon } from '../symbols/IconLibrary';
 import StatusBadge from '../common/StatusBadge';
 import ChartLegend from './ChartLegend';
+import { SHUT_IN_LABEL, SHUT_IN_TITLE } from '../../utils/stagnant';
 
 // Shared blocks of the inspector Results tab (MASTER.md "Results display"). Views pass data; the look is in index.css.
 
@@ -46,11 +47,12 @@ export function ResultTable({ columns, children }) {
 
 const hasValue = (v) => v !== null && v !== undefined && v !== '';
 
-function Cell({ value, unit, text }) {
-  const cls = `result-value${text ? ' result-value-text' : ''}`;
+function Cell({ value, unit, text, assumed }) {
+  const cls = `result-value${text ? ' result-value-text' : ''}${assumed ? ' result-value-assumed' : ''}`;
+  const title = assumed ? SHUT_IN_TITLE : undefined;
   if (!hasValue(value) || value === '—') return <td className={cls}>—</td>;
   return (
-    <td className={cls}>
+    <td className={cls} title={title}>
       {value}
       {hasValue(unit) && <span className="result-unit">{unit}</span>}
     </td>
@@ -63,7 +65,7 @@ function Cell({ value, unit, text }) {
  * `text` marks the value(s) as words (sans font, not mono). `labelUnit` shows one unit after the label
  * instead of after every value (ports, cases).
  */
-export function ResultRow({ label, value, unit, values, title, text = false, labelUnit }) {
+export function ResultRow({ label, value, unit, values, title, text = false, labelUnit, assumed = false }) {
   return (
     <tr title={title}>
       <td className="result-label">
@@ -72,10 +74,20 @@ export function ResultRow({ label, value, unit, values, title, text = false, lab
       </td>
       {values
         ? values.map((v, i) => (v !== null && typeof v === 'object' && 'value' in v
-          ? <Cell key={i} value={v.value} unit={v.unit} text={text} />
-          : <Cell key={i} value={v} text={text} />))
-        : <Cell value={value} unit={unit} text={text} />}
+          ? <Cell key={i} value={v.value} unit={v.unit} text={text} assumed={assumed || v.assumed} />
+          : <Cell key={i} value={v} text={text} assumed={assumed} />))
+        : <Cell value={value} unit={unit} text={text} assumed={assumed} />}
     </tr>
+  );
+}
+
+/** Neutral "Shut in" badge of a pipe or component at zero flow, above its result sections. */
+export function ResultShutIn() {
+  return (
+    <div className="result-shutin">
+      <StatusBadge kind="neutral" title={SHUT_IN_TITLE}>{SHUT_IN_LABEL}</StatusBadge>
+      <span className="result-caption-sm">{SHUT_IN_TITLE}</span>
+    </div>
   );
 }
 

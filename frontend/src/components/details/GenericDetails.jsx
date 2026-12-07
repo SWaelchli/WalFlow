@@ -4,6 +4,7 @@ import { useUnits } from '../../context/UnitContext';
 import { isNeutralPort, NEUTRAL_TYPES } from '../../utils/networkValidation';
 import { portTitle } from '../../utils/portLabels';
 import { neutralPorts, heatExchangerReadout } from '../../utils/nodeReadouts';
+import { isPortStagnant } from '../../utils/stagnant';
 import NeutralFlowCaption from './NeutralFlowCaption';
 import { ResultSection, ResultTable, ResultRow, ResultCallout } from './ResultBlocks';
 
@@ -40,19 +41,27 @@ export default function GenericDetails({ node, edge, allNodes = [], allEdges = [
   let pDown = 0;
   let temp = 293.15;
 
+  // The port each value is read from, so a value of a shut-in port shows as assumed
+  let upPort;
+  let downPort;
+  let tempPort;
+
   if (neutral) {
-    pUp = neutral.up.pressure ?? 101325;
-    pDown = neutral.down.pressure ?? 101325;
-    temp = neutral.up.temperature ?? neutral.down.temperature ?? 293.15;
+    upPort = neutral.up;
+    downPort = neutral.down;
+    tempPort = neutral.up.temperature != null ? neutral.up : neutral.down;
   } else if (isReverse) {
-    pUp = outlets[0]?.pressure ?? 101325;
-    pDown = inlets[0]?.pressure ?? 101325;
-    temp = outlets[0]?.temperature ?? inlets[0]?.temperature ?? 293.15;
+    upPort = outlets[0];
+    downPort = inlets[0];
+    tempPort = outlets[0]?.temperature != null ? outlets[0] : inlets[0];
   } else {
-    pUp = inlets[0]?.pressure ?? 101325;
-    pDown = outlets[0]?.pressure ?? 101325;
-    temp = inlets[0]?.temperature ?? outlets[0]?.temperature ?? 293.15;
+    upPort = inlets[0];
+    downPort = outlets[0];
+    tempPort = inlets[0]?.temperature != null ? inlets[0] : outlets[0];
   }
+  pUp = upPort?.pressure ?? 101325;
+  pDown = downPort?.pressure ?? 101325;
+  temp = tempPort?.temperature ?? 293.15;
 
   const dpPa = Math.max(0, pUp - pDown);
 
@@ -159,11 +168,11 @@ export default function GenericDetails({ node, edge, allNodes = [], allEdges = [
       {neutral && <NeutralFlowCaption telemetry={telemetry} />}
 
       <ResultTable>
-        <ResultRow label="Upstream Pressure" value={formatPressurePa(pUp)} unit={labels.pressureAbs} />
-        <ResultRow label="Downstream Pressure" value={formatPressurePa(pDown)} unit={labels.pressureAbs} />
+        <ResultRow label="Upstream Pressure" value={formatPressurePa(pUp)} unit={labels.pressureAbs} assumed={isPortStagnant(upPort)} />
+        <ResultRow label="Downstream Pressure" value={formatPressurePa(pDown)} unit={labels.pressureAbs} assumed={isPortStagnant(downPort)} />
         <ResultRow label="Pressure Drop (ΔP)" value={formatDiffPressurePa(dpPa, 3)} unit={labels.pressureDiff} />
         <ResultRow label="Flow Rate" value={formatFlowM3s(Math.abs(flowM3s))} unit={labels.flow} />
-        <ResultRow label="Temperature" value={formatTemperatureK(temp)} unit={labels.temperature} />
+        <ResultRow label="Temperature" value={formatTemperatureK(temp)} unit={labels.temperature} assumed={isPortStagnant(tempPort)} />
         {heatRows}
         {pipeRows}
       </ResultTable>
