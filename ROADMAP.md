@@ -45,6 +45,12 @@ Items move between releases as priorities change. 0.2.x releases add features wi
   * **Decided:** adds to it; both show one shared editor.
   * **Done in 0.2.4:** `AllowedPipeClassesEditor` is used in Settings › Project and in a new Allowed Pipe Classes section of the Project Manager; owners edit, other members see it read-only; a change to the active project applies to the open drawing at once.
 
+### ⚙️ Physics & Simulation
+
+- [ ] **💧 Draw Suction Limit Defaults to the Vapour Pressure**
+  * **Problem:** a draw (flow boundary) has a minimum suction pressure of 0 bar(a) by default. A real draw cannot pull a liquid below its vapour pressure (water at 20 °C: about 0.023 bar(a)), so with the default a starved draw holds its port at a pressure the liquid cannot reach.
+  * **Plan:** make the default minimum suction pressure the vapour pressure of the drawing's fluid at the draw's temperature, kept as a user value when set. Check whether saved drawings store the value or rely on the default: drawings that rely on it change their results when a draw is on its limit, so the changelog must say so. No file format change.
+
 ### 🐛 Maintenance
 
 - [x] **📦 Bundle Size and Chunk Warnings**

@@ -10,6 +10,8 @@ from walflow_paths import EXAMPLES_DIR
 from simulation.schemas import ReactFlowGraph
 from simulation.graph_parser import GraphParser
 from simulation.equipment.base_node import total_of
+from simulation.equipment.component_link import canvas_id
+from simulation.equipment.pipe import Pipe
 from simulation.solver import NetworkSolver
 from networks import neutral_graph, generate_stress_network
 
@@ -103,7 +105,8 @@ def test_edited_flow_boundaries_converge_in_few_warm_iterations(example, case_na
 def test_draws_beyond_the_supply_are_limited_by_newton(factor, example, case_name, clean_warm_start_cache):
     """Draws set above what the network can supply pull their ports down to the suction limit. The limit used to have
     zero slope, so Newton failed and fell back to Levenberg-Marquardt. It must now converge by Newton, deliver less than
-    the set flow, and keep every draw at or above its minimum suction pressure."""
+    the set flow, and keep every draw at or above its minimum suction pressure. A starved draw can leave static pressure
+    below vacuum in fast pipes nearby; the physical validity check must then flag that node as negative absolute pressure."""
     data, case = _load_example(example, case_name)
     for node in data["nodes"]:
         if node["type"] == "flow_boundary":
@@ -119,3 +122,15 @@ def test_draws_beyond_the_supply_are_limited_by_newton(factor, example, case_nam
     assert delivered < sum(n.set_flow for n in draws) * (1 - 1e-3)
     for node in draws:
         assert min(total_of(p) for p in node.outlets) >= node.min_suction_pressure - 1.0
+
+    for node in draws:
+        node.refresh_warnings()   # the service does this after each solve
+    if any(n.suction_limit_reached for n in draws):
+        below_vacuum = {canvas_id(nid) for nid, node in network.nodes.items()
+                        if not isinstance(node, Pipe) and not getattr(node, "port_hubs", None)
+                        and any(p.pressure < 0.0 for p in (*node.inlets, *node.outlets))}
+        if below_vacuum:
+            validity = stats["physical_validity"]
+            assert not validity["valid"]
+            flagged = {i["node_id"] for i in validity["issues"] if i["reason"] == "negative_absolute_pressure"}
+            assert below_vacuum <= flagged

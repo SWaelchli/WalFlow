@@ -25,7 +25,7 @@ All notable changes to the WälFlow project will be documented in this file.
 - **Pipe results** show density and dynamic and kinematic viscosity next to the Reynolds number.
 - **Pipes table and CSV** have From and To columns, which the filter also searches; the CSV also has size, schedule and pipe class.
 - **Tank** net flow is shown as mass flow (its own Mass Flow column in the Equipment table and CSV), so a balanced tank shows 0; a **flow boundary** shows its set flow with the temperature it applies at.
-- **Flow boundary** documentation states how closely the set flow is held (0.01 % per bar of back-pressure).
+- **Flow boundary** documentation states how closely the set flow is held (0.01 % per bar of back-pressure), and that a draw on its suction limit can leave nearby static pressures below vacuum, which the run reports as a warning.
 - **Canvas values** have a halo, so pipes routed behind names and values no longer hide them.
 - **Faster solve of networks with flow boundaries:** each flow boundary starts the solve at its set flow (Jeppson 48-pipe example: 10 instead of 1957 iterations), also when re-running after a set flow was edited (6 instead of up to ~2000); results unchanged.
 - **Networks with flow boundaries on their pressure limit** solve faster: the limit is solved like a check-valve seat (Jeppson 48-pipe with all draws doubled: 0.13 s instead of 0.38 s, same flows).
