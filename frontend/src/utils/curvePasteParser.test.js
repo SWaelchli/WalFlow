@@ -1,5 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { parseTwoColumnPaste, detectPumpHeaderUnits } from './curvePasteParser';
+import { parseTwoColumnPaste, detectPumpHeaderUnits, parseDecimalString } from './curvePasteParser';
+
+describe('parseDecimalString', () => {
+  it.each([
+    ['10.05', 10.05],
+    ['77,8', 77.8],
+    ['1,200.5', 1200.5],
+    ['1.200,5', 1200.5],
+    ['', null],
+    ['   ', null],
+  ])('parses %j as %j', (raw, expected) => {
+    expect(parseDecimalString(raw)).toBe(expected);
+  });
+
+  it('returns NaN for unparseable text', () => {
+    expect(Number.isNaN(parseDecimalString('abc'))).toBe(true);
+  });
+});
 
 describe('parseTwoColumnPaste', () => {
   it.each([
@@ -42,6 +59,14 @@ describe('parseTwoColumnPaste', () => {
     expect(res.rows).toEqual([{ x: 10, y: 50 }, { x: 30, y: 35 }]);
     expect(res.errors).toHaveLength(1);
     expect(res.errors[0]).toMatch(/Line 2/);
+  });
+
+  it('reports a mid-table non-numeric row as an error instead of a skipped header', () => {
+    const res = parseTwoColumnPaste('Flow\tHead\n0\t77.8\nbad line\n20\t68.0');
+    expect(res.skippedHeaders).toBe(1);
+    expect(res.rows).toEqual([{ x: 0, y: 77.8 }, { x: 20, y: 68.0 }]);
+    expect(res.errors).toHaveLength(1);
+    expect(res.errors[0]).toMatch(/Line 3.*bad line/);
   });
 });
 

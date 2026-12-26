@@ -262,7 +262,8 @@ export function validatePumpCurvePoints(pointsLminM) {
 
   const lastHead = heads[heads.length - 1];
   const secondLastHead = heads[heads.length - 2];
-  if (lastHead >= maxHead || secondLastHead < lastHead) {
+  const hasRisingTailError = lastHead >= maxHead || secondLastHead < lastHead;
+  if (hasRisingTailError) {
     errors.push('Curve must trend downward at the highest flows (last head must be below the peak head and not rise above the previous point).');
   }
 
@@ -272,11 +273,13 @@ export function validatePumpCurvePoints(pointsLminM) {
     errors.push('Extrapolated shutoff head at zero flow must be positive.');
   }
 
-  // Drooping curve warning (head rises between consecutive points)
-  for (let i = 0; i < sorted.length - 1; i += 1) {
-    if (sorted[i + 1].h > sorted[i].h) {
-      warnings.push('Head rises with flow near shutoff — drooping curve may have multiple operating points.');
-      break;
+  // Drooping curve warning (head rises between consecutive points) — only when tail check passes
+  if (!hasRisingTailError) {
+    for (let i = 0; i < sorted.length - 1; i += 1) {
+      if (sorted[i + 1].h > sorted[i].h) {
+        warnings.push('Head rises with flow near shutoff — drooping curve may have multiple operating points.');
+        break;
+      }
     }
   }
 

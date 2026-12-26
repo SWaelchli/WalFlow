@@ -96,11 +96,24 @@ function detectFormat(lines) {
 }
 
 /**
+ * Parse a single user-entered decimal string (dot or comma decimal separator).
+ * Returns `null` when blank, a finite number when valid, or `NaN` when unparseable.
+ */
+export function parseDecimalString(raw) {
+  if (raw === null || raw === undefined) return null;
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+  const s = String(raw).trim().replace(/\u00a0/g, '').replace(/\s+/g, '');
+  if (!s) return null;
+  const v = parseNumberToken(s, false);
+  return v !== null && Number.isFinite(v) ? v : NaN;
+}
+
+/**
  * Parse pasted two-column numeric text.
  *
  * Returns:
  * - `rows`: array of `{ x, y }` numeric pairs
- * - `skippedHeaders`: count of non-empty non-numeric header/text rows skipped
+ * - `skippedHeaders`: count of non-empty non-numeric header/text rows skipped before the first numeric row
  * - `extraColumnsDropped`: max number of extra numeric columns dropped from any row
  *   (e.g. pasting Q | H | Eff | NPSHr yields `extraColumnsDropped: 2`)
  * - `errors`: array of human-readable parse error messages
@@ -127,6 +140,7 @@ export function parseTwoColumnPaste(text) {
   }
 
   const { delimiter, decimalComma } = detectFormat(lines);
+  let seenNumericRow = false;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
@@ -144,11 +158,16 @@ export function parseTwoColumnPaste(text) {
     }
 
     if (nums.length >= 2) {
+      seenNumericRow = true;
       rows.push({ x: nums[0], y: nums[1] });
       const dropped = nums.length - 2;
       if (dropped > extraColumnsDropped) extraColumnsDropped = dropped;
     } else if (hasNonNumeric || nums.length === 0) {
-      skippedHeaders += 1;
+      if (!seenNumericRow) {
+        skippedHeaders += 1;
+      } else {
+        errors.push(`Line ${i + 1}: ignored non-numeric row ("${line}")`);
+      }
     } else {
       errors.push(`Line ${i + 1}: expected at least 2 numbers ("${line}")`);
     }

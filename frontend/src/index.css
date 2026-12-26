@@ -2246,11 +2246,12 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
   font-weight: 600;
   text-align: left;
 }
+.curve-points-table thead th:first-child { border-right: 1px solid var(--color-border); }
 .curve-points-col-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
 }
 .curve-points-unit-select {
   height: var(--control-h-sm);
@@ -2274,9 +2275,9 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
   height: var(--control-h-sm);
   box-sizing: border-box;
   padding: 0 var(--space-sm);
-  border: 1px solid transparent;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--color-surface);
   color: var(--color-text-primary);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
@@ -2289,6 +2290,17 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
   border-color: var(--color-primary);
   background: var(--color-surface);
   box-shadow: 0 0 0 2px var(--color-primary-glow);
+}
+.curve-points-input-invalid,
+.curve-points-input-invalid:hover,
+.curve-points-input-invalid:focus {
+  border-color: var(--color-danger);
+  background: var(--color-danger-tint);
+}
+.curve-points-sort-active {
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text-strong);
 }
 .curve-points-actions-col { width: var(--control-h-sm); text-align: center; }
 .curve-points-remove-btn {
@@ -2334,10 +2346,19 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
 }
 .curve-preview-chart {
   width: 100%;
-  height: 130px;
+  height: 150px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   padding: var(--space-xs);
   box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.curve-preview-empty {
+  color: var(--color-text-muted);
+  font-size: var(--fs-xs);
+  padding: var(--space-md);
+  text-align: center;
 }

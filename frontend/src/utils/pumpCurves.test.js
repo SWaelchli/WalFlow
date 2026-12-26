@@ -43,6 +43,16 @@ describe('validatePumpCurvePoints', () => {
     expect(errors.some((e) => pattern.test(e))).toBe(true);
   });
 
+  it('reports rising-tail error without a shutoff-droop warning', () => {
+    const { errors, warnings } = validatePumpCurvePoints([
+      { flow_lmin: 0, head_m: 50 },
+      { flow_lmin: 50, head_m: 45 },
+      { flow_lmin: 100, head_m: 48 },
+    ]);
+    expect(errors.some((e) => /trend downward/i.test(e))).toBe(true);
+    expect(warnings).toEqual([]);
+  });
+
   it('warns on a valid drooping curve without blocking it', () => {
     const { errors, warnings } = validatePumpCurvePoints([
       { flow_lmin: 0, head_m: 40 },

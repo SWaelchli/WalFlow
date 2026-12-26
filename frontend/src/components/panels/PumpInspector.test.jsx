@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { useState } from 'react';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import SetupPanel from './SetupPanel';
 import PumpDetails from '../details/PumpDetails';
@@ -9,12 +10,30 @@ vi.mock('axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: []
 // recharts needs a measured container; the chart itself is not under test here
 vi.mock('recharts', () => {
   const Stub = ({ children }) => <div>{children}</div>;
-  return { ComposedChart: Stub, Line: Stub, XAxis: Stub, YAxis: Stub, CartesianGrid: Stub, ResponsiveContainer: Stub, Scatter: Stub, Legend: Stub };
+  return { ComposedChart: Stub, Line: Stub, XAxis: Stub, YAxis: Stub, CartesianGrid: Stub, ResponsiveContainer: Stub, Scatter: Stub, Legend: Stub, Tooltip: Stub };
 });
 
 afterEach(cleanup);
 
 const pumpNode = (data, type = 'centrifugal_pump') => ({ id: 'p1', type, position: { x: 0, y: 0 }, data: { label: 'P-101', flow_rated_lmin: 100, ...data } });
+
+const renderStatefulInspector = (initialNode, unitSystem = UNIT_SYSTEMS.METRIC) => {
+  const onUpdate = vi.fn();
+  function Wrapper() {
+    const [node, setNode] = useState(initialNode);
+    const handleUpdate = (id, patch) => {
+      onUpdate(id, patch);
+      setNode((prev) => ({ ...prev, data: { ...prev.data, ...patch } }));
+    };
+    return (
+      <UnitProvider initialUnitSystem={unitSystem}>
+        <SetupPanel node={node} onUpdate={handleUpdate} />
+      </UnitProvider>
+    );
+  }
+  render(<Wrapper />);
+  return onUpdate;
+};
 
 const renderInspector = (node, unitSystem = UNIT_SYSTEMS.METRIC) => {
   const onUpdate = vi.fn();
@@ -171,5 +190,77 @@ describe('datasheet pump curve mode', () => {
     renderInspector(pumpB);
     expect(screen.getByLabelText('Flow unit').value).toBe('lmin');
     expect(Number(screen.getByLabelText('Flow point 2').value)).toBeCloseTo(500, 4);
+  });
+
+  it('keeps cleared cells empty and commits dot/comma decimals cleanly on blur', () => {
+    const pts = [
+      { flow_lmin: 0, head_m: 77.8 },
+      { flow_lmin: 200, head_m: 60.0 },
+      { flow_lmin: 400, head_m: 40.0 },
+    ];
+    const onUpdate = renderStatefulInspector({ ...pumpNode({ curve_mode: 'datasheet_points', curve_points: pts }), id: 'p_decimals' });
+
+    const q1 = screen.getByLabelText('Flow point 1');
+    fireEvent.change(q1, { target: { value: '' } });
+    fireEvent.blur(q1);
+    expect(q1.value).toBe('');
+    expect(onUpdate.mock.calls.at(-1)[1].curve_points[0].flow_lmin).toBe('');
+
+    const q2 = screen.getByLabelText('Flow point 2');
+    const h1 = screen.getByLabelText('Head point 1');
+    fireEvent.change(q2, { target: { value: '10.05' } });
+    fireEvent.blur(q2);
+    fireEvent.change(h1, { target: { value: '77,8' } });
+    fireEvent.blur(h1);
+
+    const committed = onUpdate.mock.calls.at(-1)[1].curve_points;
+    expect(committed[1].flow_lmin).toBeCloseTo(10.05, 6);
+    expect(committed[0].head_m).toBeCloseTo(77.8, 6);
+  });
+
+  it('navigates across cells with Enter, appends a row on last Head, and excludes remove buttons from Tab order', () => {
+    const pts = [
+      { flow_lmin: 0, head_m: 60.0 },
+      { flow_lmin: 100, head_m: 50.0 },
+      { flow_lmin: 200, head_m: 35.0 },
+    ];
+    const onUpdate = renderStatefulInspector({ ...pumpNode({ curve_mode: 'datasheet_points', curve_points: pts }), id: 'p_enter_nav' });
+
+    expect(screen.getByLabelText('Remove point 1').tabIndex).toBe(-1);
+
+    const q1 = screen.getByLabelText('Flow point 1');
+    const h1 = screen.getByLabelText('Head point 1');
+    const q2 = screen.getByLabelText('Flow point 2');
+    q1.focus();
+    fireEvent.keyDown(q1, { key: 'Enter' });
+    expect(document.activeElement).toBe(h1);
+    fireEvent.keyDown(h1, { key: 'Enter' });
+    expect(document.activeElement).toBe(q2);
+
+    const h3 = screen.getByLabelText('Head point 3');
+    h3.focus();
+    fireEvent.keyDown(h3, { key: 'Enter' });
+    const q4 = screen.getByLabelText('Flow point 4');
+    expect(document.activeElement).toBe(q4);
+    expect(onUpdate.mock.calls.at(-1)[1].curve_points).toHaveLength(4);
+  });
+
+  it('shows out-of-order hint and clears back to 3 blank rows with fixed preview placeholder', () => {
+    const unsortedPts = [
+      { flow_lmin: 200, head_m: 50.0 },
+      { flow_lmin: 0, head_m: 60.0 },
+      { flow_lmin: 300, head_m: 35.0 },
+    ];
+    const onUpdate = renderStatefulInspector({ ...pumpNode({ curve_mode: 'datasheet_points', curve_points: unsortedPts }), id: 'p_clear' });
+    expect(screen.getByRole('status').textContent).toMatch(/out of order/i);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const cleared = onUpdate.mock.calls.at(-1)[1].curve_points;
+    expect(cleared).toEqual([
+      { flow_lmin: '', head_m: '' },
+      { flow_lmin: '', head_m: '' },
+      { flow_lmin: '', head_m: '' },
+    ]);
+    expect(screen.getByText('Enter at least 3 valid points to preview the curve')).toBeTruthy();
   });
 });

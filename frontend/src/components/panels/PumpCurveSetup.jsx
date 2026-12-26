@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ComposedChart, Line, Scatter, XAxis, YAxis, CartesianGrid, ResponsiveContainer,
+  ComposedChart, Line, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
 import { useUnits } from '../../context/UnitContext';
 import {
@@ -9,12 +9,12 @@ import {
   LMIN_TO_GPM, GPM_TO_LMIN,
   M_TO_FT, FT_TO_M,
 } from '../../utils/converters';
-import { parseTwoColumnPaste, detectPumpHeaderUnits } from '../../utils/curvePasteParser';
+import { parseTwoColumnPaste, detectPumpHeaderUnits, parseDecimalString } from '../../utils/curvePasteParser';
 import { centrifugalCurveHeadM, validatePumpCurvePoints } from '../../utils/pumpCurves';
 import { niceTicks, formatTick } from '../../utils/chartTicks';
 import { WarningIcon } from '../symbols/IconLibrary';
 import SegmentedToggle from '../details/SegmentedToggle';
-import { CHART_TICK, CHART_GRID, CHART_MARGIN } from '../details/chartProps';
+import { CHART_TICK, CHART_GRID, CHART_MARGIN, CHART_TOOLTIP, chartAxisLabel } from '../details/chartProps';
 import CurvePointsTable from '../common/CurvePointsTable';
 
 const CURVE_MODE_OPTIONS = [
@@ -32,6 +32,12 @@ const FLOW_UNIT_OPTIONS = [
 const HEAD_UNIT_OPTIONS = [
   { value: 'm', label: 'm' },
   { value: 'ft', label: 'ft' },
+];
+
+const EMPTY_ROWS = [
+  { flow_lmin: '', head_m: '' },
+  { flow_lmin: '', head_m: '' },
+  { flow_lmin: '', head_m: '' },
 ];
 
 const flowFromLmin = (lmin, unit) => {
@@ -55,6 +61,8 @@ const formatDisplayNum = (num) => {
   if (!Number.isFinite(num)) return '';
   return String(Number(num.toPrecision(6)));
 };
+
+const isSet = (v) => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
 
 const seedPointsFromDutyPoint = (effectiveData) => {
   const qRated = Math.max(Number(effectiveData.flow_rated_lmin) || 100, 1);
@@ -106,7 +114,6 @@ export default function PumpCurveSetup({
   const [tableFlowUnit, setTableFlowUnit] = useState(() => getInitialTableUnits(id, isImperial, flowUnit).flowUnit);
   const [tableHeadUnit, setTableHeadUnit] = useState(() => getInitialTableUnits(id, isImperial, flowUnit).headUnit);
   const [pasteNotice, setPasteNotice] = useState(null);
-  const [draftEmptyRows, setDraftEmptyRows] = useState([]);
 
   if (id !== prevId) {
     const nextUnits = getInitialTableUnits(id, isImperial, flowUnit);
@@ -114,7 +121,6 @@ export default function PumpCurveSetup({
     setTableFlowUnit(nextUnits.flowUnit);
     setTableHeadUnit(nextUnits.headUnit);
     setPasteNotice(null);
-    setDraftEmptyRows([]);
   }
 
   const updateTableFlowUnit = (nextFlow) => {
@@ -132,19 +138,20 @@ export default function PumpCurveSetup({
     [effectiveData.curve_points]
   );
 
-  // Convert canonical points to display rows for the editable table (keeping any blank user rows at the end)
-  const displayRows = useMemo(() => {
-    const mapped = canonicalPoints.map((pt) => ({
-      x: Number.isFinite(Number(pt?.flow_lmin)) ? formatDisplayNum(flowFromLmin(Number(pt.flow_lmin), tableFlowUnit)) : '',
-      y: Number.isFinite(Number(pt?.head_m)) ? formatDisplayNum(headFromM(Number(pt.head_m), tableHeadUnit)) : '',
-    }));
-    return [...mapped, ...draftEmptyRows];
-  }, [canonicalPoints, tableFlowUnit, tableHeadUnit, draftEmptyRows]);
+  // Convert canonical points to display rows for the editable table.
+  // Blank cells stay '' (never coerced to '0'); unparseable strings remain visible until fixed.
+  const displayRows = useMemo(() => canonicalPoints.map((pt) => ({
+    x: isSet(pt?.flow_lmin)
+      ? formatDisplayNum(flowFromLmin(Number(pt.flow_lmin), tableFlowUnit))
+      : (typeof pt?.flow_lmin === 'string' ? pt.flow_lmin : ''),
+    y: isSet(pt?.head_m)
+      ? formatDisplayNum(headFromM(Number(pt.head_m), tableHeadUnit))
+      : (typeof pt?.head_m === 'string' ? pt.head_m : ''),
+  })), [canonicalPoints, tableFlowUnit, tableHeadUnit]);
 
   const handleModeChange = (nextMode) => {
     if (!isNode || nextMode === curveMode) return;
     setPasteNotice(null);
-    setDraftEmptyRows([]);
     if (nextMode === 'datasheet_points' && !canonicalPoints.length) {
       const seeded = seedPointsFromDutyPoint(effectiveData);
       onUpdate(id, { curve_mode: 'datasheet_points', curve_points: seeded });
@@ -155,31 +162,19 @@ export default function PumpCurveSetup({
 
   const handleRowsChange = (nextRows) => {
     if (!isNode) return;
-    setPasteNotice(null);
-    const nextCanonical = [];
-    const nextEmpty = [];
-
-    for (const row of nextRows) {
-      const xBlank = row.x === '' || row.x === null || row.x === undefined;
-      const yBlank = row.y === '' || row.y === null || row.y === undefined;
-      if (xBlank && yBlank) {
-        nextEmpty.push({ x: '', y: '' });
-        continue;
-      }
-      const xVal = Number(row.x);
-      const yVal = Number(row.y);
-      nextCanonical.push({
-        flow_lmin: xBlank || !Number.isFinite(xVal) ? '' : flowToLmin(xVal, tableFlowUnit),
-        head_m: yBlank || !Number.isFinite(yVal) ? '' : headToM(yVal, tableHeadUnit),
-      });
-    }
-
-    setDraftEmptyRows(nextEmpty);
+    const nextCanonical = nextRows.map((row) => {
+      const xParsed = parseDecimalString(row.x);
+      const yParsed = parseDecimalString(row.y);
+      return {
+        flow_lmin: xParsed === null ? '' : (Number.isNaN(xParsed) ? String(row.x) : flowToLmin(xParsed, tableFlowUnit)),
+        head_m: yParsed === null ? '' : (Number.isNaN(yParsed) ? String(row.y) : headToM(yParsed, tableHeadUnit)),
+      };
+    });
     onUpdate(id, { curve_points: nextCanonical });
   };
 
   const handlePasteRows = (rawText) => {
-    if (!isNode) return;
+    if (!isNode) return false;
     const lines = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter((l) => l.trim().length > 0);
     let nextFlowUnit = tableFlowUnit;
     let nextHeadUnit = tableHeadUnit;
@@ -208,7 +203,6 @@ export default function PumpCurveSetup({
         flow_lmin: flowToLmin(r.x, nextFlowUnit),
         head_m: headToM(r.y, nextHeadUnit),
       }));
-      setDraftEmptyRows([]);
       onUpdate(id, { curve_points: nextCanonical });
     }
 
@@ -219,18 +213,44 @@ export default function PumpCurveSetup({
     if (detectedUnits.length > 0) notices.push(`units set to ${detectedUnits.filter(Boolean).join(', ')}`);
     if (parseErrors.length > 0) notices.push(parseErrors[0]);
     setPasteNotice(notices.length > 0 ? `${notices.join(' · ')}.` : 'No numeric rows found in pasted text.');
+    return rows.length > 0;
   };
 
   const handleSort = () => {
     if (!isNode || canonicalPoints.length < 2) return;
-    const sorted = [...canonicalPoints].sort((a, b) => (Number(a.flow_lmin) || 0) - (Number(b.flow_lmin) || 0));
+    const sorted = [...canonicalPoints].sort((a, b) => {
+      const qa = isSet(a?.flow_lmin) ? Number(a.flow_lmin) : Infinity;
+      const qb = isSet(b?.flow_lmin) ? Number(b.flow_lmin) : Infinity;
+      return qa - qb;
+    });
     onUpdate(id, { curve_points: sorted });
   };
+
+  const handleClear = () => {
+    if (!isNode) return;
+    setPasteNotice(null);
+    onUpdate(id, { curve_points: EMPTY_ROWS.map((r) => ({ ...r })) });
+  };
+
+  const isUnsorted = useMemo(() => {
+    if (curveMode !== 'datasheet_points') return false;
+    let prev = -Infinity;
+    for (const pt of canonicalPoints) {
+      if (!isSet(pt?.flow_lmin)) continue;
+      const q = Number(pt.flow_lmin);
+      if (q < prev) return true;
+      prev = q;
+    }
+    return false;
+  }, [curveMode, canonicalPoints]);
 
   const validation = useMemo(() => {
     if (curveMode !== 'datasheet_points') return { errors: [], warnings: [] };
     return validatePumpCurvePoints(canonicalPoints);
   }, [curveMode, canonicalPoints]);
+
+  const flowUnitLabel = FLOW_UNIT_OPTIONS.find((o) => o.value === tableFlowUnit)?.label || tableFlowUnit;
+  const headUnitLabel = HEAD_UNIT_OPTIONS.find((o) => o.value === tableHeadUnit)?.label || tableHeadUnit;
 
   // Build compact live preview data in the selected display units
   const preview = useMemo(() => {
@@ -349,19 +369,17 @@ export default function PumpCurveSetup({
             onYUnitChange={updateTableHeadUnit}
             onPasteRows={handlePasteRows}
             onSort={handleSort}
+            onClear={handleClear}
+            isUnsorted={isUnsorted}
             errors={validation.errors}
             warnings={validation.warnings}
             pasteNotice={pasteNotice}
             addLabel="Add point"
           />
 
-          <p className="curve-points-caption">
-            Head H = ΔP / (ρ·g); for water, 1 bar ≈ 10.2 m.
-          </p>
-
-          {preview && (
-            <div className="curve-preview-chart" aria-label="Pump curve preview">
-              <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 240, height: 130 }}>
+          <div className="curve-preview-chart" aria-label="Pump curve preview">
+            {preview ? (
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 240, height: 150 }}>
                 <ComposedChart data={preview.lineData} margin={CHART_MARGIN}>
                   <CartesianGrid {...CHART_GRID} />
                   <XAxis
@@ -371,7 +389,8 @@ export default function PumpCurveSetup({
                     ticks={preview.xTicks}
                     tickFormatter={formatTick}
                     tick={CHART_TICK}
-                    height={22}
+                    height={32}
+                    label={chartAxisLabel(flowUnitLabel)}
                   />
                   <YAxis
                     type="number"
@@ -379,8 +398,14 @@ export default function PumpCurveSetup({
                     ticks={preview.yTicks}
                     tickFormatter={formatTick}
                     tick={CHART_TICK}
-                    width={36}
+                    width={46}
                     allowDataOverflow
+                    label={chartAxisLabel(headUnitLabel, true)}
+                  />
+                  <Tooltip
+                    {...CHART_TOOLTIP}
+                    labelFormatter={(v) => `Flow: ${formatDisplayNum(Number(v))} ${flowUnitLabel}`}
+                    formatter={(v) => [`${formatDisplayNum(Number(v))} ${headUnitLabel}`, 'Head']}
                   />
                   <Line
                     dataKey="h"
@@ -399,8 +424,16 @@ export default function PumpCurveSetup({
                   />
                 </ComposedChart>
               </ResponsiveContainer>
-            </div>
-          )}
+            ) : (
+              <div className="curve-preview-empty">
+                Enter at least 3 valid points to preview the curve
+              </div>
+            )}
+          </div>
+
+          <p className="curve-points-caption">
+            Head H = ΔP / (ρ·g); for water, 1 bar ≈ 10.2 m.
+          </p>
         </div>
       )}
     </>

@@ -1,9 +1,19 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { ClipboardIcon, PlusIcon, SortIcon, CrossIcon } from '../symbols/IconLibrary';
+import { parseDecimalString } from '../../utils/curvePasteParser';
+
+const serializeRows = (rows) => JSON.stringify(
+  (rows || []).map((r) => [r?.x ?? '', r?.y ?? ''])
+);
+
+const isInvalidCell = (raw) => {
+  if (raw === '' || raw === null || raw === undefined) return false;
+  return Number.isNaN(parseDecimalString(raw));
+};
 
 /**
  * Compact editable 2-column table for curve datasheet points (reusable across Pump & Valve curves).
- * Rows are `{ x, y }` strings or numbers in the currently selected display units.
+ * Maintains local string drafts so typing (including dot/comma decimals) is never clobbered mid-edit.
  */
 export default function CurvePointsTable({
   rows = [],
@@ -18,6 +28,8 @@ export default function CurvePointsTable({
   onYUnitChange,
   onPasteRows,
   onSort,
+  onClear,
+  isUnsorted = false,
   errors = [],
   warnings = [],
   pasteNotice = null,
@@ -26,37 +38,98 @@ export default function CurvePointsTable({
 }) {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState('');
-  const focusRowIdxRef = useRef(null);
+
+  const incomingKey = serializeRows(rows);
+  const [lastSyncedKey, setLastSyncedKey] = useState(incomingKey);
+  const [draftRows, setDraftRows] = useState(() => rows.map((r) => ({ x: String(r?.x ?? ''), y: String(r?.y ?? '') })));
+
+  // Sync local drafts when parent rows change externally (render-time pattern avoids setState-in-effect)
+  if (incomingKey !== lastSyncedKey) {
+    setLastSyncedKey(incomingKey);
+    setDraftRows(rows.map((r) => ({ x: String(r?.x ?? ''), y: String(r?.y ?? '') })));
+  }
+
+  const focusTargetRef = useRef(null);
   const xInputRefs = useRef([]);
+  const yInputRefs = useRef([]);
+  const pasteTextareaRef = useRef(null);
 
   useEffect(() => {
-    const idx = focusRowIdxRef.current;
-    if (idx !== null && xInputRefs.current[idx]) {
-      xInputRefs.current[idx].focus();
-      focusRowIdxRef.current = null;
+    const target = focusTargetRef.current;
+    if (!target) return;
+    const refArr = target.col === 'y' ? yInputRefs.current : xInputRefs.current;
+    const el = refArr[target.idx];
+    if (el) {
+      el.focus();
+      el.select?.();
+      focusTargetRef.current = null;
     }
-  }, [rows.length]);
+  }, [draftRows.length]);
+
+  useEffect(() => {
+    if (pasteOpen && pasteTextareaRef.current) {
+      pasteTextareaRef.current.focus();
+    }
+  }, [pasteOpen]);
+
+  const commitRows = (nextRows) => {
+    const nextKey = serializeRows(nextRows);
+    setLastSyncedKey(nextKey);
+    setDraftRows(nextRows);
+    onChangeRows?.(nextRows);
+  };
+
+  const commitIfDirty = (nextRows = draftRows) => {
+    const nextKey = serializeRows(nextRows);
+    if (nextKey !== lastSyncedKey) {
+      commitRows(nextRows);
+    }
+  };
 
   const handleCellChange = (idx, key, val) => {
-    const next = rows.map((r, i) => (i === idx ? { ...r, [key]: val } : r));
-    onChangeRows(next);
+    setDraftRows((prev) => prev.map((r, i) => (i === idx ? { ...r, [key]: val } : r)));
   };
 
   const handleRemove = (idx) => {
-    const next = rows.filter((_, i) => i !== idx);
-    onChangeRows(next);
+    const next = draftRows.filter((_, i) => i !== idx);
+    commitRows(next);
   };
 
   const handleAdd = (focusNew = true) => {
-    const next = [...rows, { x: '', y: '' }];
-    if (focusNew) focusRowIdxRef.current = next.length - 1;
-    onChangeRows(next);
+    const next = [...draftRows, { x: '', y: '' }];
+    if (focusNew) focusTargetRef.current = { idx: next.length - 1, col: 'x' };
+    commitRows(next);
+  };
+
+  const handleKeyDownX = (idx, e) => {
+    if (e.key === 'Enter' && !disabled) {
+      e.preventDefault();
+      e.stopPropagation();
+      commitIfDirty();
+      const yEl = yInputRefs.current[idx];
+      if (yEl) {
+        yEl.focus();
+        yEl.select?.();
+      }
+    }
   };
 
   const handleKeyDownY = (idx, e) => {
-    if (e.key === 'Enter' && idx === rows.length - 1 && !disabled) {
+    if (e.key === 'Enter' && !disabled) {
       e.preventDefault();
-      handleAdd(true);
+      e.stopPropagation();
+      if (idx < draftRows.length - 1) {
+        commitIfDirty();
+        const nextX = xInputRefs.current[idx + 1];
+        if (nextX) {
+          nextX.focus();
+          nextX.select?.();
+        }
+      } else {
+        const next = [...draftRows, { x: '', y: '' }];
+        focusTargetRef.current = { idx: next.length - 1, col: 'x' };
+        commitRows(next);
+      }
     }
   };
 
@@ -75,16 +148,18 @@ export default function CurvePointsTable({
       try {
         const text = await navigator.clipboard.readText();
         if (text && text.trim()) {
-          onPasteRows(text);
-          setPasteOpen(false);
-          setPasteText('');
-          return;
+          const applied = onPasteRows(text);
+          if (applied === true) {
+            setPasteOpen(false);
+            setPasteText('');
+            return;
+          }
         }
       } catch {
         // Fall through to inline paste box when clipboard permission is unavailable
       }
     }
-    setPasteOpen((prev) => !prev);
+    setPasteOpen(true);
   };
 
   const handleApplyPaste = () => {
@@ -94,6 +169,22 @@ export default function CurvePointsTable({
     setPasteText('');
     setPasteOpen(false);
   };
+
+  const handlePasteKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setPasteText('');
+      setPasteOpen(false);
+    } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (pasteText.trim()) handleApplyPaste();
+    }
+  };
+
+  const allBlank = draftRows.length === 0
+    || draftRows.every((r) => !String(r.x ?? '').trim() && !String(r.y ?? '').trim());
 
   return (
     <div className="curve-points-editor">
@@ -122,25 +213,44 @@ export default function CurvePointsTable({
         {onSort && (
           <button
             type="button"
-            className="btn-secondary btn-compact"
-            onClick={onSort}
-            disabled={disabled || rows.length < 2}
+            className={`btn-secondary btn-compact${isUnsorted ? ' curve-points-sort-active' : ''}`}
+            onClick={() => { commitIfDirty(); onSort(); }}
+            disabled={disabled || draftRows.length < 2}
             title="Sort points by ascending flow"
           >
             <SortIcon size={12} />
             Sort
           </button>
         )}
+        {onClear && (
+          <button
+            type="button"
+            className="btn-secondary btn-compact"
+            onClick={onClear}
+            disabled={disabled || allBlank}
+            title="Clear all points"
+          >
+            Clear
+          </button>
+        )}
       </div>
+
+      {isUnsorted && (
+        <div className="curve-points-warning" role="status">
+          Points are out of order — click Sort.
+        </div>
+      )}
 
       {pasteOpen && (
         <div className="curve-points-paste-box">
           <textarea
+            ref={pasteTextareaRef}
             className="curve-points-paste-textarea"
             rows={4}
             placeholder={`Paste two columns (${xLabel}, ${yLabel}) from Excel or a datasheet…`}
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
+            onKeyDown={handlePasteKeyDown}
             aria-label="Paste curve points"
           />
           <div className="curve-points-paste-actions">
@@ -181,7 +291,7 @@ export default function CurvePointsTable({
                       className="curve-points-unit-select"
                       aria-label={`${xLabel} unit`}
                       value={selectedXUnit}
-                      onChange={(e) => onXUnitChange?.(e.target.value)}
+                      onChange={(e) => { commitIfDirty(); onXUnitChange?.(e.target.value); }}
                       disabled={disabled}
                     >
                       {xUnitOptions.map((opt) => (
@@ -199,7 +309,7 @@ export default function CurvePointsTable({
                       className="curve-points-unit-select"
                       aria-label={`${yLabel} unit`}
                       value={selectedYUnit}
-                      onChange={(e) => onYUnitChange?.(e.target.value)}
+                      onChange={(e) => { commitIfDirty(); onYUnitChange?.(e.target.value); }}
                       disabled={disabled}
                     >
                       {yUnitOptions.map((opt) => (
@@ -213,51 +323,62 @@ export default function CurvePointsTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, idx) => (
-              <tr key={idx}>
-                <td>
-                  <input
-                    ref={(el) => { xInputRefs.current[idx] = el; }}
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    className="curve-points-input"
-                    aria-label={`${xLabel} point ${idx + 1}`}
-                    value={row.x}
-                    onChange={(e) => handleCellChange(idx, 'x', e.target.value)}
-                    onPaste={handleInputPaste}
-                    disabled={disabled}
-                  />
-                </td>
-                <td>
-                  <input
-                    type="number"
-                    step="any"
-                    inputMode="decimal"
-                    className="curve-points-input"
-                    aria-label={`${yLabel} point ${idx + 1}`}
-                    value={row.y}
-                    onChange={(e) => handleCellChange(idx, 'y', e.target.value)}
-                    onKeyDown={(e) => handleKeyDownY(idx, e)}
-                    onPaste={handleInputPaste}
-                    disabled={disabled}
-                  />
-                </td>
-                <td className="curve-points-actions-col">
-                  <button
-                    type="button"
-                    className="curve-points-remove-btn"
-                    onClick={() => handleRemove(idx)}
-                    disabled={disabled}
-                    aria-label={`Remove point ${idx + 1}`}
-                    title="Remove point"
-                  >
-                    <CrossIcon size={12} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {rows.length === 0 && (
+            {draftRows.map((row, idx) => {
+              const xBad = isInvalidCell(row.x);
+              const yBad = isInvalidCell(row.y);
+              return (
+                <tr key={idx}>
+                  <td>
+                    <input
+                      ref={(el) => { xInputRefs.current[idx] = el; }}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className={`curve-points-input${xBad ? ' curve-points-input-invalid' : ''}`}
+                      aria-label={`${xLabel} point ${idx + 1}`}
+                      aria-invalid={xBad || undefined}
+                      value={row.x}
+                      onChange={(e) => handleCellChange(idx, 'x', e.target.value)}
+                      onBlur={() => commitIfDirty()}
+                      onKeyDown={(e) => handleKeyDownX(idx, e)}
+                      onPaste={handleInputPaste}
+                      disabled={disabled}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      ref={(el) => { yInputRefs.current[idx] = el; }}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className={`curve-points-input${yBad ? ' curve-points-input-invalid' : ''}`}
+                      aria-label={`${yLabel} point ${idx + 1}`}
+                      aria-invalid={yBad || undefined}
+                      value={row.y}
+                      onChange={(e) => handleCellChange(idx, 'y', e.target.value)}
+                      onBlur={() => commitIfDirty()}
+                      onKeyDown={(e) => handleKeyDownY(idx, e)}
+                      onPaste={handleInputPaste}
+                      disabled={disabled}
+                    />
+                  </td>
+                  <td className="curve-points-actions-col">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className="curve-points-remove-btn"
+                      onClick={() => handleRemove(idx)}
+                      disabled={disabled}
+                      aria-label={`Remove point ${idx + 1}`}
+                      title="Remove point"
+                    >
+                      <CrossIcon size={12} />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+            {draftRows.length === 0 && (
               <tr>
                 <td colSpan={3} className="curve-points-empty">
                   No points yet. Click {addLabel} or Paste.
