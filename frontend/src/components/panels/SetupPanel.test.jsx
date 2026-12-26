@@ -382,6 +382,36 @@ describe('flow boundary inspector', () => {
     fireEvent.change(screen.getByLabelText('Direction'), { target: { value: 'draw' } });
     expect(onUpdate).toHaveBeenCalledWith('fb1', { flow_direction: 'draw' });
   });
+
+  it.each([
+    ['omitted', {}],
+    ['null', { min_suction_pressure_bara: null }],
+  ])('draw suction limit unset (%s) shows empty input and vapour-pressure placeholder', (_name, extra) => {
+    renderNodePanel(boundary({ flow_direction: 'draw', ...extra }));
+    const input = screen.getByLabelText(/Min\. Suction Pressure/);
+    expect(input.value).toBe('');
+    expect(input.placeholder).toBe('Vapour pressure (default)');
+    cleanup();
+
+    renderNodePanel(boundary({ flow_direction: 'draw', ...extra, telemetry: { min_suction_pressure_bara: 0.474 } }));
+    const withTel = screen.getByLabelText(/Min\. Suction Pressure/);
+    expect(withTel.value).toBe('');
+    expect(withTel.placeholder).toContain('0.474');
+    expect(withTel.placeholder).toContain('vapour pressure');
+  });
+
+  it('clearing an explicit draw suction limit commits null and entering 0 commits 0', () => {
+    const onUpdate = renderNodePanel(boundary({ flow_direction: 'draw', min_suction_pressure_bara: 0.5 }));
+    const input = screen.getByLabelText(/Min\. Suction Pressure/);
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(onUpdate).toHaveBeenCalledWith('fb1', { min_suction_pressure_bara: null });
+
+    onUpdate.mockClear();
+    fireEvent.change(input, { target: { value: '0' } });
+    fireEvent.blur(input);
+    expect(onUpdate).toHaveBeenCalledWith('fb1', { min_suction_pressure_bara: 0 });
+  });
 });
 
 describe('sensing toggles name the ports', () => {

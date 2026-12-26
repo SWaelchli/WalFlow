@@ -1,8 +1,13 @@
 import math
 
 from simulation.equipment.base_node import HydraulicNode, total_of
-from simulation.equipment.check_valve import FB_EPSILON, FB_P_SCALE
+from simulation.equipment.check_valve import FB_P_SCALE
 from simulation.fluid_utils import FluidProperties
+
+# Separate from check_valve.FB_EPSILON (1e-6): a 1 Pa corner width avoids line-search stalls when a
+# temperature-dependent vapour-pressure limit shifts slightly between outer iterations (~0.7 Pa at the corner,
+# 5e-6 Pa at a 1 bar margin).
+FLOW_LIMIT_FB_EPSILON = 1e-5
 
 FLOW_DIRECTIONS = ("supply", "draw")
 # common_pressure: one pressure at all ports, the set flow is the total and the split is solved;
@@ -38,7 +43,7 @@ class FlowBoundary(HydraulicNode):
         set_flow: float = 8.333e-4,           # 50 L/min default
         temperature: float = 293.15,          # 20 °C default
         max_discharge_pressure: float = 50e5, # Pa(a): supply pressure limit, 50 bar(a) default
-        min_suction_pressure: float = 0.0,    # Pa(a): draw pressure limit, 0 bar(a) default
+        min_suction_pressure: float = None,   # Pa(a): draw pressure limit; None defaults to the fluid's vapour pressure
         direction: str = "supply",
         flow_split: str = "common_pressure",
         num_ports: int = 1,
@@ -49,13 +54,14 @@ class FlowBoundary(HydraulicNode):
         self.set_flow = abs(float(set_flow))            # m³/s, magnitude; direction gives the sign
         self.temperature = float(temperature)           # K
         self.max_discharge_pressure = float(max_discharge_pressure)  # Pa(a)
-        self.min_suction_pressure = float(min_suction_pressure)      # Pa(a)
+        self._min_suction_pressure = None if min_suction_pressure is None else float(min_suction_pressure)  # Pa(a) or None
         self.direction = direction
         self.flow_split = flow_split
         self.num_ports = num_ports
         self.port_flows = [abs(float(q)) for q in port_flows] if port_flows is not None else None
         self.port_hubs = {}   # canvas port index -> (hidden node, its port index), set by the parser
         self.outlet_ports = []   # outlet index -> its canvas port, set by the parser
+        self._last_draw_temps = {}  # outlet index -> last arriving fluid temperature while drawing
 
         self.pressure_cap_reached = False    # supply: outlet pressure held at max_discharge_pressure
         self.suction_limit_reached = False   # draw: outlet pressure held at min_suction_pressure
@@ -109,13 +115,45 @@ class FlowBoundary(HydraulicNode):
             return self._BASE_STIFFNESS_PA_PER_M3S
         return 1.0e7 / (0.01 * abs(q_ref))
 
+    @property
+    def min_suction_pressure(self) -> float:
+        """Active draw suction limit in Pa(a) for outlet 0 (explicit override or fluid vapour pressure)."""
+        return self.effective_min_suction_pressure(0)
+
+    @min_suction_pressure.setter
+    def min_suction_pressure(self, value) -> None:
+        self._min_suction_pressure = None if value is None else float(value)
+
+    def _outlet_temperature(self, outlet: int = 0) -> float:
+        """Fluid temperature at outlet `outlet` for vapour-pressure lookup: the hidden hub's link port
+        (the mixed temperature arriving from the network on a draw), falling back to self.temperature.
+        If flow reverses temporarily on a draw (flow_rate > 0), keep the last drawing temperature so the
+        boundary's hidden temperature_k never drops Pv and causes a 2-cycle."""
+        if outlet < len(self.outlet_ports):
+            hub_entry = self.port_hubs.get(self.outlet_ports[outlet])
+            if hub_entry is not None:
+                hub = hub_entry[0]
+                link_port = hub.port(hub.num_ports - 1)
+                if link_port is not None:
+                    if outlet >= len(self.outlets) or self.outlets[outlet].flow_rate <= 0.0:
+                        self._last_draw_temps[outlet] = link_port.temperature
+                        return link_port.temperature
+                    return self._last_draw_temps.get(outlet, self.temperature)
+        return self.temperature
+
+    def effective_min_suction_pressure(self, outlet: int = 0) -> float:
+        """Active draw suction limit in Pa(a) for `outlet`: explicit user value, or fluid vapour pressure."""
+        if self._min_suction_pressure is not None:
+            return self._min_suction_pressure
+        return FluidProperties.get_vapor_pressure(self._get_fluid_type(), self._outlet_temperature(outlet))
+
     def _atm(self) -> float:
         return getattr(self.global_settings, 'atmospheric_pressure', 101325.0) if self.global_settings else 101325.0
 
-    def _dp_limits(self) -> tuple:
+    def _dp_limits(self, outlet: int = 0) -> tuple:
         """(lowest, highest) spring dp; the outlet pressure is P_atm - dp (the solver pins the node to P_atm)."""
         if self.is_draw:
-            return -self._HARD_CAP_PA, self._atm() - self.min_suction_pressure
+            return -self._HARD_CAP_PA, self._atm() - self.effective_min_suction_pressure(outlet)
         return -max(0.0, self.max_discharge_pressure - self._atm()), self._HARD_CAP_PA
 
     def refresh_warnings(self) -> None:
@@ -123,7 +161,10 @@ class FlowBoundary(HydraulicNode):
         totals = [total_of(p) for p in self.outlets]
         self.pressure_cap_reached = bool(not self.is_draw and totals
                                          and max(totals) >= self.max_discharge_pressure - 1.0)
-        self.suction_limit_reached = bool(self.is_draw and totals and min(totals) <= self.min_suction_pressure + 1.0)
+        self.suction_limit_reached = bool(
+            self.is_draw and totals
+            and any(t <= self.effective_min_suction_pressure(i) + 1.0 for i, t in enumerate(totals))
+        )
 
     def _get_fluid_type(self) -> str:
         return getattr(self.global_settings, 'fluid_type', 'water')
@@ -142,15 +183,14 @@ class FlowBoundary(HydraulicNode):
         With p_in_pa and p_out_pa (the solver's edge row): the limit as a smoothed Fischer-Burmeister complementarity
         between the margin m of the outlet pressure to its limit and m - c, c the margin of the spring's outlet
         pressure. phi = 0 is the outlet pressure max(limit, spring) of a draw (min for a supply) within the smoothing
-        (m (m - c) = FB_EPSILON²/2 scaled), with a slope on both sides of the limit. Returns Δp - FB_P_SCALE phi.
+        (m (m - c) = FLOW_LIMIT_FB_EPSILON²/2 scaled), with a slope on both sides of the limit. Returns Δp - FB_P_SCALE phi.
         """
         # A plain clamp: a slope k again for flow against the direction (no reverse flow on a limit) would put a kink at
         # zero flow, where the solve starts, and fails the line search (Jeppson 48-pipe network)
         dp = self.stiffness(outlet) * (flow_rate - self.target_flow(outlet))
+        lo, hi = self._dp_limits(outlet)
         if p_in_pa is None or p_out_pa is None:
-            lo, hi = self._dp_limits()
             return max(lo, min(hi, dp))
-        lo, hi = self._dp_limits()
         # The numerical guard on the other side stays a plain clamp, as without the pressures
         if self.is_draw:
             limit_out = p_in_pa - hi        # the outlet pressure the spring may pull down to
@@ -158,7 +198,7 @@ class FlowBoundary(HydraulicNode):
         else:
             limit_out = p_in_pa - lo        # the outlet pressure the spring may push up to
             m, c = (limit_out - p_out_pa) / FB_P_SCALE, (limit_out - (p_in_pa - min(hi, dp))) / FB_P_SCALE
-        phi = math.sqrt(m**2 + (m - c)**2 + FB_EPSILON**2) - (m + (m - c))
+        phi = math.sqrt(m**2 + (m - c)**2 + FLOW_LIMIT_FB_EPSILON**2) - (m + (m - c))
         return (p_in_pa - p_out_pa) - FB_P_SCALE * phi
 
     def calculate(self) -> float:

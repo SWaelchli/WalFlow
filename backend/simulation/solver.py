@@ -14,7 +14,7 @@ from typing import List, Dict, Any, Tuple
 from simulation.schemas import HydraulicNetwork
 from simulation.equipment.base_node import HydraulicNode, Q_DEAD_LEG, Q_STAGNANT, select_inward
 from simulation.equipment.tank import Tank
-from simulation.equipment.flow_boundary import FlowBoundary
+from simulation.equipment.flow_boundary import FlowBoundary, FLOW_LIMIT_FB_EPSILON
 from simulation.equipment.pipe import Pipe
 from simulation.equipment.component_link import ComponentLink, BoundaryLink, canvas_id
 from simulation.equipment.centrifugal_pump import CentrifugalPump
@@ -1326,8 +1326,8 @@ class NetworkSolver:
                     # Steps well inside the smoothed seat corner (width FB_EPSILON in the scaled flow and margin)
                     h_p, h_q = 0.1 * FB_EPSILON * FB_P_SCALE, 0.1 * FB_EPSILON * FB_Q_SCALE
                 elif node_args is not None:
-                    # Inside the smoothed limit corner too: the flow step moves the stiff spring by the same 0.01 Pa
-                    h_p = 0.1 * FB_EPSILON * FB_P_SCALE
+                    # Inside the smoothed limit corner too: the flow step moves the stiff spring by the same step
+                    h_p = 0.1 * FLOW_LIMIT_FB_EPSILON * FB_P_SCALE
                     h_q = h_p / src_node.stiffness(node_args["outlet"])
                 pilot = self._pilot_point(src_node)
                 if pilot is not None:

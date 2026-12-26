@@ -47,6 +47,10 @@ describe('defaultNodeData', () => {
     expect(defaultNodeData('heat_exchanger', ctx)).not.toHaveProperty('tube_side_share_pct');
   });
 
+  it('leaves the flow boundary minimum suction pressure unset so the backend vapour-pressure default applies', () => {
+    expect(defaultNodeData('flow_boundary', ctx)).not.toHaveProperty('min_suction_pressure_bara');
+  });
+
   it('only sets fields the backend reads (Data Fields tables in backend/simulation/equipment/*.md)', () => {
     expect(defaultNodeData('junction', ctx)).toEqual({ label: 'X', rotation: 0, onRotate: ctx.onRotate, onChange: undefined, num_ports: 3 });
   });

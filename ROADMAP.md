@@ -47,9 +47,10 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 
 ### ⚙️ Physics & Simulation
 
-- [ ] **💧 Draw Suction Limit Defaults to the Vapour Pressure**
+- [x] **💧 Draw Suction Limit Defaults to the Vapour Pressure**
   * **Problem:** a draw (flow boundary) has a minimum suction pressure of 0 bar(a) by default. A real draw cannot pull a liquid below its vapour pressure (water at 20 °C: about 0.023 bar(a)), so with the default a starved draw holds its port at a pressure the liquid cannot reach.
   * **Plan:** make the default minimum suction pressure the vapour pressure of the drawing's fluid at the draw's temperature, kept as a user value when set. Check whether saved drawings store the value or rely on the default: drawings that rely on it change their results when a draw is on its limit, so the changelog must say so. No file format change.
+  * **Done in 0.2.4:** `min_suction_pressure_bara` unset/`null` defaults to the fluid's vapour pressure at the draw's arriving fluid temperature (keeping the last drawing temperature on temporary reversal); explicit values including `0` are kept, and new flow boundaries leave the field blank in the inspector with the vapour pressure shown as a placeholder. Flow-boundary complementarity smoothing uses `FLOW_LIMIT_FB_EPSILON = 1e-5` so slightly shifting vapour-pressure limits stay smooth for Newton. No file format change.
 
 ### 🐛 Maintenance
 

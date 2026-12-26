@@ -3,18 +3,22 @@ import pytest
 
 from networks import graph_node, graph_pipe, solve_graph
 from services.simulation_service import extract_telemetry
+from simulation.fluid_utils import FluidProperties
 
 LMIN = 1.0 / 60000.0   # m³/s per L/min
 
 
-def _run(set_lmin, diameter, length=200.0, level=1.0, **data):
+def _run(set_lmin, diameter, length=200.0, level=1.0, fluid_type="water", tank_temp_k=None, **data):
     """Flow boundary -> pipe -> tank (a supply), or tank -> pipe -> flow boundary (flow_direction "draw")."""
     draws = data.get("flow_direction") == "draw"
+    tank_data = {"level_m": level}
+    if tank_temp_k is not None:
+        tank_data["temperature_k"] = tank_temp_k
     nodes = [graph_node("fb", "flow_boundary", {"set_flow_lmin": set_lmin, **data}),
-             graph_node("t", "tank", {"level_m": level})]
+             graph_node("t", "tank", tank_data)]
     ends = ("t", "fb") if draws else ("fb", "t")
     edges = [graph_pipe("p", *ends, "port-0", "port-0", length=length, diameter=diameter)]
-    network, _ = solve_graph({"nodes": nodes, "edges": edges, "globalSettings": {"fluid_type": "water"}})
+    network, _ = solve_graph({"nodes": nodes, "edges": edges, "globalSettings": {"fluid_type": fluid_type}})
     telemetry = extract_telemetry(network)
     return telemetry["nodes"]["fb"], telemetry["edges"]["p"]["inlets"][0]["flow_rate"]
 
@@ -34,7 +38,38 @@ def test_flag_set_and_pressure_held_when_the_limit_binds(limit):
     port_total = tel["ports"][0]["total_pressure"]
     assert port_total == pytest.approx(limit.get("max_discharge_pressure_bara", limit.get("min_suction_pressure_bara")) * 1e5, abs=5.0)
     assert tel["max_discharge_pressure_bara"] == pytest.approx(limit.get("max_discharge_pressure_bara", 50.0))
-    assert tel["min_suction_pressure_bara"] == pytest.approx(limit.get("min_suction_pressure_bara", 0.0))
+    expected_suction_bara = limit.get(
+        "min_suction_pressure_bara", FluidProperties.get_vapor_pressure("water", 293.15) / 1e5
+    )
+    assert tel["min_suction_pressure_bara"] == pytest.approx(expected_suction_bara)
+
+
+@pytest.mark.parametrize("fluid_type, tank_temp_k, extra_data, expected_temp_k, explicit_bara", [
+    pytest.param("water", None, {}, 293.15, None, id="water_20c_default"),
+    pytest.param("water", 353.15, {}, 353.15, None, id="water_80c_uses_arriving_temperature"),
+    pytest.param("gasoline", None, {}, 293.15, None, id="gasoline_20c_default"),
+    pytest.param("iso_vg_46", None, {}, 293.15, None, id="iso_vg_46_20c_default"),
+    pytest.param("water", None, {"min_suction_pressure_bara": 0.0}, 293.15, 0.0, id="explicit_zero_override_preserved"),
+    pytest.param("water", None, {"min_suction_pressure_bara": None}, 293.15, None, id="explicit_none_matches_omitted"),
+])
+def test_draw_suction_limit_defaults_to_vapour_pressure_and_keeps_explicit_override(
+    fluid_type, tank_temp_k, extra_data, expected_temp_k, explicit_bara
+):
+    """An omitted or null min_suction_pressure_bara holds a starved draw at the fluid's vapour pressure at the
+    arriving fluid temperature; an explicit numeric value (including 0) is kept as an override."""
+    tel, pipe_flow = _run(
+        100.0, 0.015, flow_direction="draw", fluid_type=fluid_type, tank_temp_k=tank_temp_k, **extra_data
+    )
+    arriving_temp_k = tel["ports"][0]["temperature"]
+    # Viscous heating in the narrow pipe raises the arriving fluid slightly above the tank temperature
+    assert arriving_temp_k == pytest.approx(expected_temp_k, abs=0.2)
+    expected_pa = (explicit_bara * 1e5 if explicit_bara is not None
+                   else FluidProperties.get_vapor_pressure(fluid_type, arriving_temp_k))
+    assert tel["suction_limit_reached"] is True
+    assert tel["pressure_cap_reached"] is False
+    assert 0.0 < pipe_flow < 100.0 * LMIN
+    assert tel["ports"][0]["total_pressure"] == pytest.approx(expected_pa, abs=5.0)
+    assert tel["min_suction_pressure_bara"] == pytest.approx(expected_pa / 1e5)
 
 
 @pytest.mark.parametrize("direction", ["supply", "draw"])

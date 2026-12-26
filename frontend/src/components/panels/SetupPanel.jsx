@@ -124,7 +124,7 @@ export default function SetupPanel({
   inline = false
 }) {
 
-  const { isImperial, fromInputValue, toDisplayValue, smallLengthToM, formatPressureGauge, labels, gaugeLabel, formatFlow } = useUnits();
+  const { isImperial, fromInputValue, toDisplayValue, smallLengthToM, formatPressure, formatPressureGauge, labels, gaugeLabel, formatFlow } = useUnits();
 
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [localDrafts, setLocalDrafts] = useState({});
@@ -222,19 +222,19 @@ export default function SetupPanel({
 
     // Handle empty string
     if (finalValue === '' || finalValue === undefined || finalValue === null) {
-      if (isCritical) {
-        notify(`${fieldName(field)} cannot be empty or zero. Reverting to previous value.`, 'error');
-        setLocalDrafts({}); 
-        return;
-      }
-      // Empty means "use the cooler type's default": store null
-      if (field === 'tube_side_share_pct') {
+      // Empty means use the default (cooler type's share, or fluid vapour pressure at draw temp): store null
+      if (field === 'tube_side_share_pct' || field === 'min_suction_pressure_bara') {
         setLocalDrafts(prev => {
           const next = { ...prev };
           delete next[field];
           return next;
         });
         if (isNode) onUpdate(id, { [field]: null });
+        return;
+      }
+      if (isCritical) {
+        notify(`${fieldName(field)} cannot be empty or zero. Reverting to previous value.`, 'error');
+        setLocalDrafts({}); 
         return;
       }
       // A cleared temperature is not 0 (0 °F would become -17.8 °C): keep the stored value
@@ -1073,14 +1073,16 @@ export default function SetupPanel({
                     {renderLabel(`Min. Suction Pressure [${pressureUnit}]`, 'min_suction_pressure_bara')}
                     <input id={fieldId('min_suction_pressure_bara')}
                       type="number"
-                      min="0"
                       className="form-input" style={{ width: '100%' }}
                       step="0.1"
-                      value={pressureValue('min_suction_pressure_bara', 0.0)}
+                      placeholder={telemetry?.min_suction_pressure_bara != null ? `${formatPressure(telemetry.min_suction_pressure_bara, 3)} (vapour pressure)` : 'Vapour pressure (default)'}
+                      value={localDrafts.min_suction_pressure_bara !== undefined
+                        ? localDrafts.min_suction_pressure_bara
+                        : (effectiveData.min_suction_pressure_bara != null ? toDisplayValue('min_suction_pressure_bara', effectiveData.min_suction_pressure_bara) : '')}
                       onChange={(e) => handleDraftChange('min_suction_pressure_bara', e.target.value)}
                       onBlur={(e) => validateAndCommit('min_suction_pressure_bara', e.target.value, true)}
                     />
-                    <p style={hintStyle}>Below this pressure at the boundary the drawn flow drops below the set flow.</p>
+                    <p style={hintStyle}>Empty: fluid vapour pressure at the draw temperature. Below this pressure at the boundary the drawn flow drops below the set flow.</p>
                   </div>
                 )}
 

@@ -34,7 +34,7 @@ const DEFAULTS_BY_TYPE = {
     diameter_in_m: 0.07792, diameter_out_m: 0.05248, orientation: 'reducing',
   },
   pressure_boundary: { set_pressure_bara: 6.0, temperature_k: 293.15, num_ports: 1 },
-  flow_boundary: { set_flow_lmin: 50.0, flow_direction: 'supply', flow_split: 'common_pressure', temperature_k: 293.15, max_discharge_pressure_bara: 50.0, min_suction_pressure_bara: 0.0, num_ports: 1 },
+  flow_boundary: { set_flow_lmin: 50.0, flow_direction: 'supply', flow_split: 'common_pressure', temperature_k: 293.15, max_discharge_pressure_bara: 50.0, num_ports: 1 },
   filter: { dp_clean_bar: 0.2, dp_terminal_bar: 1.0, flow_ref_lmin: 100.0, clogging_pct: 0.0 },
   heat_exchanger: HEAT_EXCHANGER_DEFAULTS,
   remote_control_valve: { max_cv: 50.0, set_pressure_pa: 500000.0, ...CONTROL_VALVE_STYLE_DEFAULTS },

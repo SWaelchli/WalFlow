@@ -719,9 +719,14 @@ class GraphParser:
             set_flow_lmin = float(d.get('set_flow_lmin', 50.0))
             if set_flow_lmin < 0.0:
                 raise ModelInputError(f"'{name}': set flow must not be negative; select draw to withdraw flow.")
-            min_suction_bara = float(d.get('min_suction_pressure_bara', 0.0))
-            if min_suction_bara < 0.0:
-                raise ModelInputError(f"'{name}': min. suction pressure must not be below 0 bar(a).")
+            raw_min_suction = d.get('min_suction_pressure_bara')
+            if raw_min_suction in (None, ''):
+                min_suction_pa = None
+            else:
+                min_suction_bara = float(raw_min_suction)
+                if min_suction_bara < 0.0:
+                    raise ModelInputError(f"'{name}': min. suction pressure must not be below 0 bar(a).")
+                min_suction_pa = min_suction_bara * 100_000.0
             port_flows = None
             if flow_split == 'per_port':
                 raw = d.get('port_flows_lmin') or []
@@ -737,7 +742,7 @@ class GraphParser:
                 temperature=float(d.get('temperature_k', 293.15)),
                 # the discharge limit only applies to a supply (a draw ignores a stale value)
                 max_discharge_pressure=GraphParser._max_discharge_pa(d, name) if direction == 'supply' else 50e5,
-                min_suction_pressure=min_suction_bara * 100_000.0,
+                min_suction_pressure=min_suction_pa,
                 direction=direction,
                 flow_split=flow_split,
                 num_ports=GraphParser._num_ports(d, name, FlowBoundary),
