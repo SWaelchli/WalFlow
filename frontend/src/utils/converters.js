@@ -34,6 +34,9 @@ export const GPM_TO_M3S = 1 / M3S_TO_GPM;
 export const LMIN_TO_M3H = 0.06;
 export const M3H_TO_LMIN = 1 / LMIN_TO_M3H;
 
+export const LMIN_TO_LS = 1 / 60;
+export const LS_TO_LMIN = 60;
+
 export const KW_TO_HP = 1.3410220896;
 export const HP_TO_KW = 0.74569987158;
 export const KW_TO_BTUH = 3412.141633;

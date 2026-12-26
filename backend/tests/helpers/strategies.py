@@ -80,10 +80,46 @@ RESISTANCE_DATA = {
 # Valves whose opening the solver sets (controllers); the strategy draws it like a converged state.
 CONTROLLED_OPENING = {"linear_regulator", "remote_control_valve"}
 
+@st.composite
+def _datasheet_centrifugal_data(draw):
+    """Valid monotonically non-increasing datasheet centrifugal pump data (both Q0 == 0 and Q0 > 0)."""
+    n_pts = draw(st.integers(3, 8))
+    omit_shutoff = draw(st.booleans())
+    q_step_min, q_step_max = 5.0, 400.0
+    q0 = draw(log_uniform(5.0, 300.0)) if omit_shutoff else 0.0
+    steps = draw(st.lists(log_uniform(q_step_min, q_step_max), min_size=n_pts - 1, max_size=n_pts - 1))
+    qs = [q0]
+    for s in steps:
+        qs.append(qs[-1] + s)
+
+    # Monotonically non-increasing heads with H[0] > H[-1] and H[-1] >= 0
+    h0 = draw(log_uniform(10.0, 200.0))
+    total_drop = draw(st.floats(0.15, 0.95)) * h0
+    # Split total_drop into non-negative increments (at least one > 0)
+    weights = draw(st.lists(st.floats(0.0, 1.0), min_size=n_pts - 1, max_size=n_pts - 1))
+    if sum(weights) <= 0.0:
+        weights[-1] = 1.0
+    w_sum = sum(weights)
+    hs = [h0]
+    for w in weights:
+        hs.append(max(0.0, hs[-1] - total_drop * (w / w_sum)))
+    # Ensure strict overall fall (H[0] > H[-1]) and non-rising tail (H[-2] >= H[-1])
+    if hs[-1] >= hs[0]:
+        hs[-1] = max(0.0, hs[0] - 0.1 * h0)
+    if hs[-2] < hs[-1]:
+        hs[-2] = hs[-1]
+
+    points = [{"flow_lmin": q, "head_m": h} for q, h in zip(qs, hs)]
+    return {"curve_mode": "datasheet_points", "curve_points": points, "active": draw(st.booleans())}
+
+
 PUMP_DATA = {
-    "centrifugal_pump": st.fixed_dictionaries({
-        "flow_rated_lmin": log_uniform(10.0, 5000.0), "head_rated_m": log_uniform(5.0, 200.0),
-        "rise_to_shutoff_pct": st.floats(5.0, 40.0), "active": st.booleans()}),
+    "centrifugal_pump": st.one_of(
+        st.fixed_dictionaries({
+            "flow_rated_lmin": log_uniform(10.0, 5000.0), "head_rated_m": log_uniform(5.0, 200.0),
+            "rise_to_shutoff_pct": st.floats(5.0, 40.0), "active": st.booleans()}),
+        _datasheet_centrifugal_data(),
+    ),
     "volumetric_pump": st.fixed_dictionaries({
         "flow_rated_lmin": log_uniform(1.0, 2000.0), "motor_power_kw": log_uniform(0.5, 200.0),
         "efficiency_pct": st.floats(30.0, 95.0), "max_discharge_pressure_bara": log_uniform(2.0, 300.0),

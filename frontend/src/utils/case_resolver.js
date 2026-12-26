@@ -115,6 +115,27 @@ export const hasActiveOverrides = (nodeId, cases = [], activeCaseId = 'case_base
 };
 
 /**
+ * Structural equality for arrays and plain objects (used for overrides such as curve_points).
+ * Numeric values are compared with the same 1e-9 tolerance as scalar fields.
+ */
+const areStructuresEqual = (a, b) => {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') {
+    if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 1e-9;
+    return false;
+  }
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    if (a.length !== b.length) return false;
+    return a.every((item, idx) => areStructuresEqual(item, b[idx]));
+  }
+  const keysA = Object.keys(a).sort();
+  const keysB = Object.keys(b).sort();
+  if (keysA.length !== keysB.length) return false;
+  return keysA.every((k, i) => k === keysB[i] && areStructuresEqual(a[k], b[k]));
+};
+
+/**
  * Helper to determine if two values are equivalent, taking default values into account.
  */
 export const areValuesEquivalent = (val1, val2, propKey) => {
@@ -131,6 +152,7 @@ export const areValuesEquivalent = (val1, val2, propKey) => {
     if (k === 'temperature_k') return 293.15;
     if (k === 'set_pressure_pa') return 500000.0;
     if (k === 'set_temperature_c') return 40.0;
+    if (k === 'curve_mode') return 'duty_point';
     return undefined;
   };
 
@@ -142,6 +164,10 @@ export const areValuesEquivalent = (val1, val2, propKey) => {
   }
 
   if (resolvedVal1 === resolvedVal2) return true;
+
+  if (typeof resolvedVal1 === 'object' && resolvedVal1 !== null && typeof resolvedVal2 === 'object' && resolvedVal2 !== null) {
+    return areStructuresEqual(resolvedVal1, resolvedVal2);
+  }
 
   if (typeof resolvedVal1 === 'boolean' || typeof resolvedVal2 === 'boolean') {
     const b1 = resolvedVal1 === true || String(resolvedVal1) === 'true';

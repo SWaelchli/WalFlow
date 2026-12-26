@@ -1,3 +1,4 @@
+import math
 from typing import List, Dict, Any, Optional
 from pydantic import ValidationError
 from simulation.schemas import ReactFlowGraph, ReactFlowNode, ReactFlowEdge, HydraulicNetwork
@@ -510,26 +511,73 @@ class GraphParser:
                 num_ports=GraphParser._num_ports(d, name, Tank)
             )
         elif t == 'centrifugal_pump' or t == 'pump':
-            flow_rated_lmin = float(d.get('flow_rated_lmin', 100.0))
-            rise_pct = float(d.get('rise_to_shutoff_pct', 20.0))
-            # D1 (B1a): pumps are rated in head. Older files only have pressure_rated_bar and
-            # are deliberately not converted; the user enters the head once.
-            head_m = d.get('head_rated_m')
-            if head_m is None or float(head_m) <= 0:
-                raise ModelInputError(f"Pump '{name}': rated head missing. Enter the rated head (m) in the pump inspector.")
+            curve_mode = str(d.get('curve_mode', 'duty_point'))
+            if curve_mode not in ('duty_point', 'datasheet_points'):
+                raise ModelInputError(f"Pump '{name}': unknown curve mode '{curve_mode}'.")
             eff_pct = float(d.get('efficiency_pct', 75.0))
             if not 100.0 * MIN_PUMP_EFFICIENCY <= eff_pct <= 100.0:
                 raise ModelInputError(f"Pump '{name}': efficiency must be between {100.0 * MIN_PUMP_EFFICIENCY:g} and 100 %.")
+            npshr_m = GraphParser._npsh_value(d, 'npshr_m', 0.0, name)
+            npsh_margin_m = GraphParser._npsh_value(d, 'npsh_margin_m', 0.5, name)
 
-            node = CentrifugalPump(
-                name=name,
-                flow_rated=flow_rated_lmin / 60000.0,
-                head_rated=float(head_m),
-                rise_to_shutoff_pct=rise_pct,
-                efficiency=eff_pct / 100.0,
-                npshr_m=GraphParser._npsh_value(d, 'npshr_m', 0.0, name),
-                npsh_margin_m=GraphParser._npsh_value(d, 'npsh_margin_m', 0.5, name)
-            )
+            if curve_mode == 'datasheet_points':
+                raw_points = d.get('curve_points')
+                if not isinstance(raw_points, list) or not (3 <= len(raw_points) <= 50):
+                    raise ModelInputError(f"Pump '{name}': datasheet curve requires between 3 and 50 (flow, head) points.")
+                pts = []
+                for idx, pt in enumerate(raw_points, start=1):
+                    if not isinstance(pt, dict) or 'flow_lmin' not in pt or 'head_m' not in pt:
+                        raise ModelInputError(f"Pump '{name}': curve point {idx} must include flow_lmin and head_m.")
+                    try:
+                        q_lmin = float(pt['flow_lmin'])
+                        h_m = float(pt['head_m'])
+                    except (TypeError, ValueError) as exc:
+                        raise ModelInputError(f"Pump '{name}': curve point {idx} must contain numeric flow and head values.") from exc
+                    if not (math.isfinite(q_lmin) and math.isfinite(h_m)):
+                        raise ModelInputError(f"Pump '{name}': curve point {idx} must contain finite flow and head values.")
+                    if q_lmin < 0.0 or h_m < 0.0:
+                        raise ModelInputError(f"Pump '{name}': curve point {idx} flow and head must not be negative.")
+                    pts.append((q_lmin, h_m))
+                pts.sort(key=lambda item: item[0])
+                for i in range(len(pts) - 1):
+                    if abs(pts[i + 1][0] - pts[i][0]) <= 1e-9:
+                        raise ModelInputError(f"Pump '{name}': datasheet curve contains duplicate flow values ({pts[i][0]:g} L/min).")
+                heads = [h for _, h in pts]
+                if max(heads) <= 0.0:
+                    raise ModelInputError(f"Pump '{name}': datasheet curve must have at least one point with head above 0 m.")
+                if heads[-1] >= max(heads) or heads[-2] < heads[-1]:
+                    raise ModelInputError(f"Pump '{name}': datasheet curve head must fall toward the highest flow point.")
+
+                si_points = [(q / 60000.0, h) for q, h in pts]
+                node = CentrifugalPump(
+                    name=name,
+                    efficiency=eff_pct / 100.0,
+                    npshr_m=npshr_m,
+                    npsh_margin_m=npsh_margin_m,
+                    curve_points=si_points,
+                )
+                if node.head_shutoff <= 0.0:
+                    raise ModelInputError(
+                        f"Pump '{name}': extrapolated shut-off head is not positive. Include the shut-off point at zero flow."
+                    )
+            else:
+                flow_rated_lmin = float(d.get('flow_rated_lmin', 100.0))
+                rise_pct = float(d.get('rise_to_shutoff_pct', 20.0))
+                # D1 (B1a): pumps are rated in head. Older files only have pressure_rated_bar and
+                # are deliberately not converted; the user enters the head once.
+                head_m = d.get('head_rated_m')
+                if head_m is None or float(head_m) <= 0:
+                    raise ModelInputError(f"Pump '{name}': rated head missing. Enter the rated head (m) in the pump inspector.")
+
+                node = CentrifugalPump(
+                    name=name,
+                    flow_rated=flow_rated_lmin / 60000.0,
+                    head_rated=float(head_m),
+                    rise_to_shutoff_pct=rise_pct,
+                    efficiency=eff_pct / 100.0,
+                    npshr_m=npshr_m,
+                    npsh_margin_m=npsh_margin_m,
+                )
         elif t == 'volumetric_pump':
             # flow_rated_lmin in L/min -> convert to m3/s
             flow_lmin = float(d.get('flow_rated_lmin', 100.0))

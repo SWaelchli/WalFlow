@@ -82,6 +82,14 @@ const PumpDetails = memo(function PumpDetails({ node }) {
   const opP = toY(currentDpPa);
   const opPoint = useMemo(() => [{ q: opQ, p: opP }], [opQ, opP]);
 
+  const datasheetPoints = useMemo(() => {
+    if (!curves?.datasheet_points?.length) return null;
+    return curves.datasheet_points.map((pt) => ({
+      q: pt.flow_m3s * 60000 * flowMultiplier,
+      p: toY(pt.dp_pa),
+    }));
+  }, [curves, flowMultiplier, toY]);
+
   const xMaxDisplay = chartData ? Math.max(chartData[chartData.length - 1].q, opQ > chartData[chartData.length - 1].q ? opQ * 1.05 : 0) : 0;
   const xTicks = useMemo(
     () => (xMaxDisplay > 0 ? niceTicks(xMaxDisplay, 5).filter((t) => t <= xMaxDisplay * (1 + 1e-9)) : undefined),
@@ -109,6 +117,7 @@ const PumpDetails = memo(function PumpDetails({ node }) {
 
   const legendPayload = [
     { value: 'Pump Curve', type: 'plainline', color: 'var(--color-primary)' },
+    ...(datasheetPoints ? [{ value: 'Datasheet Points', type: 'circle', color: 'var(--color-primary)' }] : []),
     ...(hasSystem ? [{ value: 'System (estimate)', type: 'plainline', color: 'var(--color-success)' }] : []),
     ...(telemetry ? [{ value: 'Operating Point', type: 'cross', color: 'var(--color-brand-ink)' }] : []),
   ];
@@ -120,10 +129,12 @@ const PumpDetails = memo(function PumpDetails({ node }) {
   const pumpOff = isNodeOff(data);
   const reverseFlow = !!telemetry && !pumpOff && currentQ < 0;
   const pastZeroHead = !!telemetry && !pumpOff && !isVolumetric && currentQ > 1e-7 && currentDpPa < 0;
+  const curveExtrapolated = telemetry?.curve_extrapolated === true;
+  const isDatasheetMode = data.curve_mode === 'datasheet_points';
   const ratedFlowLmin = parseFloat(data.flow_rated_lmin) || 0;
-  const flowPctRated = ratedFlowLmin > 0 ? (actualFlowLmin / ratedFlowLmin) * 100 : null;
+  const flowPctRated = !isDatasheetMode && ratedFlowLmin > 0 ? (actualFlowLmin / ratedFlowLmin) * 100 : null;
 
-  const hasAlerts = reverseFlow || pastZeroHead || showCavitationWarning || telemetry?.motor_overload || telemetry?.power_limited || telemetry?.pressure_cap_reached;
+  const hasAlerts = reverseFlow || pastZeroHead || curveExtrapolated || showCavitationWarning || telemetry?.motor_overload || telemetry?.power_limited || telemetry?.pressure_cap_reached;
   const npshaM = telemetry?.npsha_m;
   const npshRequiredM = (telemetry?.npshr_m || 0) + (telemetry?.npsh_margin_m ?? 0.5);
 
@@ -139,6 +150,11 @@ const PumpDetails = memo(function PumpDetails({ node }) {
           {pastZeroHead && (
             <ResultCallout tone="warning" title="PAST ZERO-HEAD FLOW">
               The pump is driven beyond the flow where its head reaches zero and acts as a resistance.
+            </ResultCallout>
+          )}
+          {curveExtrapolated && (
+            <ResultCallout tone="info" title="CURVE EXTRAPOLATED">
+              Operating point is extrapolated beyond the entered datasheet curve range.
             </ResultCallout>
           )}
           {showCavitationWarning && (
@@ -178,6 +194,9 @@ const PumpDetails = memo(function PumpDetails({ node }) {
               <YAxis type="number" domain={[minY, maxY]} ticks={yTicks} tickFormatter={formatTick} tick={CHART_TICK} width={CHART_Y_WIDTH} allowDataOverflow
                 label={chartAxisLabel(isHead ? `Head (${labels.length})` : labels.pressureDiff, true)} />
               <Line dataKey="pump" stroke="var(--color-primary)" strokeWidth={2.5} dot={false} name="Pump Curve" legendType="plainline" activeDot={false} isAnimationActive={false} />
+              {datasheetPoints && (
+                <Scatter name="Datasheet Points" dataKey="p" data={datasheetPoints} fill="var(--color-surface)" stroke="var(--color-primary)" strokeWidth={2} isAnimationActive={false} />
+              )}
               {hasSystem && <Line dataKey="system" stroke="var(--color-success)" strokeWidth={2} dot={false} name="System (estimate)" legendType="plainline" activeDot={false} isAnimationActive={false} />}
               {telemetry && <Scatter name="Operating Point" dataKey="p" data={opPoint} fill="var(--color-brand-ink)" isAnimationActive={false} shape="cross" legendType="cross" />}
             </ComposedChart>

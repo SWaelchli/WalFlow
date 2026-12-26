@@ -68,4 +68,14 @@ describe('areValuesEquivalent fallbacks', () => {
     expect(areValuesEquivalent(null, 293.15, 'temperature_k')).toBe(true);
     expect(areValuesEquivalent(null, 313.15, 'temperature_k')).toBe(false);
   });
+
+  it('uses duty_point fallback for curve_mode and compares curve_points structurally', () => {
+    expect(areValuesEquivalent(undefined, 'duty_point', 'curve_mode')).toBe(true);
+    expect(areValuesEquivalent(null, 'datasheet_points', 'curve_mode')).toBe(false);
+    const a = [{ flow_lmin: 0, head_m: 50 }, { flow_lmin: 100, head_m: 45 }];
+    const b = [{ head_m: 50, flow_lmin: 0 }, { flow_lmin: 100 + 1e-11, head_m: 45 }];
+    const c = [{ flow_lmin: 0, head_m: 50 }, { flow_lmin: 100, head_m: 44 }];
+    expect(areValuesEquivalent(a, b, 'curve_points')).toBe(true);
+    expect(areValuesEquivalent(a, c, 'curve_points')).toBe(false);
+  });
 });

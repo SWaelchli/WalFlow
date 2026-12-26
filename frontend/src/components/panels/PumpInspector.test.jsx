@@ -69,3 +69,107 @@ describe('PD pump drive and warnings', () => {
     expect(screen.getByText('MOTOR OVERLOADED (154 % OF RATING)')).toBeTruthy();
   });
 });
+
+describe('datasheet pump curve mode', () => {
+  const samplePoints = [
+    { flow_lmin: 0, head_m: 77.8 },
+    { flow_lmin: 200, head_m: 72.0 },
+    { flow_lmin: 400, head_m: 64.0 },
+    { flow_lmin: 600, head_m: 50.0 },
+  ];
+
+  it('seeds 4 starter rows when switching to datasheet mode and preserves them when switching back', () => {
+    const onUpdate = renderInspector(pumpNode({ head_rated_m: 50, flow_rated_lmin: 100, rise_to_shutoff_pct: 20 }));
+    fireEvent.click(screen.getByText('Datasheet points'));
+    const patch = onUpdate.mock.calls.at(-1)[1];
+    expect(patch.curve_mode).toBe('datasheet_points');
+    expect(patch.curve_points).toHaveLength(4);
+    expect(patch.curve_points[0]).toEqual({ flow_lmin: 0, head_m: 60 });
+
+    // Switching back to duty point must not erase stored curve_points
+    cleanup();
+    const onBack = renderInspector(pumpNode({ curve_mode: 'datasheet_points', curve_points: patch.curve_points, head_rated_m: 50 }));
+    fireEvent.click(screen.getByText('Duty point'));
+    expect(onBack.mock.calls.at(-1)[1]).toEqual({ curve_mode: 'duty_point' });
+  });
+
+  it('switches display units to m³/h and ft without mutating canonical flow_lmin/head_m', () => {
+    const onUpdate = renderInspector({ ...pumpNode({ curve_mode: 'datasheet_points', curve_points: samplePoints }), id: 'p_units' });
+    fireEvent.change(screen.getByLabelText('Flow unit'), { target: { value: 'm3h' } });
+    fireEvent.change(screen.getByLabelText('Head unit'), { target: { value: 'ft' } });
+    // 200 L/min = 12 m³/h; 77.8 m = 255.249 ft
+    expect(Number(screen.getByLabelText('Flow point 2').value)).toBeCloseTo(12, 4);
+    expect(Number(screen.getByLabelText('Head point 1').value)).toBeCloseTo(77.8 * 3.28084, 2);
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('pastes a European-formatted table with header and extra column and detects units', () => {
+    const onUpdate = renderInspector({ ...pumpNode({ curve_mode: 'datasheet_points', curve_points: samplePoints }), id: 'p_paste' });
+    const pasted = [
+      'Flow [m³/h]; Head [m]; Eff [%]',
+      '0,0; 77,8; 0,0',
+      '10,5; 74,2; 58,0',
+      '30,0; 59,1; 76,0',
+    ].join('\n');
+    const firstInput = screen.getByLabelText('Flow point 1');
+    fireEvent.paste(firstInput, { clipboardData: { getData: () => pasted } });
+
+    const patch = onUpdate.mock.calls.at(-1)[1];
+    expect(patch.curve_points).toHaveLength(3);
+    expect(patch.curve_points[1].flow_lmin).toBeCloseTo(10.5 * (1000 / 60), 4);
+    expect(patch.curve_points[1].head_m).toBeCloseTo(74.2, 4);
+    expect(screen.getByRole('status').textContent).toMatch(/Pasted 3 points.*1 header line skipped.*1 extra column ignored.*m³\/h/i);
+  });
+
+  it('shows validation errors for a rising tail and a warning for a drooping curve', () => {
+    renderInspector(pumpNode({
+      curve_mode: 'datasheet_points',
+      curve_points: [
+        { flow_lmin: 0, head_m: 50 },
+        { flow_lmin: 100, head_m: 35 },
+        { flow_lmin: 200, head_m: 40 },
+      ],
+    }));
+    expect(screen.getByRole('alert').textContent).toMatch(/trend downward/i);
+
+    cleanup();
+    renderInspector(pumpNode({
+      curve_mode: 'datasheet_points',
+      curve_points: [
+        { flow_lmin: 0, head_m: 40 },
+        { flow_lmin: 100, head_m: 44 },
+        { flow_lmin: 200, head_m: 36 },
+        { flow_lmin: 300, head_m: 20 },
+      ],
+    }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/drooping curve/i);
+  });
+
+  it('persists selected table units per node across unmount and remount without affecting other pumps', () => {
+    const persistPoints = [
+      { flow_lmin: 0, head_m: 77.8 },
+      { flow_lmin: 500, head_m: 59.1 },
+      { flow_lmin: 600, head_m: 50.0 },
+    ];
+    const pumpA = { ...pumpNode({ curve_mode: 'datasheet_points', curve_points: persistPoints }), id: 'p_persist_a' };
+    const pumpB = { ...pumpNode({ curve_mode: 'datasheet_points', curve_points: persistPoints }), id: 'p_persist_b' };
+
+    renderInspector(pumpA);
+    expect(screen.getByLabelText('Flow unit').value).toBe('lmin');
+    fireEvent.change(screen.getByLabelText('Flow unit'), { target: { value: 'm3h' } });
+    expect(Number(screen.getByLabelText('Flow point 2').value)).toBeCloseTo(30, 4);
+
+    // Simulate switching Inspector Setup -> Results -> Setup for the same pump
+    cleanup();
+    renderInspector(pumpA);
+    expect(screen.getByLabelText('Flow unit').value).toBe('m3h');
+    expect(Number(screen.getByLabelText('Flow point 2').value)).toBeCloseTo(30, 4);
+
+    // A different pump still defaults to the global unit (L/min)
+    cleanup();
+    renderInspector(pumpB);
+    expect(screen.getByLabelText('Flow unit').value).toBe('lmin');
+    expect(Number(screen.getByLabelText('Flow point 2').value)).toBeCloseTo(500, 4);
+  });
+});

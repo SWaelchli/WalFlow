@@ -1613,7 +1613,7 @@ body,
   background: var(--color-surface);
   border-right: 1px solid var(--color-border);
 }
-.app-shell[data-pane="closed"] .shell-pane { visibility: hidden; border-right: 0; }
+.app-shell[data-pane="closed"] .shell-pane { display: none; }
 .shell-pane-header {
   flex-shrink: 0;
   display: flex;
@@ -2142,3 +2142,159 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
 .note-text-sm        { font-size: var(--fs-sm); }
 .note-text-md        { font-size: var(--fs-md); }
 .note-text-lg        { font-size: var(--fs-lg); }
+
+/* Curve datasheet points editor & preview chart (MASTER.md tokens only) */
+.curve-mode-field { display: flex; flex-direction: column; gap: var(--space-xs); }
+.curve-datasheet-section { display: flex; flex-direction: column; gap: var(--space-md); }
+.curve-points-editor { display: flex; flex-direction: column; gap: var(--space-sm); }
+.curve-points-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.curve-points-paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+}
+.curve-points-paste-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  resize: vertical;
+  outline: none;
+}
+.curve-points-paste-textarea:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px var(--color-primary-glow);
+}
+.curve-points-paste-actions { display: flex; justify-content: flex-end; gap: var(--space-xs); }
+.curve-points-notice {
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--color-info-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-tint);
+  color: var(--color-info-text);
+  font-size: var(--fs-xs);
+}
+.curve-points-table-wrap {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--color-surface);
+}
+.curve-points-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.curve-points-table thead th {
+  padding: var(--space-xs) var(--space-sm);
+  background: var(--color-surface-muted);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  text-align: left;
+}
+.curve-points-col-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+.curve-points-unit-select {
+  height: var(--control-h-sm);
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: var(--fs-xs);
+  outline: none;
+}
+.curve-points-unit-select:focus { border-color: var(--color-primary); }
+.curve-points-table tbody td {
+  padding: var(--space-xs);
+  border-bottom: 1px solid var(--color-border);
+}
+.curve-points-table tbody tr:last-child td { border-bottom: none; }
+.curve-points-input {
+  width: 100%;
+  height: var(--control-h-sm);
+  box-sizing: border-box;
+  padding: 0 var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  outline: none;
+}
+.curve-points-input:hover { border-color: var(--color-border-hover); background: var(--color-surface-hover); }
+.curve-points-input:focus {
+  border-color: var(--color-primary);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px var(--color-primary-glow);
+}
+.curve-points-actions-col { width: var(--control-h-sm); text-align: center; }
+.curve-points-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.curve-points-remove-btn:hover { background: var(--color-danger-tint); color: var(--color-danger-text); }
+.curve-points-remove-btn:focus-visible { outline: 2px solid var(--color-primary); }
+.curve-points-empty {
+  padding: var(--space-md);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+.curve-points-messages { display: flex; flex-direction: column; gap: var(--space-xs); }
+.curve-points-error {
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--color-danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-tint);
+  color: var(--color-danger-text);
+  font-size: var(--fs-xs);
+}
+.curve-points-warning {
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--color-warning-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-bg);
+  color: var(--color-warning-text-strong);
+  font-size: var(--fs-xs);
+}
+.curve-points-caption {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--fs-xs);
+}
+.curve-preview-chart {
+  width: 100%;
+  height: 130px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  padding: var(--space-xs);
+  box-sizing: border-box;
+}

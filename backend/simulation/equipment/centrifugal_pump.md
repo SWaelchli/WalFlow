@@ -2,7 +2,7 @@
 
 ## 1. Overview & Purpose
 
-A centrifugal pump adds head to the flow along a falling curve through its rated duty point. Where it operates on the curve follows from the system curve of the connected network. The pump is rated in **head**, so its pressure rise follows the fluid density: the same pump gives less pressure in oil than in water. The head is a total head (Hydraulic Institute): it raises the total pressure, and the reported static rise differs from it by the velocity heads of the suction and discharge pipes when they differ in size (see [base_node.md](base_node.md#36-total-pressure-at-nodes-static-pressure-at-ports)).
+A centrifugal pump adds head to the flow along a falling curve—either generated from its rated duty point and rise to shutoff (`duty_point`, default) or interpolated through vendor datasheet points (`datasheet_points`). Where it operates on the curve follows from the system curve of the connected network. The pump is rated in **head**, so its pressure rise follows the fluid density: the same pump gives less pressure in oil than in water. The head is a total head (Hydraulic Institute): it raises the total pressure, and the reported static rise differs from it by the velocity heads of the suction and discharge pipes when they differ in size (see [base_node.md](base_node.md#36-total-pressure-at-nodes-static-pressure-at-ports)).
 
 A stopped pump is a locked-rotor resistance in both directions. At the suction the available NPSH is computed and compared with the required NPSH plus a margin.
 
@@ -19,11 +19,13 @@ Each claim is tracked in [docs/STANDARDS_REGISTER.md](../../../docs/STANDARDS_RE
 | CP-03 | Standard | ANSI/HI 9.6.1-2024 | NPSHa compared with NPSHr plus a user margin | ⚪ Unverified |
 | CP-04 | Literature | Gülich, *Centrifugal Pumps*, 4th ed. (2020) | Quadratic head curve and locked-rotor resistance as an engineering approximation | ⚪ Unverified |
 
-The curve is a duty-point approximation, not a manufacturer's curve fit.
+The duty-point curve is a single-point approximation; the datasheet-points curve interpolates a manufacturer's $(Q, H)$ table directly.
 
 ## 3. Physical & Mathematical Implementation
 
 ### 3.1 Head curve (`calculate_delta_p`, running)
+
+**Duty-point mode (`curve_mode = "duty_point"`, default):**
 
 $$H(Q) = H_0 + C\, Q\,|Q|, \qquad H_0 = H_r \left(1 + \frac{r}{100}\right), \qquad C = \frac{H_r - H_0}{Q_r^2} \le 0$$
 
@@ -52,6 +54,21 @@ Example curve, $Q_r$ = 100 L/min, $H_r$ = 50 m, $r$ = 20 %:
 | 245 L/min | 0 m | 0 bar |
 | −100 L/min (reverse) | 70 m | 6.85 bar |
 
+**Datasheet-points mode (`curve_mode = "datasheet_points"`):**
+
+Given 3 to 50 points $(Q_i, H_i)$ with strictly ascending $Q_i \ge 0$ and $H_i \ge 0$, nominal head $H_{\text{nom}}(Q)$ uses shape-preserving cubic Hermite interpolation (`scipy.interpolate.PchipInterpolator`) inside $[Q_0, Q_n]$ so the curve passes through every entered point without overshoot, with smooth $C^1$ extensions outside the table:
+
+- **Inside $[Q_0, Q_n]$:** $H_{\text{nom}}(Q) = \text{PCHIP}(Q)$.
+- **Below $Q_0$ (when $Q_0 > 0$, shutoff omitted):** with $s_0 = H'_{\text{PCHIP}}(Q_0^+)$,
+  - if $s_0 \le 0$: quadratic extension to horizontal shutoff, $H_{\text{nom}}(Q) = H_0 + \dfrac{s_0}{2 Q_0}(Q^2 - Q_0^2)$, giving $H_0^{\text{shutoff}} = H_0 - \tfrac{1}{2} s_0 Q_0$ and $s_{\text{zero}} = 0$;
+  - if $s_0 > 0$ (drooping start): linear tangent, $H_{\text{nom}}(Q) = H_0 + s_0 (Q - Q_0)$, giving $H_0^{\text{shutoff}} = H_0 - s_0 Q_0$ and $s_{\text{zero}} = s_0$ (rejected if $H_0^{\text{shutoff}} \le 0$).
+- **Above $Q_n$ (toward runout and braking):** with $s_n = H'_{\text{PCHIP}}(Q_n^-)$ and $\Delta Q = Q - Q_n$, $H_{\text{nom}}(Q) = H_n + s_n \Delta Q - k_{\text{tail}} \Delta Q^2$, where $k_{\text{tail}} = \max\!\left((H_{\max} - H_n)/Q_n^2,\ 10^{-6}\right)$ when $s_n = 0$ and $0$ otherwise.
+- **Reverse flow ($Q < 0$):** $H_{\text{nom}}(Q) = H_0^{\text{shutoff}} + s_{\text{zero}} Q + k_{\text{rev}} Q^2$, with $k_{\text{rev}} = \max\!\left((H_{\max} - H_n)/Q_n^2,\ 0.2 H_r / Q_r^2\right)$, matching $H$ and $H'$ at $Q = 0$ while rising above shutoff to resist backflow.
+
+For solver initial flow scaling and stopped locked-rotor resistance, the reference rating is $Q_r = 0.75\, Q_n$ and $H_r = \max(10^{-3},\ H_{\text{nom}}(Q_r))$. When the solved forward flow lies outside $[Q_0, Q_n]$, telemetry sets `curve_extrapolated = true`.
+
+Drooping curves (a slight head rise near shutoff) are accepted, but the head must fall toward the highest flow point ($H_n < \max H$ and $H_{n-1} \ge H_n$).
+
 ### 3.2 Stopped pump (locked rotor)
 
 With `active = false` the pump is a resistance in both directions (decision D2). It loses its rated head at rated flow:
@@ -62,9 +79,9 @@ The linear share $\varepsilon$ (`LOCKED_ROTOR_LINEAR_SHARE`) keeps the resistanc
 
 ### 3.3 Derivative (`calculate_dp_derivative`)
 
-$$\frac{\partial \Delta P}{\partial Q} = \begin{cases} 2\,\rho\, g\, C\,|Q| & \text{running} \\ -\rho\, g\, \dfrac{H_r}{Q_r}\left[2 (1 - \varepsilon)|x| + \varepsilon\right] & \text{stopped} \end{cases}$$
+$$\frac{\partial \Delta P}{\partial Q} = \begin{cases} 2\,\rho\, g\, C\,|Q| & \text{running (duty point)} \\ \rho\, g\, \lambda\, H'_{\text{nom}}(Q / \lambda) & \text{running (datasheet points, speed ratio } \lambda\text{)} \\ -\rho\, g\, \dfrac{H_r}{Q_r}\left[2 (1 - \varepsilon)|x| + \varepsilon\right] & \text{stopped} \end{cases}$$
 
-The running slope is zero at $Q = 0$ and symmetric in $\pm Q$. The solver uses this derivative directly in the Jacobian (pumps are the exception to the numeric differentiation, see [base_node.md](base_node.md#33-jacobian)).
+The duty-point running slope is zero at $Q = 0$ and symmetric in $\pm Q$. In datasheet-points mode, the derivative is exact and $C^1$-continuous across $Q = 0$, $Q_0$, all interior knots, and $Q_n$ (0 when $\lambda \le 0$). The solver uses this derivative directly in the Jacobian (pumps are the exception to the numeric differentiation, see [base_node.md](base_node.md#33-jacobian)).
 
 ### 3.4 Shaft power (`shaft_power`)
 
@@ -84,7 +101,7 @@ NPSHr = 0 means "not entered"; the warning then fires only when NPSHa falls belo
 
 ### 3.6 Relief analysis ramp
 
-The pump is a relief driver. `apply_relief_ramp(λ)` scales the speed by the affinity laws: $Q_r \to \lambda Q_r$, $H_r \to \lambda^2 H_r$, $H_0 \to \lambda^2 H_0$ ($C$ unchanged). A stopped pump is not ramped. See [relief_device.md](relief_device.md).
+The pump is a relief driver. `apply_relief_ramp(λ)` scales the speed by the affinity laws: $Q_r \to \lambda Q_r$, $H_r \to \lambda^2 H_r$, $H_0 \to \lambda^2 H_0$ ($C$ unchanged in duty-point mode). In datasheet-points mode it stores $\lambda$ and evaluates $H_\lambda(Q) = \lambda^2 H_{\text{nom}}(Q/\lambda)$ and $\partial H_\lambda/\partial Q = \lambda H'_{\text{nom}}(Q/\lambda)$ without rebuilding the interpolator. A stopped pump is not ramped. See [relief_device.md](relief_device.md).
 
 ### 3.7 System curve on the results chart
 
@@ -109,14 +126,16 @@ Example: water, 50 m head (4.9 bar), $\eta$ = 75 %: $\Delta T \approx 0.04$ K.
 | Parameter (UI Label) | UI Unit | Backend Var | SI Unit | Default | Valid Range | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Operating Status | bool | `self.active` | - | running | running / stopped | Stopped = locked-rotor resistance |
-| Rated Flow | L/min (GPM) | `self.flow_rated` | m³/s | 100 L/min | $> 0$ | Duty point flow $Q_r$ |
-| Rated Head | m (ft) | `self.head_rated` | m | required (new pump in the UI: 50 m) | $> 0$ | Duty point head $H_r$ |
-| Rise to Shut-off | % | `self.rise_pct` | - | 20 | $\ge 0$ | Shutoff head above rated head |
+| Curve Mode | text | `self.curve_mode` | - | `duty_point` | `duty_point`, `datasheet_points` | Single duty point or interpolated datasheet table |
+| Rated Flow | L/min (GPM) | `self.flow_rated` | m³/s | 100 L/min | $> 0$ | Duty point flow $Q_r$ (duty-point mode) |
+| Rated Head | m (ft) | `self.head_rated` | m | required (new pump in the UI: 50 m) | $> 0$ | Duty point head $H_r$ (duty-point mode) |
+| Rise to Shut-off | % | `self.rise_pct` | - | 20 | $\ge 0$ | Shutoff head above rated head (duty-point mode) |
+| Datasheet Curve Points | L/min (m³/h, L/s, GPM), m (ft) | `self.curve_points` | m³/s, m | none | 3–50 points, $Q, H \ge 0$, unique $Q$, falling tail | Vendor $(Q, H)$ curve table (datasheet-points mode) |
 | Pump Efficiency | % | `self.efficiency` | fraction | 75 % | 1-100 % | Hydraulic efficiency (power and heat) |
 | NPSHr | m (ft) | `self.npshr_m` | m | 0 (not entered) | $\ge 0$ | Required NPSH from the datasheet |
 | NPSH margin | m (ft) | `self.npsh_margin_m` | m | 0.5 | $\ge 0$ | Margin added to NPSHr for the warning |
 
-The parser rejects a missing or non-positive rated head (older files with only `pressure_rated_bar` are deliberately not converted, decision D1), an efficiency outside 1-100 % and a negative NPSH value.
+The parser rejects an unknown `curve_mode`, an efficiency outside 1-100 %, and a negative NPSH value. In duty-point mode it rejects a missing or non-positive rated head (older files with only `pressure_rated_bar` are deliberately not converted, decision D1). In datasheet-points mode it rejects fewer than 3 or more than 50 points, non-finite or negative values, duplicate flows, all-zero heads, a non-falling high-flow tail, or a non-positive extrapolated shutoff head.
 
 ## 6. Operating Modes & Model Boundaries
 
@@ -163,8 +182,10 @@ Node type: `centrifugal_pump`, `pump`. Field names follow the naming rule in [ba
 
 | Field | Unit in file | Default |
 |---|---|---|
+| `curve_mode` | text (`duty_point` / `datasheet_points`) | `duty_point` |
+| `curve_points` | table (`flow_lmin` [L/min], `head_m` [m]) | none |
 | `flow_rated_lmin` | L/min | 100 |
-| `head_rated_m` | m | required |
+| `head_rated_m` | m | required (duty point) |
 | `rise_to_shutoff_pct` | % | 20 |
 | `efficiency_pct` | % | 75 |
 | `npshr_m` | m | 0 |

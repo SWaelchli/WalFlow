@@ -336,3 +336,53 @@ def test_volumetric_pump_curve_kink_sits_where_unlimited_rise_meets_the_limit(dr
         assert q_onset == pytest.approx(displacement_q, rel=1e-9)
 
     assert q_onset in pump_curves(pump)["flow_m3s"]
+
+
+DS_POINTS = [
+    {"flow_lmin": 100.0, "head_m": 60.0},
+    {"flow_lmin": 250.0, "head_m": 52.0},
+    {"flow_lmin": 400.0, "head_m": 40.0},
+    {"flow_lmin": 500.0, "head_m": 28.0},
+]
+
+
+@pytest.mark.parametrize("active,t2_level,expect_pts,expect_extrap", [
+    pytest.param(True, 45.0, True, False, id="running_inside_range"),
+    pytest.param(True, 63.0, True, True, id="running_below_q_min_extrapolated"),
+    pytest.param(True, 5.0, True, True, id="running_above_q_max_extrapolated"),
+    pytest.param(False, 1.0, False, False, id="stopped_omits_datasheet_points"),
+    pytest.param(True, 120.0, False, False, id="reverse_flow_omits_datasheet_points"),
+])
+def test_datasheet_pump_telemetry_curves_and_extrapolation_flag(active, t2_level, expect_pts, expect_extrap):
+    nodes = [
+        {"id": "t1", "type": "tank", "position": {"x": 0, "y": 0}, "data": {"label": "T1", "level_m": 20.0 if not active else 2.0}},
+        {"id": "p", "type": "centrifugal_pump", "position": {"x": 1, "y": 0}, "data": {
+            "label": "P-DS", "curve_mode": "datasheet_points", "curve_points": DS_POINTS, "active": active,
+        }},
+        {"id": "t2", "type": "tank", "position": {"x": 2, "y": 0}, "data": {"label": "T2", "level_m": t2_level}},
+    ]
+    edges = [
+        {"id": "e1", "source": "t1", "target": "p", "sourceHandle": "outlet-0", "targetHandle": "inlet-0", "data": {"diameter_m": 0.08, "length_m": 2.0}},
+        {"id": "e2", "source": "p", "target": "t2", "sourceHandle": "outlet-0", "targetHandle": "inlet-0", "data": {"diameter_m": 0.08, "length_m": 2.0}},
+    ]
+    net = GraphParser.parse_graph(neutral_graph(nodes=nodes, edges=edges))
+    stats = NetworkSolver(net).solve()
+    assert stats["success"], stats.get("error")
+
+    p_tel = extract_telemetry(net)["nodes"]["p"]
+    curves = p_tel["pump_curves"]
+    inlet, outlet = p_tel["inlets"][0], p_tel["outlets"][0]
+    q_op = abs(inlet["flow_rate"])
+    flows = curves["flow_m3s"]
+
+    assert q_op in flows
+    idx = flows.index(q_op)
+    assert math.isclose(curves["dp_pa"][idx], outlet["total_pressure"] - inlet["total_pressure"], rel_tol=1e-4, abs_tol=1.0)
+
+    for pt in DS_POINTS:
+        assert any(math.isclose(f, pt["flow_lmin"] / 60000.0, rel_tol=1e-9, abs_tol=1e-12) for f in flows)
+
+    assert ("datasheet_points" in curves) is expect_pts
+    if expect_pts:
+        assert len(curves["datasheet_points"]) == len(DS_POINTS)
+    assert bool(p_tel.get("curve_extrapolated", False)) is expect_extrap

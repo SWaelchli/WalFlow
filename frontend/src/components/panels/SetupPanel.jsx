@@ -20,6 +20,7 @@ import PropertyBadge from './PropertyBadge';
 import PipeSelector from './PipeSelector';
 import ReducerSetup from './ReducerSetup';
 import InstrumentSetup from './InstrumentSetup';
+import PumpCurveSetup from './PumpCurveSetup';
 
 
 import { clickableProps } from '../../utils/a11yProps';
@@ -38,6 +39,8 @@ const FIELD_NAMES = {
   flow_rated_lmin: 'Rated Flow',
   head_rated_m: 'Rated Head',
   rise_to_shutoff_pct: 'Rise to Shut-off',
+  curve_mode: 'Curve Mode',
+  curve_points: 'Datasheet Curve Points',
   efficiency_pct: 'Pump Efficiency',
   drive_type: 'Drive',
   max_discharge_pressure_bara: 'Max. Discharge Pressure',
@@ -719,51 +722,19 @@ export default function SetupPanel({
                   <option value="false">Inactive (Off)</option>
                 </select>
               </div>
-              <div>
-                {renderLabel(`Rated Flow [${labels.flow}]`, 'flow_rated_lmin')}
-                <input id={fieldId('flow_rated_lmin')} 
-                  type="number" 
-                  className="form-input" style={{ width: '100%' }} 
-                  value={localDrafts.flow_rated_lmin !== undefined ? localDrafts.flow_rated_lmin : toDisplayValue('flow_rated_lmin', effectiveData.flow_rated_lmin || 100)} 
-                  onChange={(e) => handleDraftChange('flow_rated_lmin', e.target.value)}
-                  onBlur={(e) => validateAndCommit('flow_rated_lmin', e.target.value, true)}
-                />
-              </div>
-              <div>
-                {renderLabel(`Rated Head [${isImperial ? 'ft' : 'm'}]`, 'head_rated_m')}
-                <input id={fieldId('head_rated_m')}
-                  type="number"
-                  step="0.1"
-                  className="form-input" style={{ width: '100%' }}
-                  placeholder={effectiveData.head_rated_m ? undefined : 'Enter rated head'}
-                  value={localDrafts.head_rated_m !== undefined ? localDrafts.head_rated_m : (effectiveData.head_rated_m ? (isImperial ? (Number(effectiveData.head_rated_m) * 3.280839895).toFixed(1) : effectiveData.head_rated_m) : '')}
-                  onChange={(e) => handleDraftChange('head_rated_m', e.target.value)}
-                  onBlur={(e) => { if (e.target.value !== '' || effectiveData.head_rated_m) validateAndCommit('head_rated_m', e.target.value, true); }}
-                />
-                {!effectiveData.head_rated_m ? (
-                  <div role="alert" style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', marginTop: '6px', padding: '6px 8px', borderRadius: '6px', backgroundColor: 'var(--color-warning-bg)', border: '1px solid var(--color-warning-border)', fontSize: 'var(--fs-xs)', color: 'var(--color-warning-text-strong)' }}>
-                    <WarningIcon size={12} color="var(--color-warning-text-strong)" style={{ flexShrink: 0, marginTop: '1px' }} />
-                    <span>
-                      Rated head missing. Pumps are rated in head since v0.2; this pump{effectiveData.pressure_rated_bar ? ` had a rated pressure difference of ${effectiveData.pressure_rated_bar} bar` : ''}. Enter the head from the pump datasheet; the simulation will not run until then.
-                    </span>
-                  </div>
-                ) : (
-                  <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--color-text-secondary)', margin: '4px 0 0' }}>
-                    Pressure rise = ρ·g·head, so it follows the fluid density.
-                    {data.telemetry?.inlets?.[0]?.density ? ` At the last result (ρ = ${data.telemetry.inlets[0].density.toFixed(0)} kg/m³) the rated head equals ${isImperial ? `${(data.telemetry.inlets[0].density * 9.81 * effectiveData.head_rated_m / 6894.757).toFixed(1)} psi` : `${(data.telemetry.inlets[0].density * 9.81 * effectiveData.head_rated_m / 1e5).toFixed(2)} bar`}.` : ''}
-                  </p>
-                )}
-              </div>
-              <div>
-                {renderLabel('Rise to Shut-off [%]', 'rise_to_shutoff_pct')}
-                <input id={fieldId('rise_to_shutoff_pct')} 
-                  type="number" 
-                  className="form-input" style={{ width: '100%' }} 
-                  value={localDrafts.rise_to_shutoff_pct !== undefined ? localDrafts.rise_to_shutoff_pct : (effectiveData.rise_to_shutoff_pct ?? 20.0)}
-                  onChange={(e) => handleDraftChange('rise_to_shutoff_pct', e.target.value)}
-                  onBlur={(e) => validateAndCommit('rise_to_shutoff_pct', e.target.value)}
-                />
-              </div>
+              <PumpCurveSetup
+                id={id}
+                effectiveData={effectiveData}
+                data={data}
+                isNode={isNode}
+                onUpdate={onUpdate}
+                renderLabel={renderLabel}
+                fieldId={fieldId}
+                localDrafts={localDrafts}
+                handleDraftChange={handleDraftChange}
+                validateAndCommit={validateAndCommit}
+                toDisplayValue={toDisplayValue}
+              />
               <div>
                 {renderLabel('Pump Efficiency [%]', 'efficiency_pct')}
                 <input id={fieldId('efficiency_pct')}

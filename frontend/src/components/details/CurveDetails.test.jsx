@@ -267,5 +267,30 @@ describe('CurveDetails equipment curves and operating points', () => {
       }));
       expect(screen.queryByText('System (estimate)')).toBeNull();
     });
+
+    it('renders datasheet point markers in Pressure and Head modes, shows extrapolated callout, and hides Flow (% of rated)', () => {
+      renderPump(telemetry({
+        curve_extrapolated: true,
+        pump_curves: {
+          flow_m3s: [0, 0.001, 0.002, 0.003],
+          dp_pa: [300000, 200000, 50000, -100000],
+          datasheet_points: [
+            { flow_m3s: 0.0005, head_m: 26, dp_pa: 255060 },
+            { flow_m3s: 0.0015, head_m: 13, dp_pa: 127530 },
+          ],
+        },
+      }), { curve_mode: 'datasheet_points', flow_rated_lmin: 120 });
+
+      expect(screen.queryByText('CURVE EXTRAPOLATED')).not.toBeNull();
+      expect(screen.queryByText('Flow (% of rated)')).toBeNull();
+
+      const pressurePts = JSON.parse(screen.getByTestId('scatter-Datasheet Points').dataset.points);
+      expect(pressurePts).toHaveLength(2);
+      expect(pressurePts[0].p).toBeCloseTo(2.5506, 4);
+
+      fireEvent.click(screen.getByText('Head'));
+      const headPts = JSON.parse(screen.getByTestId('scatter-Datasheet Points').dataset.points);
+      expect(headPts[0].p).toBeCloseTo(255060 / (1000 * 9.80665), 4);
+    });
   });
 });

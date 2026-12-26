@@ -9,7 +9,7 @@ from simulation.schemas import ReactFlowGraph, HydraulicNetwork
 from simulation.graph_parser import GraphParser, ModelInputError
 from simulation.solver import NetworkSolver
 from simulation.equipment.volumetric_pump import VolumetricPump
-from simulation.equipment.centrifugal_pump import CentrifugalPump
+from simulation.equipment.centrifugal_pump import CentrifugalPump, GRAVITY
 from simulation.equipment.base_node import InlineNode, NeutralPortNode, Q_DEAD_LEG, total_of
 from simulation.equipment.flow_boundary import FlowBoundary
 from simulation.equipment.component_link import ComponentLink, BoundaryLink, canvas_id
@@ -214,12 +214,22 @@ def pump_curves(node) -> Dict[str, List[float]]:
     q_op = abs(q_in)
     rho, mu = node.upstream_fluid()
     q_rated = max(0.0, getattr(node, "flow_rated", 0.0))
-    # The usable range around the rated point: a centrifugal curve beyond ~130 % of rated flow heads for zero head
-    q_max = max((1.3 if isinstance(node, CentrifugalPump) else 1.5) * q_rated, 1.2 * q_op)
+    is_datasheet = isinstance(node, CentrifugalPump) and node.curve_points is not None
+
+    if is_datasheet:
+        q_table_max = node.curve_flows[-1]
+        q_zero = node.zero_head_flow()
+        q_end = min(q_zero, 1.5 * q_table_max) if (q_zero and q_zero > q_table_max) else 1.15 * q_table_max
+        q_max = max(q_end, 1.15 * q_table_max, 1.2 * q_op)
+        knees = [q_op, q_rated, *node.curve_flows]
+    else:
+        # The usable range around the rated point: a centrifugal curve beyond ~130 % of rated flow heads for zero head
+        q_max = max((1.3 if isinstance(node, CentrifugalPump) else 1.5) * q_rated, 1.2 * q_op)
+        knees = [q_op, q_rated]
+
     if q_max <= 0.0:
         q_max = PUMP_CURVE_FALLBACK_FLOW
 
-    knees = [q_op, q_rated]
     p_in_total = total_of(inlet)
     if isinstance(node, VolumetricPump) and getattr(node, "active", True):
         knees.append(node.limit_onset_flow(p_in_total))
@@ -235,7 +245,12 @@ def pump_curves(node) -> Dict[str, List[float]]:
         ]
     else:
         dps = [node.calculate_delta_p(sign * q, rho, mu) for q in flows]
-    curves = {"flow_m3s": flows, "dp_pa": dps}
+    curves: Dict[str, Any] = {"flow_m3s": flows, "dp_pa": dps}
+    if is_datasheet and getattr(node, "active", True) and sign > 0.0:
+        curves["datasheet_points"] = [
+            {"flow_m3s": q, "head_m": h, "dp_pa": rho * GRAVITY * h}
+            for q, h in node.curve_points
+        ]
     system = _system_curve(node, flows, dps, q_in)
     if system is not None:
         curves["system_dp_pa"] = system
@@ -448,6 +463,10 @@ def extract_telemetry(network) -> Dict[str, Any]:
             node_tel["filter_curves"] = filter_curves(node)
         if isinstance(node, (VolumetricPump, CentrifugalPump)):
             node_tel["pump_curves"] = pump_curves(node)
+            if isinstance(node, CentrifugalPump) and node.curve_points is not None:
+                node_tel["curve_extrapolated"] = bool(
+                    getattr(node, "active", True) and node.is_extrapolated(node.inlets[0].flow_rate)
+                )
         telemetry["nodes"][node_id] = node_tel
 
     for edge in network.edges:

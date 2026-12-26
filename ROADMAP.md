@@ -4,9 +4,10 @@ This document outlines planned features, overlays, and enhancements for the WalF
 
 | Release | Scope |
 |---|---|
-| **0.2.5** | Current: results and data entry — valve opening instrument, CSV reports, pump and valve curves from datasheet points, certified relief capacity. |
+| **0.2.5** | Current: valve opening instrument, pump and valve curves from datasheet points, control valve trims, choked flow and cavitation. |
+| **0.2.6** | Relief capacity and reporting — certified relief capacity, rework of CSV reports. |
 | **0.3.0** | Physics depth I: elevation, fittings, plausibility warnings, multiple fluids per drawing; a file format change is allowed. |
-| **0.3.1** | Physics depth II: pump viscosity correction, control valve trims and choked flow. |
+| **0.3.1** | Physics depth II: pump viscosity correction. |
 | **0.3.x** | Collaboration: default settings per user and project, drawing revisions. |
 | **Later** | Not scheduled yet. |
 
@@ -18,7 +19,7 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 
 ### ⚙️ Physics & Simulation
 
-- [ ] **📈 Pump Curve from Datasheet Points**
+- [x] **📈 Pump Curve from Datasheet Points**
   * **Concept:** Enter a centrifugal pump curve as several (flow, head) points in a table in the pump inspector, with paste from the clipboard (e.g. columns copied from a datasheet or spreadsheet), and fit the model curve through them. Today the curve cannot be entered point by point (UX audits 2026-10-28 and 2026-12-02, deferred from the findings list).
   * **Implementation notes:** backend fit in the pump model and its `.md`; frontend point table and clipboard paste parser in the pump inspector. Tests: reference rows for the fitted curve through datasheet points in the pump's unit tests (keep the pump in `PUMP_DATA`), Vitest cases for the paste parser.
   * **Engineering Value:** Models a real pump from its vendor datasheet without hand-deriving curve coefficients.
@@ -28,16 +29,30 @@ Items move between releases as priorities change. 0.2.x releases add features wi
   * **Today (2026-12-07):** every valve is linear, $C_v = C_{v,\max} \cdot x/100$; no tabular curve input exists for valves or pumps.
   * **Model:** with a table, $C_v(x)$ is piecewise-linear through the points (passes exactly through each datasheet point); without one, today's linear law is kept, so existing drawings are unchanged and the file format stays. Validation: at least 2 points, openings within 0–100 % and ascending, Cv non-decreasing with opening (the regulator and remote control valve solvers need a monotonic $C_v(x)$). Max Cv becomes the Cv of the highest point and is shown read-only while a table is set.
   * **Implementation notes:** build together with Pump Curve from Datasheet Points: one shared point-table component and paste parser, pump first. Backend interpolation in the four valve models and their `.md`; the Flow–Cv chart in the valve detail view also shows the entered points. Tests: reference rows for interpolated Cv in the valve unit tests, a property test that Cv is monotonic in opening, Vitest cases for the paste parser and the Cv/Kv/% conversion.
-  * **Relation to 0.3.1:** this is the user-defined part of Control Valve Trim Curves; built-in characteristics (equal %, quick opening) and choked flow stay there.
+  * **Relation to Control Valve Trim Curves:** this is the user-defined part; built-in characteristics (equal %, quick opening) and choked flow / cavitation are covered in the item below.
   * **Engineering Value:** Models a real control valve or regulator from its vendor Cv table instead of assuming a linear trim.
+
+- [ ] **🎛️ Control Valve Trim Curves, Choked Flow & Cavitation (IEC 60534 $F_L$, $F_F$)**
+  * **Concept:** Custom inherent flow characteristics (equal percentage, quick opening, linear) as $C_v(x)$ curves over the valve opening $x$, plus the liquid pressure-recovery factor $F_L$ and critical pressure ratio $F_F$ per valve: choked-flow limit $\Delta P_{\max} = F_L^2 (P_1 - F_F P_v)$, flashing and cavitation onset indices.
+  * **Scope note (2026-12-07):** user-entered $C_v(x)$ tables are in Valve Curve from Datasheet Points (above); this item keeps the built-in characteristics and $F_L$ / $F_F$.
+  * **Status (B1d, 2026-10-14):** valves, regulators and orifices only flag an outlet pressure below the vapour pressure (`flashing_warning`); the flow is not limited by choking.
+  * **Engineering Value:** Valve sizing and correct capacity across the opening range, and choked-flow limits at high $\Delta P$.
+
+### 📊 Analytics & Telemetry
+
+- [ ] **📏 Valve Opening Instrument**: Add instrument functionality to measure valve opening (control valves, regulators, 3-way TCV), so the opening of each valve can be compared per operating case in the Measurements tab, with alarm limits like the other instruments.
+
+---
+
+## 0.2.6
+
+### ⚙️ Physics & Simulation
 
 - [ ] **🏷️ Certified Relief Capacity Input (PSVs & Rupture Discs)**
   * **Concept:** Optional "certified capacity (L/min)" field from the valve datasheet / nameplate (API 526 orifice letter, ASME-stamped capacity). When set, capacity utilisation and overcapacity use it instead of the Cv-derived rated flow.
   * **Engineering Value:** Matches the relief study to the purchased valve; the Cv-derived value (B1c) stays the default when no certified figure is known.
 
 ### 📊 Analytics & Telemetry
-
-- [ ] **📏 Valve Opening Instrument**: Add instrument functionality to measure valve opening (control valves, regulators, 3-way TCV), so the opening of each valve can be compared per operating case in the Measurements tab, with alarm limits like the other instruments.
 
 - [ ] **📤 Rework of CSV Reports**
   * **Concept:** Today File › Export results as CSV (.zip) or as Excel (.xlsx) writes all five results tables (Pipes, Equipment, Cases, Relief, Measurements) for every case, in display units. Still open: an export dialog with scope settings (which lists, active case or all cases, selected items or the whole drawing, units as displayed or SI) and per-equipment results.
@@ -85,12 +100,6 @@ Items move between releases as priorities change. 0.2.x releases add features wi
 - [ ] **🛢️ Pump Viscosity Correction (HI 9.6.7)**
   * **Concept:** Correct centrifugal pump head, flow and efficiency for viscous fluids (Hydraulic Institute 9.6.7 correction factors $C_H$, $C_Q$, $C_\eta$ from the water curve). Today the curve is head-based (B1a), so density is handled, but viscosity does not change the curve.
   * **Engineering Value:** Realistic duty points for cold lube and seal oils (VG32 to VG220), where the uncorrected water curve over-predicts head and efficiency.
-
-- [ ] **🎛️ Control Valve Trim Curves, Choked Flow & Cavitation (IEC 60534 $F_L$, $F_F$)**
-  * **Concept:** Custom inherent flow characteristics (equal percentage, quick opening, linear) as $C_v(x)$ curves over the valve opening $x$, plus the liquid pressure-recovery factor $F_L$ and critical pressure ratio $F_F$ per valve: choked-flow limit $\Delta P_{\max} = F_L^2 (P_1 - F_F P_v)$, flashing and cavitation onset indices.
-  * **Scope note (2026-12-07):** user-entered $C_v(x)$ tables move to Valve Curve from Datasheet Points (0.2.5); this item keeps the built-in characteristics and $F_L$ / $F_F$.
-  * **Status (B1d, 2026-10-14):** valves, regulators and orifices only flag an outlet pressure below the vapour pressure (`flashing_warning`); the flow is not limited by choking.
-  * **Engineering Value:** Valve sizing and correct capacity across the opening range, and choked-flow limits at high $\Delta P$.
 
 ---
 
