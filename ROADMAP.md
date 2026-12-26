@@ -4,66 +4,13 @@ This document outlines planned features, overlays, and enhancements for the WalF
 
 | Release | Scope |
 |---|---|
-| **0.2.3** | Current: relief and pump fixes, canvas library upgrade, dependency security fixes. |
-| **0.2.4** | UI and workflow: dark mode, drawing copies, pipe classes in the Project Manager, stagnant sections, bundle size. |
-| **0.2.5** | Results and data entry: valve opening instrument, CSV reports, pump and valve curves from datasheet points, certified relief capacity. |
+| **0.2.5** | Current: results and data entry — valve opening instrument, CSV reports, pump and valve curves from datasheet points, certified relief capacity. |
 | **0.3.0** | Physics depth I: elevation, fittings, plausibility warnings, multiple fluids per drawing; a file format change is allowed. |
 | **0.3.1** | Physics depth II: pump viscosity correction, control valve trims and choked flow. |
 | **0.3.x** | Collaboration: default settings per user and project, drawing revisions. |
 | **Later** | Not scheduled yet. |
 
 Items move between releases as priorities change. 0.2.x releases add features without a file format change.
-
----
-
-## 0.2.4
-
-### 🎨 Canvas & Overlays
-
-- [x] **🌙 Dark Mode**
-  * **Concept:** A light / dark / system theme setting for the whole app (shell, panes, inspector, results, dialogs and canvas).
-  * **Implementation notes:** dark values for the colour tokens in `design-system/walflow/MASTER.md` and `src/index.css`; the canvas follows through the `colorMode` prop of `@xyflow/react` 12 and its `--xy-*` variables; equipment symbols, `NodeReadout` and `StatusBadge` keep their contrast; the setting lives in Settings and is remembered per user.
-  * **Engineering Value:** Easier on the eyes in control rooms and during long sessions.
-  * **Done in 0.2.4:** Theme setting Light / Dark / System (default Light) in Settings > Global, stored per user; dark colour tokens in MASTER.md and `index.css`, all component colours on tokens (style guard), canvas via `colorMode`, dark logo variant, text contrast ≥ 4.5:1 on every background in both themes.
-
-- [x] **💤 Stagnant Sections in the User Interface**
-  * **Concept:** Mark ports and pipes that the solver flags `stagnant: true` (sections shut in by a stopped PD pump, a check valve without flow or a closed relief device, see Undefined Pressure in Stagnant Branches) with a "shut in" flag, and grey out their values in the data list, so an assumed zero-flow pressure and temperature do not read as calculated results.
-  * **Today (2026-11-05):** the flag is in the telemetry; the frontend does not show it. Temperature in Stagnant Sections (Later) stays separate; the flag marks the assumed pressure and temperature alike.
-  * **Done in 0.2.4:** "Shut in" badge on fully shut-in nodes and in the data list and results; assumed pressure and temperature muted per flagged side (a seated check valve or closed PSV is shut in on one side only); shut-in pipes left out of the heatmap; a "Shut in" CSV column. Temperature in Stagnant Sections stays open.
-
-### 📁 Project Management & Collaboration
-
-- [x] **📄 Create a Drawing as a Copy**
-  * **Concept:** Let users explicitly create a new drawing as a copy of an existing one. Every other new drawing starts empty.
-  * **Today:** only the admin area has a duplicate action (`POST /api/admin/diagrams/{id}/duplicate`); regular users have none.
-  * **Engineering Value:** Variants of a system can start from an existing drawing without redrawing it.
-  * **Done in 0.2.4:** `POST /api/diagrams/{id}/copy` copies the saved version of any drawing the user can open; the copy belongs to the user and goes into a project they are a member of, or none. File > Make a copy… and a copy button on each row in the Drawings pane and the Project Manager open one dialog (name, project).
-
-- [x] **🧰 Allowed Pipe Classes in the Project Manager**
-  * **Concept:** Let project owners change the allowed pipe classes in the Project Manager modal.
-  * **Today:** they can only be changed in the sidebar, under Settings › Project.
-  * **Decided:** adds to it; both show one shared editor.
-  * **Done in 0.2.4:** `AllowedPipeClassesEditor` is used in Settings › Project and in a new Allowed Pipe Classes section of the Project Manager; owners edit, other members see it read-only; a change to the active project applies to the open drawing at once.
-
-### ⚙️ Physics & Simulation
-
-- [x] **💧 Draw Suction Limit Defaults to the Vapour Pressure**
-  * **Problem:** a draw (flow boundary) has a minimum suction pressure of 0 bar(a) by default. A real draw cannot pull a liquid below its vapour pressure (water at 20 °C: about 0.023 bar(a)), so with the default a starved draw holds its port at a pressure the liquid cannot reach.
-  * **Plan:** make the default minimum suction pressure the vapour pressure of the drawing's fluid at the draw's temperature, kept as a user value when set. Check whether saved drawings store the value or rely on the default: drawings that rely on it change their results when a draw is on its limit, so the changelog must say so. No file format change.
-  * **Done in 0.2.4:** `min_suction_pressure_bara` unset/`null` defaults to the fluid's vapour pressure at the draw's arriving fluid temperature (keeping the last drawing temperature on temporary reversal); explicit values including `0` are kept, and new flow boundaries leave the field blank in the inspector with the vapour pressure shown as a placeholder. Flow-boundary complementarity smoothing uses `FLOW_LIMIT_FB_EPSILON = 1e-5` so slightly shifting vapour-pressure limits stay smooth for Newton. No file format change.
-
-### 🐛 Maintenance
-
-- [x] **📦 Bundle Size and Chunk Warnings**
-  * **Problem:** the build warns that the app chunk is 698 kB (limit 600 kB) and about a circular chunk between `vendor-charts` and `vendor-flow`. Both predate the `@xyflow/react` 12 upgrade and cost nothing at run time today.
-  * **Plan:** lazy-load dialogs and the catalogue and admin pages to split the app chunk, and fix the `manualChunks` rules so the d3 modules shared by the charts and the canvas land in one chunk.
-  * **Done in 0.2.4:** dialogs, the catalogue page and the shared `vendor-d3` chunk were already in place (circular warning gone), but the app chunk had grown to 723 kB. A source-map breakdown showed Phosphor icons (134 kB) and axios (52 kB) still in it: they now have their own vendor chunks, and the five chart detail views load on demand, which also keeps `vendor-charts` (307 kB) off the first load. App chunk 516 kB, no build warning, limit kept at 600 kB.
-
-- [x] **⏱️ Faster Solve When Opening Large Drawings**
-  * **Problem:** after the frontend work in 0.2.3, the backend solve sets the time until results show when the Large Reference Network opens: about 1.05 s in-process (two full solves because of the relief valves, 51 hydraulic passes), about 1.4 s over the WebSocket (production build, corporate PC, 2026-12-01).
-  * **Findings:** `_update_telemetry` (53 calls) and `_propagate_properties` (30 calls) take about 75 % of the solve. About 0.35 s more is lost between the in-process solve and the WebSocket round trip; the cause is unknown (dev server with `--reload`, thread pool or machine noise).
-  * **Plan:** check whether the two functions can run less often without changing results, and find the WebSocket overhead (`walflow-performance` skill: measured faster, physics unchanged, physics review). Goal: results in about 1.0 s.
-  * **Done in 0.2.4:** goal met by the 0.2.4 solver work (flow boundary limit as a complementarity row, faster property passes). Cold solve of the Large Reference Network with relief passes now 0.48 s best in-process (corporate PC, 2026-12-07; runs vary up to 1.6 s with machine load). Network build, KPIs and JSON encoding together take under 15 ms, so they do not explain the WebSocket gap. No further change made.
 
 ---
 
