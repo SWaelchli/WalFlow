@@ -102,6 +102,67 @@ describe('overlay side pane dismissal', () => {
   });
 });
 
+describe('overlay inspector dismissal', () => {
+  const inspectorShell = (props = {}) => shell({
+    paneOpen: false,
+    paneOverlay: false,
+    inspectorOpen: true,
+    inspectorOverlay: true,
+    inspector: <aside aria-label="Inspector"><input aria-label="Inspector value" /></aside>,
+    headerExtra: <button type="button" data-inspector-toggle="">Inspector</button>,
+    ...props,
+  });
+
+  it('closes on Esc and focuses the Inspector toggle', () => {
+    const onCloseInspector = vi.fn();
+    inspectorShell({ onCloseInspector });
+    esc();
+    expect(onCloseInspector).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Inspector' }));
+  });
+
+  it('does not close on a click outside (on the canvas)', () => {
+    const onCloseInspector = vi.fn();
+    inspectorShell({ onCloseInspector });
+    fireEvent.pointerDown(screen.getByText('canvas'));
+    expect(onCloseInspector).not.toHaveBeenCalled();
+  });
+
+  it('does nothing while the inspector is docked', () => {
+    const onCloseInspector = vi.fn();
+    inspectorShell({ onCloseInspector, inspectorOverlay: false });
+    esc();
+    expect(onCloseInspector).not.toHaveBeenCalled();
+  });
+
+  it('leaves Esc to an open menu or a focused input', () => {
+    const onCloseInspector = vi.fn();
+    const { unmount } = inspectorShell({
+      onCloseInspector,
+      headerExtra: <><button type="button" data-inspector-toggle="">Inspector</button><div role="menu" aria-label="File" /></>,
+    });
+    esc();
+    expect(onCloseInspector).not.toHaveBeenCalled();
+    unmount();
+
+    inspectorShell({ onCloseInspector });
+    const input = screen.getByLabelText('Inspector value');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onCloseInspector).not.toHaveBeenCalled();
+  });
+
+  it('closes only the inspector when both overlay side pane and overlay inspector are open', () => {
+    const onClosePane = vi.fn();
+    const onCloseInspector = vi.fn();
+    inspectorShell({ paneOpen: true, paneOverlay: true, onClosePane, onCloseInspector });
+    esc();
+    expect(onCloseInspector).toHaveBeenCalledTimes(1);
+    expect(onClosePane).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Inspector' }));
+  });
+});
+
 describe('page mode', () => {
   const page = (props = {}) => shell({
     mode: 'page', paneLabel: 'Catalogue list', rail: <nav aria-label="Side panes" />,

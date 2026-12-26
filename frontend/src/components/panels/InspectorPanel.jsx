@@ -2,7 +2,7 @@ import React from 'react';
 import { confirmDialog } from '../../utils/dialogs';
 import SetupPanel from './SetupPanel';
 import ResultsPanel from '../details/ResultsPanel';
-import { TrashIcon, CaseIcon, CaretRightIcon } from '../symbols/IconLibrary';
+import { TrashIcon, CaseIcon, CaretRightIcon, InspectorPaneIcon } from '../symbols/IconLibrary';
 import { componentLabel } from '../../constants/componentLabels';
 
 export default function InspectorPanel({
@@ -10,6 +10,8 @@ export default function InspectorPanel({
   edge,
   effectiveNode,
   effectiveEdge,
+  selectionCount = 0,
+  onLocate,
   onUpdate,
   onUpdateEdge,
   onDelete,
@@ -29,18 +31,73 @@ export default function InspectorPanel({
   activeTab = 'setup',
   setActiveTab
 }) {
+  const collapseButton = (
+    <button
+      type="button"
+      className="icon-btn"
+      aria-label="Collapse inspector"
+      title="Collapse inspector"
+      onClick={onCollapse}
+    >
+      <CaretRightIcon size={14} />
+    </button>
+  );
+
+  // State 1: Multiple items selected on the canvas
+  if (selectionCount > 1) {
+    return (
+      <div className="inspector">
+        <div className="inspector-header">
+          <div className="inspector-title">
+            <h3 className="inspector-name">{selectionCount} items selected</h3>
+            <span className="inspector-type">Multiple selection</span>
+          </div>
+          {collapseButton}
+        </div>
+        <div className="inspector-body">
+          <div className="inspector-empty">
+            <InspectorPaneIcon size={24} />
+            <strong className="inspector-empty-title">Multiple items selected</strong>
+            <p>Select a single component or pipe to inspect its setup and results. Use Edit commands or Delete to act on all selected items.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const isNode = !!node;
   const item = node || edge;
-  if (!item) return null;
 
+  // State 2: Nothing inspected
+  if (!item) {
+    return (
+      <div className="inspector">
+        <div className="inspector-header">
+          <div className="inspector-title">
+            <h3 className="inspector-name">Inspector</h3>
+          </div>
+          {collapseButton}
+        </div>
+        <div className="inspector-body">
+          <div className="inspector-empty">
+            <InspectorPaneIcon size={24} />
+            <strong className="inspector-empty-title">No item selected</strong>
+            <p>Click a component or pipe on the canvas to view its setup and results.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // State 3: Single inspected item
   const id = item.id;
   const type = item.type;
   const data = item.data || {};
 
-  const label = isNode 
-    ? (data.label || type.toUpperCase().replace('_', ' ')) 
+  const label = isNode
+    ? (data.label || type.toUpperCase().replace('_', ' '))
     : (data.label && !String(data.label).startsWith('reactflow__edge-') ? data.label : 'Pipe');
+  const typeText = componentLabel(type, { isEdge: !isNode });
 
   const handleDelete = async () => {
     const itemLabel = isNode ? (data.label || `node ${type}`) : (label || 'connection');
@@ -58,10 +115,23 @@ export default function InspectorPanel({
   return (
     <div className="inspector">
       <div className="inspector-header">
-        <div className="inspector-title">
-          <h3 className="inspector-name" title={label}>{label}</h3>
-          <span className="inspector-type">{componentLabel(type, { isEdge: !isNode })}</span>
-        </div>
+        {onLocate ? (
+          <button
+            type="button"
+            className="inspector-title inspector-title-btn"
+            title="Locate on canvas"
+            aria-label={`Locate ${label} on canvas`}
+            onClick={() => onLocate(id, isNode ? 'Node' : 'Connection')}
+          >
+            <h3 className="inspector-name" title={label}>{label}</h3>
+            <span className="inspector-type">{typeText}</span>
+          </button>
+        ) : (
+          <div className="inspector-title">
+            <h3 className="inspector-name" title={label}>{label}</h3>
+            <span className="inspector-type">{typeText}</span>
+          </div>
+        )}
         <button
           type="button"
           onClick={handleDelete}
@@ -70,15 +140,7 @@ export default function InspectorPanel({
           <TrashIcon size={12} />
           Delete
         </button>
-        <button
-          type="button"
-          className="icon-btn"
-          aria-label="Collapse inspector"
-          title="Collapse inspector"
-          onClick={onCollapse}
-        >
-          <CaretRightIcon size={14} />
-        </button>
+        {collapseButton}
       </div>
 
       <div className="inspector-tabs">

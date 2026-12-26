@@ -8,7 +8,7 @@ export const GUIDE_SECTIONS = [
     items: [
       <>{b('Add components:')} drag pumps, tanks, valves, regulators, orifices, filters, heat exchangers, relief devices and junctions from the Components pane (left rail) onto the canvas. Right-click the canvas, a component or a pipe for a context menu.</>,
       <>{b('Connect ports:')} drag from an outlet handle to an inlet handle to create a pipe; the purple junction ports connect to either. A port takes one pipe; use a junction to branch. Drag the signal handles for control connections.</>,
-      <>{b('Edit properties:')} click a component or pipe to open its inspector on the right. Pipe size, schedule and pipe class are also editable in the data list below the canvas.</>,
+      <>{b('Edit properties:')} click a component or pipe to open the inspector on the right; it stays open across canvas clicks until collapsed. Pipe size, schedule and pipe class are also editable in the data list below the canvas.</>,
       <>{b('Layout:')} the data list below the canvas can be resized with its drag handle (arrow keys work too) and collapsed.</>,
     ],
   },
@@ -44,6 +44,7 @@ export const GUIDE_SECTIONS = [
       <>Toggle the heatmap in the canvas controls to colour pipes by pressure (bar(a) or bar(g), as chosen in the settings), temperature (°C), volume flow (L/min) or velocity (m/s). The legend shows the numeric range; switch off auto-scale to set your own limits.</>,
       <>Velocity above 2.5 m/s and 4 m/s is marked with a symbol and a tooltip in addition to colour.</>,
       <>Pressure drops and pump rises are shown as positive ΔP values. Pump and valve curves are in the inspector.</>,
+      <>{b('Centrifugal pump curves:')} choose {b('Duty point')} for a parabolic curve from rated flow, head and rise to shut-off, or {b('Datasheet points')} to enter a vendor Q–H table directly. You can paste two columns straight from a spreadsheet or datasheet (extra columns such as efficiency or NPSHr are ignored, and header units are detected automatically).</>,
     ],
   },
   {

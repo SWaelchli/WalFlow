@@ -1825,6 +1825,24 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
   border-bottom: 1px solid var(--color-border);
 }
 .inspector-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.inspector-title-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  width: 100%;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.inspector-title-btn:hover .inspector-name {
+  color: var(--color-brand-ink);
+  text-decoration: underline;
+}
+.inspector-title-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-primary-glow);
+}
 .inspector-name {
   margin: 0;
   font-size: var(--fs-base);
@@ -1861,6 +1879,31 @@ button.status-slot:hover { background: var(--color-surface); color: var(--color-
 }
 .inspector-tab.active { color: var(--color-brand-ink); border-bottom-color: var(--color-brand-ink); }
 .inspector-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-xl); }
+.inspector-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-md);
+  padding: var(--space-xl);
+  color: var(--color-text-secondary);
+  font-size: var(--fs-sm);
+}
+.inspector-empty-title {
+  font-size: var(--fs-base);
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0;
+}
+.inspector-empty p { margin: 0; max-width: 240px; }
+
+/* Passive highlight when a node is inspected while deselected on the canvas */
+.react-flow__node.is-inspected:not(.selected) {
+  outline: 1.5px dashed var(--color-brand-ink);
+  outline-offset: 4px;
+}
 
 /* Page mode (the Catalogue): the shell without rail, inspector and results panel. The pane holds the page's
    list, the main area holds the details and scrolls. The page tab strip is a .shell-commandbar. */

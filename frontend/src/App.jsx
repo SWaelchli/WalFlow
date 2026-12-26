@@ -194,7 +194,7 @@ function WalFlowContent() {
   const fitViewPendingRef = useRef(false);
   
   const [isBoxSelecting, setIsBoxSelecting] = useState(false); // rubber-band selection in progress
-  const [selectedNode, setSelectedNode] = useState(null);
+  const [inspectedNode, setInspectedNode] = useState(null);
   const [settingsRequest, setSettingsRequest] = useState(null); // { n, tab }: asks the Settings pane to show a tab
   const [sidePane, setSidePane] = useState('components');
   // React Flow reports the end of a box selection only while the pointer is over the pane; a release elsewhere ends it too
@@ -212,8 +212,8 @@ function WalFlowContent() {
   const [dockedPaneOpen, setDockedPaneOpen] = useState(true);
   const [overlayPaneOpen, setOverlayPaneOpen] = useState(false);
   const [inspectorTab, setInspectorTab] = useState('setup');
-  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
-  const [selectedEdge, setSelectedEdge] = useState(null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const [inspectedEdge, setInspectedEdge] = useState(null);
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges] = useEdgesState([]);
@@ -570,18 +570,18 @@ function WalFlowContent() {
     setNodes,
     setEdges,
     setCases,
-    setSelectedNode,
-    setSelectedEdge,
+    setSelectedNode: () => {},
+    setSelectedEdge: () => {},
     handleRotation,
     handleValveChange,
   });
 
   // Copy / Paste / Actions
   const copySelected = useCallback(() => {
-    const selectedNodesList = nodes.filter((n) => n.selected || (selectedNode && n.id === selectedNode.id));
+    const selectedNodesList = nodes.filter((n) => n.selected);
     const selectedNodeIds = new Set(selectedNodesList.map((n) => n.id));
     const selectedEdgesList = edges.filter(
-      (e) => e.selected || (selectedEdge && e.id === selectedEdge.id) || (selectedNodeIds.has(e.source) && selectedNodeIds.has(e.target))
+      (e) => e.selected || (selectedNodeIds.has(e.source) && selectedNodeIds.has(e.target))
     );
 
     if (selectedNodesList.length > 0 || selectedEdgesList.length > 0) {
@@ -599,7 +599,7 @@ function WalFlowContent() {
         pasteCount: 0,
       };
     }
-  }, [nodes, edges, selectedNode, selectedEdge]);
+  }, [nodes, edges]);
 
   const pasteCopied = useCallback(() => {
     const copiedNodes = clipboardRef.current.nodes;
@@ -665,8 +665,9 @@ function WalFlowContent() {
     requestSnapshot();
 
     if (newNodes.length === 1) {
-      setSelectedNode(newNodes[0]);
-      setSelectedEdge(null);
+      setInspectedNode(newNodes[0]);
+      setInspectedEdge(null);
+      setInspectorOpen(true);
     }
   }, [handleRotation, handleValveChange, setNodes, setEdges, nodes, edges, requestSnapshot, blockIfReadOnly]);
 
@@ -678,8 +679,8 @@ function WalFlowContent() {
   }, [copySelected, pasteCopied]);
 
   const deleteSelected = useCallback(() => {
-    const selectedNodesList = nodes.filter((n) => n.selected || (selectedNode && n.id === selectedNode.id));
-    const selectedEdgesList = edges.filter((e) => e.selected || (selectedEdge && e.id === selectedEdge.id));
+    const selectedNodesList = nodes.filter((n) => n.selected);
+    const selectedEdgesList = edges.filter((e) => e.selected);
 
     if (selectedNodesList.length === 0 && selectedEdgesList.length === 0) return;
     if (blockIfReadOnly()) return;
@@ -694,10 +695,12 @@ function WalFlowContent() {
 
     setNodes(nextNodes);
     setEdges(nextEdges);
-    setSelectedNode(null);
-    setSelectedEdge(null);
+    if (inspectedNode && nodeIdsToDelete.has(inspectedNode.id)) setInspectedNode(null);
+    if (inspectedEdge && (edgeIdsToDelete.has(inspectedEdge.id) || nodeIdsToDelete.has(inspectedEdge.source) || nodeIdsToDelete.has(inspectedEdge.target))) {
+      setInspectedEdge(null);
+    }
     requestSnapshot();
-  }, [nodes, edges, selectedNode, selectedEdge, setNodes, setEdges, requestSnapshot, blockIfReadOnly]);
+  }, [nodes, edges, inspectedNode, inspectedEdge, setNodes, setEdges, requestSnapshot, blockIfReadOnly]);
 
   const selectAllNodes = useCallback(() => {
     setNodes((nds) => nds.map((n) => ({ ...n, selected: true })));
@@ -705,13 +708,13 @@ function WalFlowContent() {
   }, [setNodes, setEdges]);
 
   const rotateSelectedNode = useCallback(() => {
-    const selectedNodesList = nodes.filter((n) => n.selected || (selectedNode && n.id === selectedNode.id));
+    const selectedNodesList = nodes.filter((n) => n.selected);
     if (selectedNodesList.length > 0) {
       if (blockIfReadOnly()) return;
       selectedNodesList.forEach((n) => handleRotation(n.id));
       requestSnapshot(); // recorded after the rotation is applied
     }
-  }, [nodes, selectedNode, handleRotation, requestSnapshot, blockIfReadOnly]);
+  }, [nodes, handleRotation, requestSnapshot, blockIfReadOnly]);
 
   // Rotate button on the node itself: same lock check and undo step as the R shortcut
   const rotateNode = useCallback((nodeId) => {
@@ -723,8 +726,6 @@ function WalFlowContent() {
   const deselectAll = useCallback(() => {
     setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
     setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
-    setSelectedNode(null);
-    setSelectedEdge(null);
   }, [setNodes, setEdges]);
 
   // Right-click menus (components, pipes, empty canvas)
@@ -735,8 +736,8 @@ function WalFlowContent() {
     event.preventDefault();
     setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === node.id })));
     setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
-    setSelectedNode(node);
-    setSelectedEdge(null);
+    setInspectedNode(node);
+    setInspectedEdge(null);
     setContextMenu({ x: event.clientX, y: event.clientY, kind: 'node', nodeId: node.id });
   }, [setNodes, setEdges]);
 
@@ -795,9 +796,10 @@ function WalFlowContent() {
       data: { label, type: 'SIGNAL' },
     };
     setNodes(nds => nds.map(n => ({ ...n, selected: false })).concat(instrument));
-    setEdges(eds => eds.concat(signal));
-    setSelectedNode(instrument);
-    setSelectedEdge(null);
+    setEdges(eds => eds.map(e => ({ ...e, selected: false })).concat(signal));
+    setInspectedNode(instrument);
+    setInspectedEdge(null);
+    setInspectorOpen(true);
     requestSnapshot();
   }, [nodes, edges, setNodes, setEdges, requestSnapshot, blockIfReadOnly, pressureBasis, globalSettings.ambient_temperature, handleRotation, handleValveChange]);
 
@@ -805,8 +807,8 @@ function WalFlowContent() {
     event.preventDefault();
     setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
     setEdges((eds) => eds.map((e) => ({ ...e, selected: e.id === edge.id })));
-    setSelectedEdge(edge);
-    setSelectedNode(null);
+    setInspectedEdge(edge);
+    setInspectedNode(null);
     setContextMenu({ x: event.clientX, y: event.clientY, kind: 'edge', edgeId: edge.id });
   }, [setNodes, setEdges]);
 
@@ -829,10 +831,12 @@ function WalFlowContent() {
       downstreamLabel: `Pipe ${getNextLabelNumber(edges)}`,
     });
     if (!result) return;
-    setNodes(result.nodes);
-    setEdges(result.edges);
-    setSelectedNode(result.tap);
-    setSelectedEdge(null);
+    const selectedTap = { ...result.tap, selected: true };
+    setNodes(result.nodes.map(n => ({ ...n, selected: n.id === result.tap.id })));
+    setEdges(result.edges.map(e => ({ ...e, selected: false })));
+    setInspectedNode(selectedTap);
+    setInspectedEdge(null);
+    setInspectorOpen(true);
     requestSnapshot();
   }, [nodes, edges, reactFlowInstance, globalSettings.ambient_temperature, handleRotation, handleValveChange, setNodes, setEdges, requestSnapshot, blockIfReadOnly]);
 
@@ -844,8 +848,9 @@ function WalFlowContent() {
   const selectNodeById = useCallback((nodeId) => {
     const targetNode = nodes.find(n => n.id === nodeId);
     if (targetNode) {
-      setSelectedNode(targetNode);
-      setSelectedEdge(null);
+      setInspectedNode(targetNode);
+      setInspectedEdge(null);
+      setInspectorOpen(true);
       setNodes((nds) => nds.map((n) => ({ ...n, selected: n.id === nodeId })));
       setEdges((eds) => eds.map((e) => ({ ...e, selected: false })));
     }
@@ -854,8 +859,9 @@ function WalFlowContent() {
   const selectEdgeById = useCallback((edgeId) => {
     const targetEdge = edges.find(e => e.id === edgeId);
     if (targetEdge) {
-      setSelectedEdge(targetEdge);
-      setSelectedNode(null);
+      setInspectedEdge(targetEdge);
+      setInspectedNode(null);
+      setInspectorOpen(true);
       setEdges((eds) => eds.map((e) => ({ ...e, selected: e.id === edgeId })));
       setNodes((nds) => nds.map((n) => ({ ...n, selected: false })));
     }
@@ -922,8 +928,9 @@ function WalFlowContent() {
     }
     resetRunState();
     // The inspector must not keep showing an item of the drawing that is being replaced
-    setSelectedNode(null);
-    setSelectedEdge(null);
+    setInspectedNode(null);
+    setInspectedEdge(null);
+    setInspectorOpen(false);
     showCanvasLoading();
     scheduleLoad(() => {
       // Results are never loaded from a file; old or hand-edited files may still carry them
@@ -1230,18 +1237,19 @@ function WalFlowContent() {
   }, []);
 
   const onNodeClick = useCallback((event, node) => {
-    setSelectedNode(node);
-    setSelectedEdge(null);
+    setInspectedNode(node);
+    setInspectedEdge(null);
+    setInspectorOpen(true);
   }, []);
 
   const onEdgeClick = useCallback((event, edge) => {
-    setSelectedEdge(edge);
-    setSelectedNode(null);
+    setInspectedEdge(edge);
+    setInspectedNode(null);
+    setInspectorOpen(true);
   }, []);
 
   const onPaneClick = useCallback(() => {
-    setSelectedNode(null);
-    setSelectedEdge(null);
+    // Decoupled sticky inspector: clicking empty canvas clears selection in React Flow only
   }, []);
 
   const updateNodeData = useCallback((nodeId, newData, targetCaseId = null) => {
@@ -1455,9 +1463,12 @@ function WalFlowContent() {
     }
     setNodes((nds) => nds.filter((node) => node.id !== nodeId));
     setEdges((eds) => eds.filter((edge) => edge.source !== nodeId && edge.target !== nodeId));
-    setSelectedNode(null);
+    if (inspectedNode?.id === nodeId) setInspectedNode(null);
+    if (inspectedEdge && (inspectedEdge.source === nodeId || inspectedEdge.target === nodeId)) {
+      setInspectedEdge(null);
+    }
     requestSnapshot();
-  }, [setNodes, setEdges, activeDiagram, hasLock, notifyReadOnly, requestSnapshot]);
+  }, [setNodes, setEdges, activeDiagram, hasLock, notifyReadOnly, requestSnapshot, inspectedNode, inspectedEdge]);
 
   const onDeleteEdge = useCallback((edgeId) => {
     if (activeDiagram && !hasLock) {
@@ -1465,17 +1476,18 @@ function WalFlowContent() {
       return;
     }
     setEdges((eds) => eds.filter((edge) => edge.id !== edgeId));
-    setSelectedEdge(null);
+    if (inspectedEdge?.id === edgeId) setInspectedEdge(null);
     requestSnapshot();
-  }, [setEdges, activeDiagram, hasLock, notifyReadOnly, requestSnapshot]);
+  }, [setEdges, activeDiagram, hasLock, notifyReadOnly, requestSnapshot, inspectedEdge]);
 
   const resetCanvas = useCallback(() => {
     fitViewPendingRef.current = true;
     setNodes([]);
     setEdges([]);
     resetHistory([], [], [DEFAULT_BASE_CASE]);
-    setSelectedNode(null);
-    setSelectedEdge(null);
+    setInspectedNode(null);
+    setInspectedEdge(null);
+    setInspectorOpen(false);
     setCases([DEFAULT_BASE_CASE]);
     setActiveCaseId('case_base');
     setGlobalSettings(DEFAULT_DRAWING_SETTINGS);
@@ -1652,16 +1664,18 @@ function WalFlowContent() {
   const edgesRef = useRef(edges);
   useEffect(() => { edgesRef.current = edges; });
   useEffect(() => {
-    if (selectedNode) {
-      const liveNode = nodes.find(n => n.id === selectedNode.id);
-      if (liveNode && liveNode !== selectedNode) setSelectedNode(liveNode);
+    if (inspectedNode) {
+      const liveNode = nodes.find(n => n.id === inspectedNode.id);
+      if (!liveNode) setInspectedNode(null);
+      else if (liveNode !== inspectedNode) setInspectedNode(liveNode);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nodes]);
   useEffect(() => {
-    if (selectedEdge) {
-      const liveEdge = edges.find(e => e.id === selectedEdge.id);
-      if (liveEdge && liveEdge !== selectedEdge) setSelectedEdge(liveEdge);
+    if (inspectedEdge) {
+      const liveEdge = edges.find(e => e.id === inspectedEdge.id);
+      if (!liveEdge) setInspectedEdge(null);
+      else if (liveEdge !== inspectedEdge) setInspectedEdge(liveEdge);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [edges]);
@@ -1755,9 +1769,9 @@ function WalFlowContent() {
     return out;
   }), [interactiveNodes, instrumentReadings, instrumentCache]);
 
-  const effectiveSelectedNode = useMemo(() => {
-    if (!selectedNode) return null;
-    const liveNode = nodes.find(n => n.id === selectedNode.id) || selectedNode;
+  const effectiveInspectedNode = useMemo(() => {
+    if (!inspectedNode) return null;
+    const liveNode = nodes.find(n => n.id === inspectedNode.id) || inspectedNode;
     const effectiveData = getEffectiveNodeData(liveNode, cases, activeCaseId, telemetryMode);
     return {
       ...liveNode,
@@ -1766,11 +1780,11 @@ function WalFlowContent() {
         ...effectiveData
       }
     };
-  }, [selectedNode, nodes, cases, activeCaseId, telemetryMode]);
+  }, [inspectedNode, nodes, cases, activeCaseId, telemetryMode]);
 
-  const effectiveSelectedEdge = useMemo(() => {
-    if (!selectedEdge) return null;
-    const liveEdge = edges.find(e => e.id === selectedEdge.id) || selectedEdge;
+  const effectiveInspectedEdge = useMemo(() => {
+    if (!inspectedEdge) return null;
+    const liveEdge = edges.find(e => e.id === inspectedEdge.id) || inspectedEdge;
     const effectiveData = getEffectiveEdgeData(liveEdge, cases, activeCaseId, telemetryMode);
     return {
       ...liveEdge,
@@ -1779,14 +1793,44 @@ function WalFlowContent() {
         ...effectiveData
       }
     };
-  }, [selectedEdge, edges, cases, activeCaseId, telemetryMode]);
+  }, [inspectedEdge, edges, cases, activeCaseId, telemetryMode]);
 
   // Command list: the context every command reads (selection, flags, state, and the existing handlers)
   // Canvas lock (drag, connect and select all off); set by the canvas controls lock button and the toggle command
   const [canvasInteractive, setCanvasInteractive] = useState(true);
   const canvasLocked = !canvasInteractive;
   const resultsCommandsRef = useRef(null);
-  const shellMode = useShellMode(!!(selectedNode || selectedEdge) && !inspectorCollapsed);
+  const shellMode = useShellMode(inspectorOpen);
+
+  // Passive "inspected" markers: clone only the single matching item so drag performance stays O(1)
+  const displayNodes = useMemo(() => {
+    if (!inspectorOpen || !inspectedNode) return canvasNodes;
+    const targetId = inspectedNode.id;
+    let changed = false;
+    const next = canvasNodes.map((n) => {
+      if (n.id !== targetId) return n;
+      changed = true;
+      return { ...n, className: n.className ? `${n.className} is-inspected` : 'is-inspected' };
+    });
+    return changed ? next : canvasNodes;
+  }, [canvasNodes, inspectorOpen, inspectedNode]);
+
+  const displayEdges = useMemo(() => {
+    if (!inspectorOpen || !inspectedEdge) return styledEdges;
+    const targetId = inspectedEdge.id;
+    let changed = false;
+    const next = styledEdges.map((e) => {
+      if (e.id !== targetId) return e;
+      changed = true;
+      return { ...e, data: { ...e.data, isInspected: true } };
+    });
+    return changed ? next : styledEdges;
+  }, [styledEdges, inspectorOpen, inspectedEdge]);
+
+  const canvasSelectedCount = useMemo(
+    () => nodes.filter((n) => n.selected).length + edges.filter((e) => e.selected).length,
+    [nodes, edges]
+  );
   const sidePaneOpen = shellMode.paneOverlay ? overlayPaneOpen : dockedPaneOpen;
   const setSidePaneOpen = shellMode.paneOverlay ? setOverlayPaneOpen : setDockedPaneOpen;
   const closeSidePane = useCallback(() => setSidePaneOpen(false), [setSidePaneOpen]);
@@ -1827,8 +1871,8 @@ function WalFlowContent() {
   const pageState = pageRegistration?.state ?? null;
 
   const commandCtx = useMemo(() => {
-    const selectedNodes = nodes.filter((n) => n.selected || (selectedNode && n.id === selectedNode.id));
-    const selectedEdges = edges.filter((e) => e.selected || (selectedEdge && e.id === selectedEdge.id));
+    const selectedNodes = nodes.filter((n) => n.selected);
+    const selectedEdges = edges.filter((e) => e.selected);
     const menuNode = contextMenu?.kind === 'node' ? nodes.find((n) => n.id === contextMenu.nodeId) : null;
     const menuEdge = contextMenu?.kind === 'edge' ? edges.find((e) => e.id === contextMenu.edgeId) : null;
     // Component an instrument can be added to: the one right-clicked, else the single selected component
@@ -1853,8 +1897,7 @@ function WalFlowContent() {
       heatmapMode: heatmapSettings.mode,
       sidePane,
       sidePaneOpen,
-      hasInspectorTarget: !!(selectedNode || selectedEdge),
-      inspectorCollapsed,
+      inspectorOpen,
       canvasLocked,
       hasCanvas: !!reactFlowInstance,
       instrumentTarget: instrumentNode
@@ -1896,7 +1939,7 @@ function WalFlowContent() {
         addInstrument: addInstrumentAtPin,
         insertTap: insertTapOnEdge,
         selectPane, openPane,
-        toggleInspector: () => setInspectorCollapsed(prev => !prev),
+        toggleInspector: () => setInspectorOpen(prev => !prev),
         zoomIn: () => reactFlowInstance?.zoomIn(),
         zoomOut: () => reactFlowInstance?.zoomOut(),
         fitView,
@@ -1914,8 +1957,8 @@ function WalFlowContent() {
       },
     };
   }, [
-    nodes, edges, selectedNode, selectedEdge, contextMenu, isReadOnly, isAuthenticated, isAdmin, isSimulating,
-    cases, activeCaseId, showReliefScenarios, telemetryMode, heatmapSettings.mode, sidePane, sidePaneOpen, inspectorCollapsed, canvasLocked, reactFlowInstance,
+    nodes, edges, contextMenu, isReadOnly, isAuthenticated, isAdmin, isSimulating,
+    cases, activeCaseId, showReliefScenarios, telemetryMode, heatmapSettings.mode, sidePane, sidePaneOpen, inspectorOpen, canvasLocked, reactFlowInstance,
     handleOpenNewDrawingModal, handleOpenProjectManagerModal, triggerManualCloudSave, handleOpenSaveAsModal, onSave,
     activeDiagram, activeProject, requestCopyDrawing,
     undo, redo, copySelected, pasteCopied, duplicateSelected, deleteSelected, selectAllNodes, rotateSelectedNode, deselectAll,
@@ -1974,8 +2017,10 @@ function WalFlowContent() {
     <AppShell
       paneOpen={sidePaneOpen}
       paneOverlay={shellMode.paneOverlay}
+      inspectorOpen={inspectorOpen}
       inspectorOverlay={shellMode.inspectorOverlay}
       onClosePane={closeSidePane}
+      onCloseInspector={() => setInspectorOpen(false)}
       paneTitle={SIDE_PANES.find(p => p.id === sidePane)?.title}
       header={<>
         <MenuBar
@@ -2143,8 +2188,8 @@ function WalFlowContent() {
           <ReactFlow
             proOptions={PRO_OPTIONS}
             colorMode={resolvedTheme}
-            nodes={canvasNodes}
-            edges={styledEdges} 
+            nodes={displayNodes}
+            edges={displayEdges} 
             nodeTypes={nodeTypes} 
             edgeTypes={edgeTypes}
             onNodesChange={onNodesChange}
@@ -2161,11 +2206,15 @@ function WalFlowContent() {
             onEdgeContextMenu={onEdgeContextMenu}
             onPaneContextMenu={onPaneContextMenu}
             onNodesDelete={(deleted) => {
-              if (selectedNode && deleted.some(n => n.id === selectedNode.id)) setSelectedNode(null);
+              const deletedIds = new Set(deleted.map(n => n.id));
+              if (inspectedNode && deletedIds.has(inspectedNode.id)) setInspectedNode(null);
+              if (inspectedEdge && (deletedIds.has(inspectedEdge.source) || deletedIds.has(inspectedEdge.target))) {
+                setInspectedEdge(null);
+              }
               requestSnapshot();
             }}
             onEdgesDelete={(deleted) => {
-              if (selectedEdge && deleted.some(e => e.id === selectedEdge.id)) setSelectedEdge(null);
+              if (inspectedEdge && deleted.some(e => e.id === inspectedEdge.id)) setInspectedEdge(null);
               requestSnapshot();
             }}
             onPaneClick={onPaneClick}
@@ -2389,19 +2438,21 @@ function WalFlowContent() {
           </div>
         </div>
       }
-      inspector={(selectedNode || selectedEdge) && !inspectorCollapsed && (
+      inspector={inspectorOpen && (
         <aside className="shell-inspector-area" aria-label="Inspector">
         <InspectorPanel
-          key={selectedNode?.id || selectedEdge?.id || 'none'}
-          node={selectedNode}
-          edge={selectedEdge}
-          effectiveNode={effectiveSelectedNode}
-          effectiveEdge={effectiveSelectedEdge}
+          key={canvasSelectedCount > 1 ? 'multi' : (inspectedNode?.id || inspectedEdge?.id || 'empty')}
+          node={inspectedNode}
+          edge={inspectedEdge}
+          effectiveNode={effectiveInspectedNode}
+          effectiveEdge={effectiveInspectedEdge}
+          selectionCount={canvasSelectedCount}
+          onLocate={handleSelectComponent}
           onUpdate={commitNodeData}
           onUpdateEdge={commitEdgeData}
           onDelete={onDeleteNode}
           onDeleteEdge={onDeleteEdge}
-          onCollapse={() => setInspectorCollapsed(true)}
+          onCollapse={() => setInspectorOpen(false)}
           heatmapActive={heatmapActive}
           cases={cases}
           activeCaseId={activeCaseId}

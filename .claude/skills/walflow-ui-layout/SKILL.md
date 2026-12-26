@@ -135,10 +135,16 @@ Only view controls belong on the canvas. Commands that change the drawing go thr
 
 ### Inspector (right, full height)
 
-- Opens when something is selected, hidden when nothing is, so the canvas takes the space. View › Inspector (and
-  its command bar toggle) collapses it; it stays collapsed across selections until shown again.
-- Header: item name, type, Delete (danger ghost), Collapse inspector (same as View › Inspector). Tabs: Setup,
-  Results. No further tab level.
+- Starts collapsed when a drawing is opened, so the canvas takes the space. Opens when a component or pipe is
+  clicked (and re-opens on the next click even after being collapsed).
+- Decoupled from canvas selection: clicking empty canvas clears the canvas selection (hiding the rotate handle and
+  keeping `Del`/`R` safe) while the inspector stays open with the last inspected item loaded and a quiet passive
+  indicator on the canvas.
+- Header: item name (clickable to locate and re-select the item on the canvas), type, Delete (danger ghost),
+  Collapse inspector (same as View › Inspector). Tabs: Setup, Results. No further tab level.
+- Shows a multi-selection summary when more than one item is selected, and an empty state when open with no active
+  item (for example after deleting the inspected item or toggling it open before selecting anything).
+- View › Inspector and its command bar toggle are always enabled and open or close the inspector explicitly.
 - Equipment fields are added in `SetupPanel.jsx` / `details/*` per the `equipment-creation` skill. The shell does not change.
 - What the Results tab shows and how it looks: MASTER.md "Results display" (shared results blocks).
 
@@ -272,9 +278,11 @@ horizontal page scroll. Menus do not collapse.
   `menuitemradio`, arrow-key navigation); rail `nav` (`aria-label="Side panes"`, items `aria-pressed`); canvas
   `main`; inspector `aside` (`aria-label="Inspector"`); results panel `section` with a label; status bar `footer`,
   run result `role="status"`.
-- Esc closes the top layer only: menu, then flyout, then overlay pane, then dialog. An overlay side pane also
-  closes on a click outside it; a click on the canvas that closes it is consumed (Windows light dismiss), so it does
-  not select or pan. An overlay inspector closes when the selection is cleared.
+- Esc closes the top layer only: menu, then flyout, then overlay pane or overlay inspector, then dialog. An
+  overlay side pane also closes on a click outside it; a click on the canvas that closes it is consumed (Windows
+  light dismiss), so it does not select or pan. In overlay mode (< 1008 px), Esc closes the overlay inspector and
+  returns focus to the Inspector toggle; clicking empty canvas never closes it. In docked mode (≥ 1008 px), Esc
+  clears the canvas selection while keeping the inspector open.
 - Splitters are focusable `role="separator"` with `aria-valuenow`, arrow keys resize.
 
 ## Checklist for a new feature or a layout change

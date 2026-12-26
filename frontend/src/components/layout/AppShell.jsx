@@ -63,6 +63,30 @@ function useOverlayPaneDismiss(active, onClose, pageMode) {
 }
 
 /**
+ * Esc closes the inspector while it overlays the canvas, returning focus to its command-bar toggle.
+ * Clicking empty canvas intentionally leaves the inspector open (decoupled sticky inspector).
+ */
+function useOverlayInspectorDismiss(active, onClose) {
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const focused = document.activeElement;
+      if (focused && ['INPUT', 'TEXTAREA', 'SELECT'].includes(focused.tagName)) return;
+      if (document.querySelector(TOP_LAYERS)) return;
+      e.stopImmediatePropagation();
+      e.stopPropagation();
+      onClose?.();
+      document.querySelector('[data-inspector-toggle]')?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [active, onClose]);
+}
+
+/**
  * App shell grid: header, activity rail, side pane, canvas, results, inspector, status bar.
  * Geometry lives in index.css (.app-shell); this component only places the regions.
  * `paneOverlay` / `inspectorOverlay` set the data attributes that switch the pane and inspector from docked to
@@ -72,9 +96,11 @@ function useOverlayPaneDismiss(active, onClose, pageMode) {
  */
 export default function AppShell({
   mode = 'drawing', header, rail, paneTitle, paneLabel = 'Side pane', pane, paneOpen, paneOverlay = false,
-  inspectorOverlay = false, onClosePane, canvas, results, inspector, status,
+  inspectorOpen = false, inspectorOverlay = false, onClosePane, onCloseInspector, canvas, results, inspector, status,
 }) {
   const isPage = mode === 'page';
+  // Register inspector Esc listener before side pane so only one top overlay closes per Esc press.
+  useOverlayInspectorDismiss(!isPage && inspectorOverlay && inspectorOpen, onCloseInspector);
   useOverlayPaneDismiss(paneOverlay && paneOpen, onClosePane, isPage);
   return (
     <div

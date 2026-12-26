@@ -3,7 +3,7 @@ import { getCommand, formatShortcut, runCommand } from '../../commands';
 import { PlayIcon, PlusIcon, SpinnerIcon, UndoIcon, RedoIcon, SidePaneIcon, ResultsPaneIcon, InspectorPaneIcon } from '../symbols/IconLibrary';
 
 /** Icon-only command button: accessible name + tooltip (reason when disabled, else label and shortcut). */
-function IconCommand({ commandId, ctx, icon, label, tooltip = label, pressed }) {
+function IconCommand({ commandId, ctx, icon, label, tooltip = label, pressed, ...rest }) {
   const Glyph = icon;
   const command = getCommand(commandId);
   const enabled = command.isEnabled(ctx);
@@ -18,6 +18,7 @@ function IconCommand({ commandId, ctx, icon, label, tooltip = label, pressed }) 
       aria-pressed={pressed}
       title={tip}
       onClick={() => runCommand(commandId, ctx)}
+      {...rest}
     >
       <Glyph size={20} />
     </button>
@@ -83,7 +84,7 @@ export default function CommandBar({ ctx }) {
       <div className="commandbar-group" role="group" aria-label="Panels">
         <IconCommand commandId={sideCommand} ctx={ctx} icon={SidePaneIcon} label="Side pane" pressed={!!ctx.sidePaneOpen} />
         <IconCommand commandId="view.results" ctx={ctx} icon={ResultsPaneIcon} label="Results panel" pressed={!!resultsCommand.checked(ctx)} />
-        <IconCommand commandId="view.inspector" ctx={ctx} icon={InspectorPaneIcon} label="Inspector" pressed={!!inspectorCommand.checked(ctx)} />
+        <IconCommand commandId="view.inspector" ctx={ctx} icon={InspectorPaneIcon} label="Inspector" pressed={!!inspectorCommand.checked(ctx)} data-inspector-toggle="" />
       </div>
     </div>
   );

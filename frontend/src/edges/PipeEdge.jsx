@@ -114,6 +114,20 @@ export default function PipeEdge({
         />
       )}
 
+      {/* Passive dashed halo when inspected without active canvas selection */}
+      {!selected && data?.isInspected && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="var(--color-brand-ink)"
+          strokeWidth={9}
+          strokeOpacity={0.22}
+          strokeLinecap="round"
+          strokeDasharray="6 4"
+          style={{ pointerEvents: 'none' }}
+        />
+      )}
+
       {/* Main Pipe Line (Always Solid) */}
       <path
         id={id}

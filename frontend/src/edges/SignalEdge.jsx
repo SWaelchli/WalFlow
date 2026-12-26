@@ -10,6 +10,7 @@ export default function SignalEdge({
   sourcePosition,
   targetPosition,
   style = {},
+  data = {},
   selected
 }) {
   const [edgePath] = getBezierPath({
@@ -27,6 +28,17 @@ export default function SignalEdge({
 
   return (
     <>
+      {!selected && data?.isInspected && (
+        <path
+          d={edgePath}
+          fill="none"
+          stroke="var(--color-brand-ink)"
+          strokeWidth={7}
+          strokeOpacity={0.22}
+          strokeLinecap="round"
+          style={{ pointerEvents: 'none' }}
+        />
+      )}
       <path
         id={id}
         d={edgePath}

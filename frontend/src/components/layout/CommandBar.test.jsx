@@ -24,11 +24,13 @@ describe('CommandBar', () => {
 
   it('panel toggles reflect their state in aria-pressed', () => {
     const results = { collapsed: false, toggleCollapsed: () => {} };
-    render(<CommandBar ctx={makeCommandCtx({ sidePaneOpen: true, hasInspectorTarget: true, inspectorCollapsed: true, getResults: () => results })} />);
+    render(<CommandBar ctx={makeCommandCtx({ sidePaneOpen: true, inspectorOpen: false, getResults: () => results })} />);
     const pressed = (name) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
     expect(pressed('Side pane')).toBe('true');
     expect(pressed('Results panel')).toBe('true');
-    expect(pressed('Inspector')).toBe('false');
+    const inspector = screen.getByRole('button', { name: 'Inspector' });
+    expect(inspector.getAttribute('aria-pressed')).toBe('false');
+    expect(inspector.getAttribute('aria-disabled')).not.toBe('true');
   });
 
   it('Undo is disabled with a reason on a read-only drawing and does not run', () => {

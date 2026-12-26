@@ -145,20 +145,18 @@ describe('keyboard shortcuts behind an open menu on the drawing', () => {
 });
 
 describe('view.inspector command', () => {
-  it('is disabled with a reason and does not run when nothing is selected', () => {
-    const ctx = makeCtx({ hasInspectorTarget: false, actions: { toggleInspector: vi.fn() } });
-    expect(getCommand('view.inspector').isEnabled(ctx)).toBe('Select a component or pipe');
-    expect(runCommand('view.inspector', ctx)).toBe(false);
-    expect(ctx.actions.toggleInspector).not.toHaveBeenCalled();
+  it('stays enabled even with no selection and toggles when run', () => {
+    const ctx = makeCtx({ selection: { nodes: [], edges: [] }, inspectorOpen: false, actions: { toggleInspector: vi.fn() } });
+    expect(getCommand('view.inspector').isEnabled(ctx)).toBe(true);
+    expect(runCommand('view.inspector', ctx)).toBe(true);
+    expect(ctx.actions.toggleInspector).toHaveBeenCalledTimes(1);
   });
 
-  it('is checked only while the inspector shows, and toggles when run', () => {
-    const open = makeCtx({ hasInspectorTarget: true, inspectorCollapsed: false, actions: { toggleInspector: vi.fn() } });
-    const collapsed = makeCtx({ hasInspectorTarget: true, inspectorCollapsed: true });
+  it('checked reflects inspectorOpen', () => {
+    const open = makeCtx({ inspectorOpen: true });
+    const closed = makeCtx({ inspectorOpen: false });
     expect(getCommand('view.inspector').checked(open)).toBe(true);
-    expect(getCommand('view.inspector').checked(collapsed)).toBe(false);
-    expect(runCommand('view.inspector', open)).toBe(true);
-    expect(open.actions.toggleInspector).toHaveBeenCalledTimes(1);
+    expect(getCommand('view.inspector').checked(closed)).toBe(false);
   });
 });
 
