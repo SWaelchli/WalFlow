@@ -71,6 +71,27 @@ Rules:
 6. Write scopes are enforced by `.claude/hooks/scope-guard.mjs`: test-author writes only tests, frontend-dev only
    `frontend/src` (no tests) and `frontend/public`, the other agents nothing.
 
+### Antigravity / Gemini Mapping
+
+`.claude/agents/<name>.md` remains the single source of truth for subagent specifications (Claude Code reads those files natively).
+
+In Antigravity, before using a subagent for the first time in a session:
+1. Read `.claude/agents/<name>.md`.
+2. Register it with `define_subagent` using the prompt, scope, and permissions from that file:
+   - `EnableWriteTools: false` for read-only agents (`walflow-scout`, `walflow-physics-reviewer`).
+   - `EnableWriteTools: true` for `walflow-gate-runner` (needs `run_command`; its prompt forbids editing files), `walflow-test-author`, and `walflow-frontend-dev`.
+3. Call `invoke_subagent` with the explicit Gemini `Model` tier below (overriding `inherit`):
+
+| Subagent | Claude tier | Gemini Model | May write |
+|---|---|---|---|
+| `walflow-scout` | `haiku` | `Gemini Helium (Low)` | nothing |
+| `walflow-gate-runner` | `haiku` | `Gemini Helium (Low)` | nothing (runs commands only) |
+| `walflow-frontend-dev` | `sonnet` | `Gemini Helium (Medium)` | `frontend/src/**` except tests, `frontend/public/**` |
+| `walflow-test-author` | `sonnet` | `Gemini Helium (High)` | `backend/tests/**`, `frontend/src/test/**`, `frontend/src/**/*.test.{js,jsx}` |
+| `walflow-physics-reviewer` | `sonnet` | `Gemini Neon (Medium)` | nothing |
+
+Antigravity does not run `.claude/hooks/scope-guard.mjs`: always state the allowed write scope in the brief and check changed files with `git status` before accepting a subagent's report.
+
 
 ## Interaction with User
 
